@@ -3,3 +3,13 @@ dist/
 target/
 .DS_Store
 *.local
+
+# secrets: never commit
+.env
+*.jks
+*.keystore
+keystore.properties
+
+# local data and envs
+*.db
+.venv/

@@ -47,7 +47,12 @@ waraqa/
 ├── CLAUDE.md
 ├── docs/
 │   ├── decisions/            # ADRs: one short markdown file per significant decision
-│   └── sync-protocol.md      # keep in sync with §6 when the protocol changes
+│   ├── sync-protocol.md      # keep in sync with §6 when the protocol changes
+│   ├── stack-primer.md       # what each technology is, glossary (for a non-expert owner)
+│   ├── developer-setup.md    # one-time Windows toolchain setup
+│   ├── install-desktop.md    # build + install the Windows app
+│   ├── install-android.md    # Android toolchain, signing key, build + sideload the APK
+│   └── development-workflow.md  # routine, checks, best practices in plain words
 ├── apps/client/
 │   ├── src/
 │   │   ├── app/              # entry points: manager window, note window, settings, mobile shell
@@ -268,6 +273,7 @@ uv run ruff check . && uv run ruff format .
 - Record significant decisions as short ADRs in `docs/decisions/NNNN-title.md`.
 - UI strings go through i18n (ar + en) from the start; no hard-coded user-facing text.
 - When a phase finishes: update this file's phase checklist and `docs/sync-protocol.md` if anything changed.
+- **Documentation is part of done.** The owner is new to this stack and relies on the docs, so write them for a non-expert. Any change to setup, build, install or user-visible behavior updates `README.md` and the matching file in `docs/` (`stack-primer.md`, `developer-setup.md`, `install-desktop.md`, `install-android.md`, `development-workflow.md`) in the same change. Explain *why* in code comments only where the code can't show it.
 
 ## 13. Open questions (decide when the phase arrives)
 - Final app name and icon.

@@ -1,0 +1,109 @@
+# Stack primer
+
+You don't need to know any of these tools to use or own this project. This page explains what
+each piece is, why it's here, and where it lives, so the rest of the docs make sense.
+
+## The big picture
+
+```
+ Windows PC                                Android phone
+┌──────────────────────────────┐          ┌──────────────────────────┐
+│ Waraqa desktop app           │          │ Waraqa Android app       │
+│  ┌────────────────────────┐  │          │  (same code, phone UI)   │
+│  │ UI: React + TipTap     │  │          │                          │
+│  │ (runs in a WebView)    │  │          │                          │
+│  ├────────────────────────┤  │          │                          │
+│  │ Shell: Tauri (Rust)    │  │          │                          │
+│  │ windows, tray, hotkeys │  │          │                          │
+│  ├────────────────────────┤  │          ├──────────────────────────┤
+│  │ Local DB: SQLite       │  │          │ Local DB: SQLite         │
+│  └───────────┬────────────┘  │          └────────────┬─────────────┘
+└──────────────┼───────────────┘                       │
+               │      HTTPS: push changes / pull       │
+               └──────────────► Sync server ◄──────────┘
+                              Django on PythonAnywhere
+```
+
+- **One codebase, two apps.** The same React UI and Rust shell build into a Windows `.exe` and
+  an Android `.apk`. The UI just looks different on a phone.
+- **Every device has its own full copy of your notes** in a small database file, so the app
+  works with no internet. When online, it quietly swaps changes with the server.
+- **The server only stores and forwards changes.** It never needs to read your notes, which is
+  what makes end-to-end encryption possible later (phase 7).
+
+## The pieces
+
+### On your devices (the client, `apps/client/`)
+
+| Tool | What it is | Why it's here |
+|---|---|---|
+| **Tauri 2** | A framework for building desktop and mobile apps where the UI is a web page and the "engine" is Rust. | Small, fast apps (a few MB, unlike Electron's 100+ MB). Can make the frameless, transparent, always-on-top windows sticky notes need. Builds for Windows and Android from one codebase. |
+| **Rust** | A programming language that compiles to fast native code. | Tauri's engine is written in it. Our Rust code (`src-tauri/src/`) creates note windows, the tray icon, global hotkeys, reminders and database migrations. |
+| **WebView2** | Microsoft Edge's engine, built into Windows 11. | Tauri draws the UI with it. Android uses its own built-in WebView. |
+| **React** | A library for building user interfaces from components. | Everything you see inside a window: the note editor, the Notes Manager, settings. |
+| **TypeScript** | JavaScript with types, so many mistakes get caught before the code runs. | All UI and sync code. Set to `strict` mode. |
+| **Vite** | A build tool and dev server for web code. | Bundles the UI, and reloads it instantly while developing. |
+| **Tailwind CSS** | Styling written as short class names (`p-2`, `text-start`) right in the markup. | Fast, consistent styling. We use only "logical" classes (`ms-`, `pe-`, `start-`) so the layout flips correctly for Arabic. |
+| **TipTap** | A rich-text editor built on ProseMirror. | Bold, lists, checklists, colors and links inside notes. Stores each note as structured JSON. |
+| **SQLite** | A database that's a single file on disk. | Each device's notes, plus window positions, the outbox of unsent changes and sync state. |
+| **FTS5** | SQLite's built-in full-text search. | Fast search across all notes, including Arabic (with our normalization, see CLAUDE.md §10). |
+| **Zustand** | A tiny state library for React. | Short-lived UI state (which panel is open). The database stays the source of truth. |
+| **Zod** | Checks that data has the shape we expect. | Every note coming from the database, the network or another window is checked before use, so bad data can't crash the app or corrupt notes. |
+
+### On the server (`server/`, from phase 2)
+
+| Tool | What it is | Why it's here |
+|---|---|---|
+| **Python** | A programming language. | The server is written in it. |
+| **Django** | A mature Python web framework with a database layer and an admin site. | Stores devices, synced changes and version history. |
+| **Django Ninja** | Builds JSON APIs on top of Django, with automatic docs. | The `/api/v1/sync/push` and `/pull` endpoints. Generates an OpenAPI description that the client turns into TypeScript types. |
+| **PythonAnywhere** | A hosting service for Python web apps. | Cheap, simple hosting. It doesn't support WebSockets, which is why sync uses "push on change + pull every 30 s" instead of live updates. |
+| **MySQL** | A database server. | What PythonAnywhere offers. Development uses SQLite. |
+
+### Tools you run (not shipped in the app)
+
+| Tool | What it does |
+|---|---|
+| **pnpm** | Installs JavaScript libraries and runs scripts (`pnpm tauri dev`). Like npm, but faster and stricter. |
+| **cargo** / **rustup** | Rust's build tool and its installer. Tauri calls cargo for you. |
+| **uv** | Installs Python and Python libraries for the server, and runs commands (`uv run pytest`). |
+| **Vitest** / **pytest** | Test runners for the client and the server. |
+| **ESLint** / **Prettier** / **ruff** | Catch bugs and format code consistently, so style never needs discussing. |
+| **Git** | Tracks every change to the code, so anything can be reviewed or undone. |
+| **Android Studio** | Only needed for its Android SDK, build tools and Java. You won't write code in it. |
+
+## How a change to a note flows (simplified)
+
+1. You type in a note window. The editor saves the note to the local SQLite database.
+2. The change is also written to the **outbox** table and announced to the app's other windows,
+   so the Notes Manager updates at once.
+3. About 1.5 seconds after you stop typing, the app **pushes** the outbox to the server.
+4. Your phone **pulls** new changes every 30 seconds (and when you open it), and applies them
+   to its own database.
+5. If both devices edited the same note while offline, the app **merges** them field by field.
+   If both edited the text itself, it keeps the newest and saves the other as a version you can
+   restore. Nothing is silently lost.
+
+Where a note sits on your desktop (position, size, transparency, on top or not) **never
+syncs**: each device keeps its own layout.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **ADR** | Architecture Decision Record: a short note in `docs/decisions/` explaining one decision and why. |
+| **APK** | The Android app file you install on a phone. |
+| **Capability** | A Tauri permission file (`src-tauri/capabilities/`). Each window is allowed only the system features it needs. |
+| **E2EE** | End-to-end encryption: notes are encrypted on your device, so the server only sees scrambled bytes. |
+| **Envelope** | The wrapper every synced record travels in: id, type, clock, deleted flag, payload. |
+| **HLC** | Hybrid logical clock: a timestamp that still orders changes correctly when device clocks disagree. |
+| **Keystore** | The file holding the key that signs your Android app. Lose it and you can't update the installed app. |
+| **Migration** | A numbered script that changes the database structure. Never edited once applied. |
+| **Outbox** | The local list of changes not yet sent to the server. |
+| **Payload** | The actual note data inside an envelope (title, content, color…). |
+| **Pull / push** | Download changes from the server / upload yours. |
+| **RTL** | Right-to-left text, as in Arabic. |
+| **Spike** | A short throwaway experiment to prove something works before building on it (phase 0). |
+| **Tombstone** | A "this was deleted" marker kept so other devices learn about the deletion. |
+| **UUIDv7** | A random ID that also sorts by creation time. Every note gets one. |
+| **WebView** | A browser engine embedded inside an app window. |
