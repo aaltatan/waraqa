@@ -1,0 +1,106 @@
+import { z } from "zod";
+import { execute, select, update } from "../../db";
+import { notifyChange } from "../../lib/events";
+import { uuidv7 } from "../../lib/ids";
+
+export const NoteRow = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** ProseMirror JSON. */
+  content: z.string(),
+  /** Plain text, for previews (and search in phase 5). */
+  content_text: z.string(),
+  color: z.string(),
+  text_color: z.string().nullable(),
+  font_family: z.string(),
+  font_size: z.number(),
+  group_id: z.string().nullable(),
+  pinned: z.number(),
+  archived_at: z.number().nullable(),
+  trashed_at: z.number().nullable(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+
+export type Note = z.infer<typeof NoteRow>;
+
+const EDITABLE = [
+  "title",
+  "content",
+  "content_text",
+  "color",
+  "text_color",
+  "font_family",
+  "font_size",
+  "group_id",
+  "pinned",
+  "archived_at",
+  "trashed_at",
+] as const;
+
+export type NotePatch = Partial<Pick<Note, (typeof EDITABLE)[number]>>;
+
+const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
+
+export function listNotes(): Promise<Note[]> {
+  return select(NoteRow, "SELECT * FROM notes ORDER BY updated_at DESC");
+}
+
+export async function getNote(id: string): Promise<Note | null> {
+  const [note] = await select(NoteRow, "SELECT * FROM notes WHERE id = $1", [id]);
+
+  return note ?? null;
+}
+
+/** Creates the note and marks it visible on this device's desktop. */
+export async function createNote(init: Pick<Note, "color" | "font_family" | "font_size" | "group_id">) {
+  const id = uuidv7();
+
+  const now = Date.now();
+
+  await execute(
+    `INSERT INTO notes (id, content, color, font_family, font_size, group_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+    [id, EMPTY_DOC, init.color, init.font_family, init.font_size, init.group_id, now],
+  );
+
+  await execute("INSERT INTO note_windows (note_id, visible, updated_at) VALUES ($1, 1, $2)", [id, now]);
+
+  await notifyChange({ type: "note", id });
+
+  return id;
+}
+
+export async function updateNote(id: string, patch: NotePatch) {
+  await update("notes", "id", id, { ...patch, updated_at: Date.now() }, [...EDITABLE, "updated_at"]);
+
+  await notifyChange({ type: "note", id });
+}
+
+/** Removes the note and everything that hangs off it. Only used from the trash. */
+export async function deleteNoteForever(id: string) {
+  await execute("DELETE FROM reminders WHERE note_id = $1", [id]);
+
+  await execute("DELETE FROM note_windows WHERE note_id = $1", [id]);
+
+  await execute("DELETE FROM notes WHERE id = $1", [id]);
+
+  await notifyChange({ type: "note", id });
+}
+
+export async function emptyTrash() {
+  const trashed = "SELECT id FROM notes WHERE trashed_at IS NOT NULL";
+
+  await execute(`DELETE FROM reminders WHERE note_id IN (${trashed})`);
+
+  await execute(`DELETE FROM note_windows WHERE note_id IN (${trashed})`);
+
+  await execute("DELETE FROM notes WHERE trashed_at IS NOT NULL");
+
+  await notifyChange({ type: "note" });
+}
+
+/** First non-empty line, used as the note title. */
+export function titleFromText(text: string): string {
+  return (text.split("\n").find((line) => line.trim()) ?? "").trim().slice(0, 120);
+}

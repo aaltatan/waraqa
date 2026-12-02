@@ -1,0 +1,251 @@
+//! Frameless note windows (label `note-<id>`) and the desktop-wide actions on them.
+
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
+
+#[derive(serde::Deserialize)]
+pub struct Geometry {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    always_on_top: bool,
+    rolled_up: bool,
+}
+
+/// Title bar height in logical px; must match TITLE_H in src/app/note/NoteWindow.tsx.
+const TITLE_H: f64 = 32.0;
+
+const PREFIX: &str = "note-";
+
+/// Serializes open_note: concurrent calls would both miss the existing-window check and open duplicates.
+static OPEN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub fn show_manager(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.unminimize();
+
+        let _ = main.show();
+
+        let _ = main.set_focus();
+    }
+}
+
+fn note_windows(app: &AppHandle) -> Vec<WebviewWindow> {
+    let mut list: Vec<_> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with(PREFIX))
+        .collect();
+
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+
+    list.into_iter().map(|(_, w)| w).collect()
+}
+
+/// Opens (or shows and focuses) the note window, restoring saved physical geometry.
+// async on purpose: building a webview window from a sync command deadlocks on Windows (wry#583).
+#[tauri::command]
+pub async fn open_note(
+    app: AppHandle,
+    id: String,
+    geometry: Option<Geometry>,
+) -> Result<(), String> {
+    let label = format!("{PREFIX}{id}");
+
+    let _guard = OPEN_LOCK.lock().map_err(|e| e.to_string())?;
+
+    if let Some(window) = app.get_webview_window(&label) {
+        window.show().map_err(|e| e.to_string())?;
+
+        window.set_focus().map_err(|e| e.to_string())?;
+
+        return Ok(());
+    }
+
+    let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .title("Note")
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .skip_taskbar(true)
+        .resizable(true)
+        .maximizable(false)
+        .min_inner_size(160.0, 120.0)
+        .inner_size(260.0, 240.0)
+        .always_on_top(geometry.as_ref().is_some_and(|g| g.always_on_top))
+        .visible(false)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    if let Some(g) = geometry {
+        let (x, y) = clamp_to_monitors(&app, g.x, g.y, g.width);
+
+        window
+            .set_size(PhysicalSize::new(g.width, g.height))
+            .map_err(|e| e.to_string())?;
+
+        window
+            .set_position(PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+
+        // Rolled state is applied here, not by the page, so it can't race the restore above.
+        if g.rolled_up {
+            let scale = window.scale_factor().map_err(|e| e.to_string())?;
+
+            window
+                .set_min_size(None::<PhysicalSize<u32>>)
+                .map_err(|e| e.to_string())?;
+
+            window.set_resizable(false).map_err(|e| e.to_string())?;
+
+            window
+                .set_size(PhysicalSize::new(g.width, (TITLE_H * scale).round() as u32))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
+    window.show().map_err(|e| e.to_string())?;
+
+    window.set_focus().map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/// Destroys note windows without touching their saved state (used for trash and group switching).
+#[tauri::command]
+pub fn close_notes(app: AppHandle, ids: Vec<String>) {
+    for id in ids {
+        if let Some(window) = app.get_webview_window(&format!("{PREFIX}{id}")) {
+            let _ = window.destroy();
+        }
+    }
+}
+
+/// "Hide all": hides the windows but keeps them (and their `visible` flag), so they come back as they were.
+#[tauri::command]
+pub fn hide_notes(app: AppHandle) {
+    for window in note_windows(&app) {
+        let _ = window.hide();
+    }
+}
+
+#[tauri::command]
+pub fn any_note_shown(app: AppHandle) -> bool {
+    note_windows(&app)
+        .iter()
+        .any(|w| w.is_visible().unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn bring_notes_to_front(app: AppHandle) {
+    for window in note_windows(&app) {
+        let _ = window.show();
+
+        let _ = window.set_focus();
+    }
+}
+
+/// Stacks every note window diagonally from the primary monitor's top-left corner.
+#[tauri::command]
+pub fn cascade_notes(app: AppHandle) {
+    let (ox, oy, scale) = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or((0, 0, 1.0), |m| {
+            (m.position().x, m.position().y, m.scale_factor())
+        });
+
+    for (i, window) in note_windows(&app).iter().enumerate() {
+        let step = ((40 + 32 * i as i32) as f64 * scale) as i32;
+
+        let _ = window.set_position(PhysicalPosition::new(ox + step, oy + step));
+
+        let _ = window.show();
+
+        let _ = window.set_focus();
+    }
+}
+
+fn clamp_to_monitors(app: &AppHandle, x: i32, y: i32, width: u32) -> (i32, i32) {
+    let rect = |m: &tauri::Monitor| {
+        (
+            m.position().x,
+            m.position().y,
+            m.size().width,
+            m.size().height,
+        )
+    };
+
+    let monitors: Vec<_> = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(rect)
+        .collect();
+
+    let primary = app.primary_monitor().ok().flatten().map(|m| rect(&m));
+
+    clamp(x, y, width, &monitors, primary)
+}
+
+type Rect = (i32, i32, u32, u32);
+
+/// Keeps a saved position if the window's title bar is on some monitor, else moves it onto the primary one.
+fn clamp(x: i32, y: i32, width: u32, monitors: &[Rect], primary: Option<Rect>) -> (i32, i32) {
+    // Probe a point inside the title bar, so the note stays grabbable.
+    let (px, py) = (x + (width as i32).min(80), y + 10);
+
+    let visible = monitors.iter().any(|&(mx, my, mw, mh)| {
+        px >= mx && px < mx + mw as i32 && py >= my && py < my + mh as i32
+    });
+
+    if visible {
+        return (x, y);
+    }
+
+    match primary {
+        Some((mx, my, _, _)) => (mx + 60, my + 60),
+        None => (60, 60),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clamp;
+
+    const PRIMARY: (i32, i32, u32, u32) = (0, 0, 1920, 1080);
+
+    const LEFT: (i32, i32, u32, u32) = (-1280, 0, 1280, 1024);
+
+    #[test]
+    fn keeps_position_on_any_monitor() {
+        assert_eq!(
+            clamp(100, 100, 260, &[PRIMARY, LEFT], Some(PRIMARY)),
+            (100, 100)
+        );
+
+        assert_eq!(
+            clamp(-900, 50, 260, &[PRIMARY, LEFT], Some(PRIMARY)),
+            (-900, 50)
+        );
+    }
+
+    #[test]
+    fn moves_onto_primary_when_monitor_is_gone() {
+        assert_eq!(clamp(-900, 50, 260, &[PRIMARY], Some(PRIMARY)), (60, 60));
+
+        assert_eq!(
+            clamp(50000, 50000, 260, &[PRIMARY], Some(PRIMARY)),
+            (60, 60)
+        );
+    }
+
+    #[test]
+    fn title_bar_mostly_off_the_edge_counts_as_gone() {
+        assert_eq!(clamp(1900, 100, 260, &[PRIMARY], Some(PRIMARY)), (60, 60));
+    }
+}

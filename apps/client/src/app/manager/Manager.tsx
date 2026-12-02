@@ -1,0 +1,408 @@
+import { useEffect, useState } from "react";
+import { openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
+import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
+import { colorHex, readableTextColor } from "../../features/notes/colors";
+import { deleteNoteForever, emptyTrash, listNotes, updateNote, type Note } from "../../features/notes/notes";
+import { SettingsView } from "../../features/settings/SettingsView";
+import { useSettings, useT } from "../../features/settings/settings";
+import { ConfirmButton } from "../../lib/ConfirmButton";
+import { debounce } from "../../lib/debounce";
+import { onChange } from "../../lib/events";
+import { setView, useManagerView } from "./view";
+
+const button = "rounded px-3 py-1.5 hover:bg-gray-200";
+
+const primary = "rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
+
+function useData() {
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  const [groups, setGroups] = useState<Group[]>([]);
+
+  useEffect(() => {
+    const load = debounce(() => {
+      void listNotes().then(setNotes);
+
+      void listGroups().then(setGroups);
+    }, 150);
+
+    load();
+
+    const unlisten = onChange((c) => (c.type === "note" || c.type === "group") && load());
+
+    return () => {
+      load.cancel();
+
+      void unlisten.then((f) => f());
+    };
+  }, []);
+
+  return { notes, groups };
+}
+
+export default function Manager() {
+  const t = useT();
+
+  const { view } = useManagerView();
+
+  const { notes, groups } = useData();
+
+  const visibleGroup = useSettings((s) => s.device.visibleGroup);
+
+  const [newGroupName, setNewGroupName] = useState<string | null>(null);
+
+  const active = notes.filter((n) => n.trashed_at === null);
+
+  const trashed = notes.filter((n) => n.trashed_at !== null);
+
+  const navItem = (selected: boolean) =>
+    `flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-gray-200 ${selected ? "bg-gray-200 font-semibold" : ""}`;
+
+  const isNotes = (group: string | null | undefined) => view.kind === "notes" && view.group === group;
+
+  return (
+    <div className="flex h-full bg-gray-50 font-sans text-sm text-gray-900">
+      <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3">
+        <button type="button" className={navItem(isNotes(undefined))} onClick={() => setView({ kind: "notes" })}>
+          <span className="flex-1">{t("manager.allNotes")}</span>
+
+          <span className="text-gray-500">{active.length}</span>
+        </button>
+
+        <button
+          type="button"
+          className={navItem(isNotes(null))}
+          onClick={() => setView({ kind: "notes", group: null })}
+        >
+          <span className="flex-1">{t("manager.ungrouped")}</span>
+
+          <span className="text-gray-500">{active.filter((n) => n.group_id === null).length}</span>
+        </button>
+
+        <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-gray-500">{t("manager.groups")}</h2>
+
+        {groups.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={navItem(isNotes(g.id))}
+            onClick={() => setView({ kind: "notes", group: g.id })}
+          >
+            <span
+              className="size-2.5 shrink-0 rounded-full border border-black/20"
+              style={{ backgroundColor: colorHex(g.color) }}
+            />
+
+            <span className="flex-1 truncate">{g.name}</span>
+
+            {visibleGroup === g.id && (
+              <span title={t("manager.shownOnDesktop")} className="size-1.5 rounded-full bg-gray-900" />
+            )}
+
+            <span className="text-gray-500">{active.filter((n) => n.group_id === g.id).length}</span>
+          </button>
+        ))}
+
+        {newGroupName === null ? (
+          <button type="button" className={`${navItem(false)} text-gray-600`} onClick={() => setNewGroupName("")}>
+            + {t("manager.newGroup")}
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              if (newGroupName.trim()) {
+                void createGroup(newGroupName.trim()).then((id) => setView({ kind: "notes", group: id }));
+              }
+
+              setNewGroupName(null);
+            }}
+          >
+            <input
+              autoFocus
+              dir="auto"
+              value={newGroupName}
+              placeholder={t("manager.groupName")}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              onBlur={() => setNewGroupName(null)}
+              onKeyDown={(e) => e.key === "Escape" && setNewGroupName(null)}
+              className="w-full rounded border border-gray-300 bg-white px-2 py-1"
+            />
+          </form>
+        )}
+
+        <div className="mt-auto space-y-0.5 pt-4">
+          <button type="button" className={navItem(view.kind === "trash")} onClick={() => setView({ kind: "trash" })}>
+            <span className="flex-1">{t("manager.trash")}</span>
+
+            <span className="text-gray-500">{trashed.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={navItem(view.kind === "settings")}
+            onClick={() => setView({ kind: "settings" })}
+          >
+            {t("manager.settings")}
+          </button>
+        </div>
+      </nav>
+
+      <main className="flex min-w-0 flex-1 flex-col overflow-auto p-5">
+        {view.kind === "settings" && (
+          <>
+            <h1 className="mb-6 text-xl font-semibold">{t("manager.settings")}</h1>
+
+            <SettingsView />
+          </>
+        )}
+
+        {view.kind === "trash" && (
+          <>
+            <header className="mb-4 flex items-center gap-2">
+              <h1 className="flex-1 text-xl font-semibold">{t("manager.trash")}</h1>
+
+              {trashed.length > 0 && (
+                <ConfirmButton
+                  className={button}
+                  confirmLabel={t("manager.confirm")}
+                  onConfirm={() => void emptyTrash()}
+                >
+                  {t("manager.emptyTrash")}
+                </ConfirmButton>
+              )}
+            </header>
+
+            <NoteGrid notes={trashed} empty={t("manager.trashEmpty")} groups={groups} trash />
+          </>
+        )}
+
+        {view.kind === "notes" && (
+          <GroupNotes
+            group={groups.find((g) => g.id === view.group)}
+            groupFilter={view.group}
+            notes={view.group === undefined ? active : active.filter((n) => n.group_id === view.group)}
+            groups={groups}
+            shownOnDesktop={visibleGroup}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function GroupNotes(props: {
+  group: Group | undefined;
+  groupFilter: string | null | undefined;
+  notes: Note[];
+  groups: Group[];
+  shownOnDesktop: string | null;
+}) {
+  const t = useT();
+
+  const { group } = props;
+
+  const [renaming, setRenaming] = useState<string | null>(null);
+
+  const title = group ? group.name : props.groupFilter === null ? t("manager.ungrouped") : t("manager.allNotes");
+
+  return (
+    <>
+      <header className="mb-4 flex flex-wrap items-center gap-2">
+        {renaming !== null && group ? (
+          <form
+            className="flex-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              if (renaming.trim()) {
+                void renameGroup(group.id, renaming.trim());
+              }
+
+              setRenaming(null);
+            }}
+          >
+            <input
+              autoFocus
+              dir="auto"
+              value={renaming}
+              onChange={(e) => setRenaming(e.target.value)}
+              onBlur={() => setRenaming(null)}
+              onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+              className="rounded border border-gray-300 bg-white px-2 py-1 text-xl font-semibold"
+            />
+          </form>
+        ) : (
+          <h1 dir="auto" className="flex-1 truncate text-xl font-semibold">
+            {title}
+          </h1>
+        )}
+
+        {group && (
+          <>
+            {props.shownOnDesktop === group.id ? (
+              <button type="button" className={button} onClick={() => void showGroup(null)}>
+                {t("manager.showAllGroups")}
+              </button>
+            ) : (
+              <button type="button" className={button} onClick={() => void showGroup(group.id)}>
+                {t("manager.showGroup")}
+              </button>
+            )}
+
+            <button type="button" className={button} onClick={() => setRenaming(group.name)}>
+              {t("manager.rename")}
+            </button>
+
+            <ConfirmButton
+              className={button}
+              confirmLabel={t("manager.confirm")}
+              onConfirm={() => {
+                if (props.shownOnDesktop === group.id) {
+                  void showGroup(null);
+                }
+
+                void deleteGroup(group.id).then(() => setView({ kind: "notes" }));
+              }}
+            >
+              {t("manager.deleteGroup")}
+            </ConfirmButton>
+          </>
+        )}
+
+        {!group && props.groupFilter === undefined && props.shownOnDesktop !== null && (
+          <button type="button" className={button} onClick={() => void showGroup(null)}>
+            {t("manager.showAllGroups")}
+          </button>
+        )}
+
+        <button type="button" className={primary} onClick={() => void newNote(props.groupFilter)}>
+          + {t("manager.newNote")}
+        </button>
+      </header>
+
+      <NoteGrid notes={props.notes} empty={t("manager.empty")} groups={props.groups} />
+    </>
+  );
+}
+
+/** Up to five body lines under the title (the title is the first non-empty line). */
+function previewLines(text: string) {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(1, 6);
+}
+
+function NoteGrid({
+  notes,
+  empty,
+  groups,
+  trash = false,
+}: {
+  notes: Note[];
+  empty: string;
+  groups: Group[];
+  trash?: boolean;
+}) {
+  const t = useT();
+
+  const lang = useSettings((s) => s.prefs.language);
+
+  if (notes.length === 0) {
+    return <p className="text-gray-500">{empty}</p>;
+  }
+
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+
+  const cardButton = "rounded px-1.5 py-0.5 text-xs hover:bg-black/10";
+
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+      {notes.map((note) => {
+        const background = colorHex(note.color);
+
+        return (
+          <li
+            key={note.id}
+            className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10"
+            style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
+          >
+            <button
+              type="button"
+              disabled={trash}
+              title={trash ? undefined : t("manager.open")}
+              onClick={() => void openNote(note.id)}
+              className="flex min-h-0 flex-1 flex-col p-3 text-start enabled:hover:bg-black/5"
+            >
+              <span dir="auto" className="w-full truncate font-semibold">
+                {note.title || t("note.untitled")}
+              </span>
+
+              <span className="mt-1 w-full text-xs opacity-80">
+                {previewLines(note.content_text).map((line, i) => (
+                  <span key={i} dir="auto" className="block truncate">
+                    {line}
+                  </span>
+                ))}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-1 px-2 pb-2 text-xs">
+              <span className="flex-1 truncate opacity-60">{date.format(note.updated_at)}</span>
+
+              {trash ? (
+                <>
+                  <button
+                    type="button"
+                    className={cardButton}
+                    onClick={() => void updateNote(note.id, { trashed_at: null })}
+                  >
+                    {t("manager.restore")}
+                  </button>
+
+                  <ConfirmButton
+                    className={cardButton}
+                    confirmLabel={t("manager.confirm")}
+                    onConfirm={() => void deleteNoteForever(note.id)}
+                  >
+                    {t("manager.deleteForever")}
+                  </ConfirmButton>
+                </>
+              ) : (
+                <>
+                  <select
+                    aria-label={t("manager.moveTo")}
+                    title={t("manager.moveTo")}
+                    value={note.group_id ?? ""}
+                    onChange={(e) => void updateNote(note.id, { group_id: e.target.value || null })}
+                    className="max-w-20 rounded bg-white/50 text-xs text-black"
+                  >
+                    <option value="">{t("note.noGroup")}</option>
+
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className={cardButton}
+                    title={t("note.trash")}
+                    onClick={() => void trashNote(note.id)}
+                  >
+                    {t("manager.trash")}
+                  </button>
+                </>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -77,7 +77,6 @@ waraqa/
 │       │   ├── lib.rs        # builder, plugins, setup
 │       │   ├── migrations.rs # SQLite migrations
 │       │   ├── windows.rs    # create/show/hide/roll-up note windows, clamp to monitors
-│       │   ├── tray.rs
 │       │   ├── shortcuts.rs
 │       │   ├── reminders.rs  # desktop reminder scheduler
 │       │   └── auth.rs       # (phase 2) Microsoft sign-in, token refresh, secure token storage

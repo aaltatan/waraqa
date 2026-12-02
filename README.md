@@ -3,9 +3,30 @@
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
 OneDrive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 0 (technical spikes) is in progress. The app can't be installed yet. The
-> install guides below explain how it will work, and they get updated each phase as features
-> land. See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
+> **Status:** Phase 1 (the Windows app without sync) is being finished. You can run it with
+> `pnpm tauri dev` and build the installer; sync and Android come in later phases. See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
+
+## Using the app (Windows)
+
+- **Notes Manager** opens at start. Closing it hides it to the tray icon by the clock; click
+  the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
+- **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
+  note goes into that group). A new note is ready for typing straight away.
+- **Move** a note by dragging its title bar, **resize** from its edges. **Double-click** the
+  title bar to roll it up to just the title, and again to unroll.
+- Title bar buttons: **☰** note menu (color, text color, font, size, opacity, group, reminder,
+  checklist, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only
+  takes it off the desktop; the note stays in the manager.
+- The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
+  heading, highlight, text color, lists, checklist and link.
+- **Groups:** create them in the manager, put notes in them, and use **Show only this group on
+  desktop** (or tray → Show group) to see one group at a time.
+- **Trash:** trashed notes can be restored or deleted forever from **Trash** in the manager.
+- **Reminders:** note menu → Reminder. When it's due the note pops up with a banner (Snooze 10
+  min / Done) and Windows shows a notification. Repeating reminders move to the next date when
+  you press Done.
+- **Settings** (manager or tray): language (English/العربية), defaults for new notes, start with
+  Windows, fade unfocused notes, and the global hotkeys.
 
 ## Documentation
 

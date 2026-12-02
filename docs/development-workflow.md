@@ -30,7 +30,7 @@ a human and adds the day-to-day routine.
 | `apps/client/src-tauri` | `cargo clippy` | Bug patterns in Rust |
 | `apps/client/src-tauri` | `cargo test` | Broken Rust logic (window placement, sign-in) |
 
-> These scripts are set up as each part is built, starting in phase 1. A command that doesn't exist yet just means its phase hasn't started.
+> `pnpm format` rewrites the TypeScript files in the house style (Prettier). Run it before committing.
 
 ## Code rules, in plain words
 

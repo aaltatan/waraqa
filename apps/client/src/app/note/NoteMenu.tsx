@@ -1,0 +1,185 @@
+import { useEffect, useState, type ReactNode } from "react";
+import type { Editor } from "@tiptap/react";
+import { listGroups, type Group } from "../../features/groups/groups";
+import { colorHex, FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
+import { updateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { ReminderEditor } from "../../features/reminders/ReminderEditor";
+import type { Reminder } from "../../features/reminders/reminders";
+import { useT } from "../../features/settings/settings";
+import { onChange } from "../../lib/events";
+
+type Props = {
+  note: Note;
+  editor: Editor;
+  opacity: number;
+  onOpacity: (value: number) => void;
+  reminder: Reminder | null;
+  onBack: () => void;
+  onTrash: () => void;
+};
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="space-y-0.5">
+      <div className="opacity-70">{label}</div>
+
+      <div className="flex flex-wrap items-center gap-1">{children}</div>
+    </div>
+  );
+}
+
+/** Per-note options, shown in place of the editor. */
+export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, onTrash }: Props) {
+  const t = useT();
+
+  const [groups, setGroups] = useState<Group[]>([]);
+
+  useEffect(() => {
+    const load = () => void listGroups().then(setGroups);
+
+    load();
+
+    const unlisten = onChange((c) => c.type === "group" && load());
+
+    return () => void unlisten.then((f) => f());
+  }, []);
+
+  const set = (patch: NotePatch) => void updateNote(note.id, patch);
+
+  const field = "min-w-0 max-w-full rounded bg-white/60 px-1 py-0.5 text-black";
+
+  const swatch = "size-5 rounded-full border border-black/25 aria-pressed:ring-2 aria-pressed:ring-black/60";
+
+  return (
+    <div className="flex-1 space-y-2 overflow-x-hidden overflow-y-auto px-3 py-2 text-xs">
+      <button
+        type="button"
+        onClick={onBack}
+        className="rounded bg-black/15 px-2 py-0.5 font-semibold hover:bg-black/25"
+      >
+        {t("note.back")}
+      </button>
+
+      <Row label={t("note.color")}>
+        {PALETTE_NAMES.map((name) => (
+          <button
+            key={name}
+            type="button"
+            title={t(`color.${name}`)}
+            aria-label={t(`color.${name}`)}
+            aria-pressed={note.color === name}
+            onClick={() => set({ color: name })}
+            className={swatch}
+            style={{ backgroundColor: PALETTE[name] }}
+          />
+        ))}
+
+        <label
+          title={t("note.customColor")}
+          className={`relative overflow-hidden ${swatch}`}
+          style={{ background: "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}
+        >
+          <input
+            type="color"
+            aria-label={t("note.customColor")}
+            value={colorHex(note.color)}
+            onChange={(e) => set({ color: e.target.value })}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
+      </Row>
+
+      <Row label={t("note.textColor")}>
+        <button
+          type="button"
+          aria-pressed={note.text_color === null}
+          onClick={() => set({ text_color: null })}
+          className="rounded px-1.5 py-0.5 hover:bg-black/10 aria-pressed:bg-black/15"
+        >
+          {t("note.auto")}
+        </button>
+
+        <input
+          type="color"
+          aria-label={t("note.textColor")}
+          value={note.text_color ?? readableTextColor(colorHex(note.color))}
+          onChange={(e) => set({ text_color: e.target.value })}
+          className="h-5 w-8 cursor-pointer"
+        />
+      </Row>
+
+      <Row label={t("note.font")}>
+        <select value={note.font_family} onChange={(e) => set({ font_family: e.target.value })} className={field}>
+          {FONTS.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={t("note.fontSize")}
+          value={note.font_size}
+          onChange={(e) => set({ font_size: Number(e.target.value) })}
+          className={field}
+        >
+          {FONT_SIZES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </Row>
+
+      <Row label={t("note.opacity")}>
+        <input
+          type="range"
+          min={0.2}
+          max={1}
+          step={0.05}
+          value={opacity}
+          onChange={(e) => onOpacity(Number(e.target.value))}
+          aria-label={t("note.opacity")}
+          className="min-w-0 flex-1"
+        />
+      </Row>
+
+      <Row label={t("note.group")}>
+        <select
+          value={note.group_id ?? ""}
+          onChange={(e) => set({ group_id: e.target.value || null })}
+          className={field}
+        >
+          <option value="">{t("note.noGroup")}</option>
+
+          {groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+      </Row>
+
+      {/* key: start the form over when the saved reminder changes */}
+      <ReminderEditor key={reminder?.updated_at ?? "new"} noteId={note.id} reminder={reminder} />
+
+      <div className="flex flex-wrap gap-1 pt-1">
+        <button
+          type="button"
+          onClick={() => {
+            editor.chain().focus().selectAll().toggleTaskList().run();
+
+            onBack();
+          }}
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {t("note.toChecklist")}
+        </button>
+
+        <button type="button" onClick={onTrash} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">
+          {t("note.trash")}
+        </button>
+      </div>
+    </div>
+  );
+}

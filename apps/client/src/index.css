@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+/* Note windows are transparent: the note itself paints the background. */
+html.note,
+html.note body {
+  background: transparent;
+  overflow: hidden;
+}
+
+.ProseMirror {
+  outline: none;
+  min-height: 100%;
+  /* Keeps the paragraphs' margins inside, so an empty note doesn't overflow and show a scrollbar. */
+  display: flow-root;
+}
+
+.ProseMirror p {
+  margin: 0.15em 0;
+}
+
+/* dir="auto" skips descendants that have their own dir, and TipTap puts dir="auto" on the <p>
+   inside every <li>, so the <li> would always resolve LTR. Take its direction from that <p>. */
+.ProseMirror li:has(> p:first-child:dir(rtl), > div > p:first-child:dir(rtl)) {
+  direction: rtl;
+}
+
+/* Indent on the item (in its own direction), not the list, so mixed-direction lists both work. */
+.ProseMirror ul:not([data-type="taskList"]) > li,
+.ProseMirror ol > li {
+  margin-inline-start: 1.25em;
+}
+
+.ProseMirror ul:not([data-type="taskList"]) {
+  list-style: disc;
+}
+
+.ProseMirror ol {
+  list-style: decimal;
+}
+
+/* Flex row follows each item's own dir, so the checkbox lands on the start side in RTL too. */
+.ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.4em;
+  align-items: flex-start;
+}
+
+.ProseMirror ul[data-type="taskList"] li > label {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.ProseMirror h2 {
+  font-size: 1.3em;
+  font-weight: 700;
+  margin: 0.3em 0 0.15em;
+}
+
+.ProseMirror a {
+  text-decoration: underline;
+}
+
+.ProseMirror mark {
+  color: inherit;
+  border-radius: 2px;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}

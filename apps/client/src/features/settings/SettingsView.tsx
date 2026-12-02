@@ -1,0 +1,160 @@
+import { useEffect, useState } from "react";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
+import { FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES } from "../notes/colors";
+import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction } from "./settings";
+
+const HOTKEY_ACTIONS: HotkeyAction[] = ["newNote", "toggleAll", "bringToFront", "manager"];
+
+const field = "rounded border border-gray-300 bg-white px-2 py-1";
+
+export function SettingsView() {
+  const t = useT();
+
+  const { prefs, device } = useSettings();
+
+  const failed = useHotkeyFailures((s) => s.failed);
+
+  const [autostart, setAutostart] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    void isEnabled().then(setAutostart);
+  }, []);
+
+  async function toggleAutostart(on: boolean) {
+    await (on ? enable() : disable());
+
+    setAutostart(await isEnabled());
+  }
+
+  return (
+    <div className="max-w-xl space-y-8">
+      <section className="space-y-3">
+        <label className="flex items-center gap-3">
+          <span className="w-32">{t("settings.language")}</span>
+
+          <select
+            value={prefs.language}
+            onChange={(e) => void savePrefs({ language: e.target.value as "en" | "ar" })}
+            className={field}
+          >
+            <option value="en">English</option>
+
+            <option value="ar">العربية</option>
+          </select>
+        </label>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">{t("settings.newNotes")}</h2>
+
+        <div className="flex items-center gap-3">
+          <span className="w-32">{t("note.color")}</span>
+
+          <div className="flex gap-1.5">
+            {PALETTE_NAMES.map((name) => (
+              <button
+                key={name}
+                type="button"
+                title={t(`color.${name}`)}
+                aria-label={t(`color.${name}`)}
+                aria-pressed={prefs.noteColor === name}
+                onClick={() => void savePrefs({ noteColor: name })}
+                className="size-6 rounded-full border border-black/20 aria-pressed:ring-2 aria-pressed:ring-gray-700"
+                style={{ backgroundColor: PALETTE[name] }}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="w-32">{t("note.font")}</span>
+
+          <select
+            value={prefs.noteFontFamily}
+            onChange={(e) => void savePrefs({ noteFontFamily: e.target.value })}
+            className={field}
+          >
+            {FONTS.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+
+          <select
+            aria-label={t("note.fontSize")}
+            value={prefs.noteFontSize}
+            onChange={(e) => void savePrefs({ noteFontSize: Number(e.target.value) })}
+            className={field}
+          >
+            {FONT_SIZES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">{t("settings.thisComputer")}</h2>
+
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={autostart ?? false}
+            disabled={autostart === null}
+            onChange={(e) => void toggleAutostart(e.target.checked)}
+          />
+
+          {t("settings.autostart")}
+        </label>
+
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={device.fadeUnfocused}
+            onChange={(e) => void saveDevice({ fadeUnfocused: e.target.checked })}
+          />
+
+          {t("settings.fade")}
+        </label>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">{t("settings.hotkeys")}</h2>
+
+        <p className="text-sm text-gray-500">{t("settings.hotkeyHint")}</p>
+
+        {HOTKEY_ACTIONS.map((action) => (
+          <label key={action} className="flex items-center gap-3">
+            <span className="w-48">{t(`hotkey.${action}`)}</span>
+
+            <input
+              readOnly
+              dir="ltr"
+              value={device.hotkeys[action]}
+              onKeyDown={(e) => {
+                if (e.key === "Tab") {
+                  return;
+                }
+
+                e.preventDefault();
+
+                const accelerator = e.key === "Backspace" ? "" : acceleratorFromEvent(e);
+
+                if (accelerator !== null) {
+                  void saveDevice({ hotkeys: { ...device.hotkeys, [action]: accelerator } });
+                }
+              }}
+              className={`${field} w-44 text-center`}
+            />
+          </label>
+        ))}
+
+        {failed.map((keys) => (
+          <p key={keys} role="alert" className="text-sm text-red-700">
+            {t("settings.hotkeyFailed", { keys })}
+          </p>
+        ))}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+import { useCallback } from "react";
+import { z } from "zod";
+import { create } from "zustand";
+import { execute, select } from "../../db";
+import { applyDocumentLang, translate, type Key, type Vars } from "../../i18n";
+import { notifyChange } from "../../lib/events";
+
+// `.catch` gives every field a default, so a missing or damaged row still parses.
+
+/** Synced preferences. */
+export const Prefs = z.object({
+  language: z.enum(["en", "ar"]).catch("en"),
+  noteColor: z.string().catch("yellow"),
+  noteFontFamily: z.string().catch("Segoe UI"),
+  noteFontSize: z.number().catch(14),
+});
+
+export type Prefs = z.infer<typeof Prefs>;
+
+const Hotkeys = z.object({
+  newNote: z.string().catch("Ctrl+Alt+N"),
+  toggleAll: z.string().catch("Ctrl+Alt+S"),
+  bringToFront: z.string().catch("Ctrl+Alt+F"),
+  manager: z.string().catch("Ctrl+Alt+M"),
+});
+
+export type HotkeyAction = keyof z.infer<typeof Hotkeys>;
+
+/** Device-local, never synced. */
+export const DeviceSettings = z.object({
+  hotkeys: Hotkeys.catch(() => Hotkeys.parse({})),
+  /** Group shown on the desktop; null = all notes. */
+  visibleGroup: z.string().nullable().catch(null),
+  fadeUnfocused: z.boolean().catch(false),
+});
+
+export type DeviceSettings = z.infer<typeof DeviceSettings>;
+
+type State = { prefs: Prefs; device: DeviceSettings; loaded: boolean };
+
+export const useSettings = create<State>(() => ({
+  prefs: Prefs.parse({}),
+  device: DeviceSettings.parse({}),
+  loaded: false,
+}));
+
+const Row = z.object({ value: z.string() });
+
+async function readJson(table: "settings" | "device_settings"): Promise<unknown> {
+  const [row] = await select(Row, `SELECT value FROM ${table} WHERE key = 'all'`);
+
+  try {
+    return row ? JSON.parse(row.value) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeJson(table: "settings" | "device_settings", value: unknown) {
+  await execute(
+    `INSERT INTO ${table} (key, value) VALUES ('all', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [JSON.stringify(value)],
+  );
+}
+
+export async function loadSettings() {
+  const prefs = Prefs.parse(await readJson("settings"));
+
+  const device = DeviceSettings.parse(await readJson("device_settings"));
+
+  applyDocumentLang(prefs.language);
+
+  useSettings.setState({ prefs, device, loaded: true });
+}
+
+export async function savePrefs(patch: Partial<Prefs>) {
+  const prefs = { ...useSettings.getState().prefs, ...patch };
+
+  await writeJson("settings", prefs);
+
+  useSettings.setState({ prefs });
+
+  applyDocumentLang(prefs.language);
+
+  await notifyChange({ type: "settings" });
+}
+
+export async function saveDevice(patch: Partial<DeviceSettings>) {
+  const device = { ...useSettings.getState().device, ...patch };
+
+  await writeJson("device_settings", device);
+
+  useSettings.setState({ device });
+
+  await notifyChange({ type: "device" });
+}
+
+/** Current-language translator for components; re-renders when the language changes. */
+export function useT() {
+  const lang = useSettings((s) => s.prefs.language);
+
+  return useCallback((key: Key, vars?: Vars) => translate(lang, key, vars), [lang]);
+}

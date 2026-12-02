@@ -1,0 +1,110 @@
+import { invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
+import { execute, select } from "../../db";
+import { createNote, listNotes, updateNote } from "../notes/notes";
+import { saveDevice, useSettings } from "../settings/settings";
+import { getWindow, setWindow } from "./noteWindows";
+
+/** Shows the note on this desktop (creating its window if needed) and remembers it as visible. */
+export async function openNote(id: string) {
+  await setWindow(id, { visible: true });
+
+  const w = await getWindow(id);
+
+  const geometry =
+    w && w.x !== null && w.y !== null && w.width !== null && w.height !== null
+      ? { x: w.x, y: w.y, width: w.width, height: w.height, always_on_top: w.always_on_top, rolled_up: w.rolled_up }
+      : null;
+
+  await invoke("open_note", { id, geometry });
+}
+
+function visibleGroup() {
+  return useSettings.getState().device.visibleGroup;
+}
+
+const IdRow = z.object({ id: z.string() });
+
+/** Opens every note marked visible on this device, limited to the group shown on the desktop. */
+export async function restoreVisible() {
+  const rows = await select(
+    IdRow,
+    `SELECT n.id FROM notes n JOIN note_windows w ON w.note_id = n.id
+     WHERE w.visible = 1 AND n.trashed_at IS NULL AND n.archived_at IS NULL AND ($1 IS NULL OR n.group_id = $1)
+     ORDER BY n.created_at`,
+    [visibleGroup()],
+  );
+
+  for (const row of rows) {
+    await openNote(row.id);
+  }
+}
+
+/** Marks every note (in the shown group) visible and opens them all. */
+export async function showAll() {
+  const active =
+    "SELECT id FROM notes WHERE trashed_at IS NULL AND archived_at IS NULL AND ($1 IS NULL OR group_id = $1)";
+
+  await execute(`INSERT OR IGNORE INTO note_windows (note_id, updated_at) SELECT id, $2 FROM (${active})`, [
+    visibleGroup(),
+    Date.now(),
+  ]);
+
+  await execute(`UPDATE note_windows SET visible = 1 WHERE note_id IN (${active})`, [visibleGroup()]);
+
+  await restoreVisible();
+}
+
+export function hideAll() {
+  return invoke("hide_notes");
+}
+
+/** The show/hide-all hotkey. */
+export async function toggleAll() {
+  if (await invoke<boolean>("any_note_shown")) {
+    await hideAll();
+
+    return;
+  }
+
+  await restoreVisible();
+}
+
+export function bringToFront() {
+  return invoke("bring_notes_to_front");
+}
+
+export function cascade() {
+  return invoke("cascade_notes");
+}
+
+/** Shows one group's notes on the desktop (null = all notes). */
+export async function showGroup(groupId: string | null) {
+  await saveDevice({ visibleGroup: groupId });
+
+  const hidden = (await listNotes()).filter((n) => groupId !== null && n.group_id !== groupId);
+
+  await invoke("close_notes", { ids: hidden.map((n) => n.id) });
+
+  await restoreVisible();
+}
+
+/** Creates a note in `groupId` (default: the group shown on the desktop) and opens it. */
+export async function newNote(groupId: string | null = useSettings.getState().device.visibleGroup) {
+  const { prefs } = useSettings.getState();
+
+  const id = await createNote({
+    color: prefs.noteColor,
+    font_family: prefs.noteFontFamily,
+    font_size: prefs.noteFontSize,
+    group_id: groupId,
+  });
+
+  await openNote(id);
+}
+
+export async function trashNote(id: string) {
+  await updateNote(id, { trashed_at: Date.now() });
+
+  await invoke("close_notes", { ids: [id] });
+}

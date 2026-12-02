@@ -1,0 +1,26 @@
+import { emit, listen } from "@tauri-apps/api/event";
+import { z } from "zod";
+
+/** Broadcast to every window after a local write, so each one re-reads what it shows. */
+const Change = z.object({
+  type: z.enum(["note", "group", "reminder", "settings", "device"]),
+  id: z.string().optional(),
+});
+
+export type Change = z.infer<typeof Change>;
+
+const EVENT = "entity:changed";
+
+export function notifyChange(change: Change): Promise<void> {
+  return emit(EVENT, change);
+}
+
+export function onChange(handler: (change: Change) => void) {
+  return listen(EVENT, (e) => {
+    const parsed = Change.safeParse(e.payload);
+
+    if (parsed.success) {
+      handler(parsed.data);
+    }
+  });
+}

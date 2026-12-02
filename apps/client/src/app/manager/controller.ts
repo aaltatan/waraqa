@@ -1,0 +1,123 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { z } from "zod";
+import * as desktop from "../../features/desktop/desktop";
+import { applyHotkeys } from "../../features/desktop/hotkeys";
+import { refreshTray, type TrayActions } from "../../features/desktop/tray";
+import { dueAt, listPending } from "../../features/reminders/reminders";
+import { loadSettings, useSettings } from "../../features/settings/settings";
+import { translate } from "../../i18n";
+import { debounce } from "../../lib/debounce";
+import { onChange } from "../../lib/events";
+import { setView } from "./view";
+
+// The desktop controller: there is exactly one, in the manager window, which stays alive in the tray.
+
+export async function showManager() {
+  const win = getCurrentWindow();
+
+  await win.unminimize();
+
+  await win.show();
+
+  await win.setFocus();
+}
+
+const actions: TrayActions = {
+  newNote: desktop.newNote,
+  showAll: desktop.showAll,
+  hideAll: desktop.hideAll,
+  bringToFront: desktop.bringToFront,
+  cascade: desktop.cascade,
+  showGroup: desktop.showGroup,
+  manager: () => {
+    setView({ kind: "notes" });
+
+    return showManager();
+  },
+  settings: () => {
+    setView({ kind: "settings" });
+
+    return showManager();
+  },
+  quit: () => invoke("quit"),
+};
+
+async function scheduleReminders() {
+  const lang = useSettings.getState().prefs.language;
+
+  const items = (await listPending()).map((r) => ({
+    reminderId: r.id,
+    noteId: r.note_id,
+    dueAt: dueAt(r),
+    title: r.title || translate(lang, "note.untitled"),
+    body: translate(lang, "reminder.due"),
+  }));
+
+  await invoke("set_reminders", { items });
+}
+
+function applyLanguage() {
+  const lang = useSettings.getState().prefs.language;
+
+  void getCurrentWindow().setTitle(`${translate(lang, "app.name")} — ${translate(lang, "manager.title")}`);
+}
+
+function applyDeviceHotkeys() {
+  return applyHotkeys(useSettings.getState().device.hotkeys, {
+    newNote: desktop.newNote,
+    toggleAll: desktop.toggleAll,
+    bringToFront: desktop.bringToFront,
+    manager: actions.manager,
+  });
+}
+
+const Fired = z.object({ noteId: z.string() });
+
+export async function startDesktop() {
+  await loadSettings();
+
+  applyLanguage();
+
+  await desktop.restoreVisible();
+
+  await refreshTray(actions);
+
+  await applyDeviceHotkeys();
+
+  await scheduleReminders();
+
+  // Typing saves often; one reschedule per burst is enough.
+  const reschedule = debounce(() => void scheduleReminders(), 500);
+
+  await onChange((change) => {
+    if (change.type === "settings" || change.type === "device") {
+      void loadSettings().then(() => {
+        applyLanguage();
+
+        void refreshTray(actions);
+
+        void applyDeviceHotkeys();
+
+        reschedule();
+      });
+    }
+
+    if (change.type === "group") {
+      void refreshTray(actions);
+    }
+
+    if (change.type === "note" || change.type === "reminder") {
+      reschedule();
+    }
+  });
+
+  await listen("reminder:due", (e) => {
+    const fired = Fired.safeParse(e.payload);
+
+    if (fired.success) {
+      void desktop.openNote(fired.data.noteId);
+    }
+  });
+}
