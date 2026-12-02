@@ -19,17 +19,20 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 │  │ Local DB: SQLite       │  │          │ Local DB: SQLite         │
 │  └───────────┬────────────┘  │          └────────────┬─────────────┘
 └──────────────┼───────────────┘                       │
-               │      HTTPS: push changes / pull       │
-               └──────────────► Sync server ◄──────────┘
-                              Django on PythonAnywhere
+               │      HTTPS: upload changes / download │
+               └────────► Your OneDrive ◄──────────────┘
+                     (app folder Apps/Waraqa)
 ```
 
 - **One codebase, two apps.** The same React UI and Rust shell build into a Windows `.exe` and
   an Android `.apk`. The UI just looks different on a phone.
 - **Every device has its own full copy of your notes** in a small database file, so the app
-  works with no internet. When online, it quietly swaps changes with the server.
-- **The server only stores and forwards changes.** It never needs to read your notes, which is
-  what makes end-to-end encryption possible later (phase 7).
+  works with no internet. When online, it quietly swaps changes through your OneDrive.
+- **There's no server of our own.** Each device signs in to your Microsoft account and keeps
+  its changes in a private app folder in your OneDrive (`Apps/Waraqa`). Each device writes only
+  its own files there and reads the others', so they never overwrite each other.
+- **OneDrive only stores the changes.** It never needs to read your notes, which is what makes
+  end-to-end encryption possible later (phase 7).
 
 ## The pieces
 
@@ -50,15 +53,14 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 | **Zustand** | A tiny state library for React. | Short-lived UI state (which panel is open). The database stays the source of truth. |
 | **Zod** | Checks that data has the shape we expect. | Every note coming from the database, the network or another window is checked before use, so bad data can't crash the app or corrupt notes. |
 
-### On the server (`server/`, from phase 2)
+### In the cloud (from phase 2)
 
 | Tool | What it is | Why it's here |
 |---|---|---|
-| **Python** | A programming language. | The server is written in it. |
-| **Django** | A mature Python web framework with a database layer and an admin site. | Stores devices, synced changes and version history. |
-| **Django Ninja** | Builds JSON APIs on top of Django, with automatic docs. | The `/api/v1/sync/push` and `/pull` endpoints. Generates an OpenAPI description that the client turns into TypeScript types. |
-| **PythonAnywhere** | A hosting service for Python web apps. | Cheap, simple hosting. It doesn't support WebSockets, which is why sync uses "push on change + pull every 30 s" instead of live updates. |
-| **MySQL** | A database server. | What PythonAnywhere offers. Development uses SQLite. |
+| **OneDrive** | Microsoft's cloud storage; every Microsoft account has some free. | Holds the change files devices swap. Each user uses their own, so there's nothing for us to host or pay for. |
+| **Microsoft Graph** | Microsoft's web API for OneDrive and other services. | The app uploads, lists and downloads its files through it. Its "delta" call says what changed since last time. |
+| **Microsoft Entra app registration** | A free, one-time entry in Microsoft's portal that gives the app an ID. | Needed so users can sign in and give the app access to its own folder (and nothing else). |
+| **OAuth + PKCE** | The standard "Sign in with Microsoft" flow for apps, opened in your browser. | The app never sees your password; it gets a token that only works for its own folder. Tokens are kept in Windows Credential Manager / Android Keystore. |
 
 ### Tools you run (not shipped in the app)
 
@@ -66,9 +68,8 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 |---|---|
 | **pnpm** | Installs JavaScript libraries and runs scripts (`pnpm tauri dev`). Like npm, but faster and stricter. |
 | **cargo** / **rustup** | Rust's build tool and its installer. Tauri calls cargo for you. |
-| **uv** | Installs Python and Python libraries for the server, and runs commands (`uv run pytest`). |
-| **Vitest** / **pytest** | Test runners for the client and the server. |
-| **ESLint** / **Prettier** / **ruff** | Catch bugs and format code consistently, so style never needs discussing. |
+| **Vitest** | Test runner for the TypeScript code. |
+| **ESLint** / **Prettier** / **clippy** | Catch bugs and format code consistently, so style never needs discussing. |
 | **Git** | Tracks every change to the code, so anything can be reviewed or undone. |
 | **Android Studio** | Only needed for its Android SDK, build tools and Java. You won't write code in it. |
 
@@ -77,9 +78,10 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 1. You type in a note window. The editor saves the note to the local SQLite database.
 2. The change is also written to the **outbox** table and announced to the app's other windows,
    so the Notes Manager updates at once.
-3. About 1.5 seconds after you stop typing, the app **pushes** the outbox to the server.
-4. Your phone **pulls** new changes every 30 seconds (and when you open it), and applies them
-   to its own database.
+3. About 1.5 seconds after you stop typing, the app **pushes** the outbox: it uploads it as a
+   new numbered file in its own folder in OneDrive.
+4. Your phone **pulls** every 30 seconds (and when you open it): it asks OneDrive which files
+   are new, downloads the other devices' change files and applies them to its own database.
 5. If both devices edited the same note while offline, the app **merges** them field by field.
    If both edited the text itself, it keeps the newest and saves the other as a version you can
    restore. Nothing is silently lost.
@@ -94,14 +96,16 @@ syncs**: each device keeps its own layout.
 | **ADR** | Architecture Decision Record: a short note in `docs/decisions/` explaining one decision and why. |
 | **APK** | The Android app file you install on a phone. |
 | **Capability** | A Tauri permission file (`src-tauri/capabilities/`). Each window is allowed only the system features it needs. |
-| **E2EE** | End-to-end encryption: notes are encrypted on your device, so the server only sees scrambled bytes. |
+| **App folder** | A folder in your OneDrive (`Apps/Waraqa`) that only this app can access. Don't edit it by hand. |
+| **E2EE** | End-to-end encryption: notes are encrypted on your device, so OneDrive only sees scrambled bytes. |
 | **Envelope** | The wrapper every synced record travels in: id, type, clock, deleted flag, payload. |
 | **HLC** | Hybrid logical clock: a timestamp that still orders changes correctly when device clocks disagree. |
 | **Keystore** | The file holding the key that signs your Android app. Lose it and you can't update the installed app. |
 | **Migration** | A numbered script that changes the database structure. Never edited once applied. |
-| **Outbox** | The local list of changes not yet sent to the server. |
+| **Outbox** | The local list of changes not yet uploaded to OneDrive. |
 | **Payload** | The actual note data inside an envelope (title, content, color…). |
-| **Pull / push** | Download changes from the server / upload yours. |
+| **Pull / push** | Download the other devices' changes / upload yours. |
+| **Snapshot** | A file holding every note at one moment, so a new device doesn't have to replay all history. |
 | **RTL** | Right-to-left text, as in Arabic. |
 | **Spike** | A short throwaway experiment to prove something works before building on it (phase 0). |
 | **Tombstone** | A "this was deleted" marker kept so other devices learn about the deletion. |

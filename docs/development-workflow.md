@@ -12,7 +12,7 @@ a human and adds the day-to-day routine.
    holds working code.
 3. **Small commits** with [Conventional Commit](https://www.conventionalcommits.org/) messages:
    `feat(desktop): roll up note on title double-click`, `fix(sync): keep tags on merge`. The
-   part in brackets is the area (`desktop`, `sync`, `editor`, `server`…).
+   part in brackets is the area (`desktop`, `sync`, `editor`, `auth`…).
 4. **Run the checks** (below) before merging a branch.
 5. **Review the change** before it lands: in the Claude app, open the diff pane. You don't need
    to understand every line. Check that the files touched match what was asked, that tests were
@@ -28,11 +28,9 @@ a human and adds the day-to-day routine.
 | `apps/client` | `pnpm typecheck` | Type errors |
 | `apps/client` | `pnpm test` | Broken logic (sync, merge, clocks, Arabic search) |
 | `apps/client/src-tauri` | `cargo clippy` | Bug patterns in Rust |
-| `server` | `uv run ruff check .` | Bug patterns and style in Python |
-| `server` | `uv run pytest` | Broken server logic |
+| `apps/client/src-tauri` | `cargo test` | Broken Rust logic (window placement, sign-in) |
 
-> These scripts are set up as each part is built: the client checks in phase 1, the server ones
-> in phase 2. A command that doesn't exist yet just means its phase hasn't started.
+> These scripts are set up as each part is built, starting in phase 1. A command that doesn't exist yet just means its phase hasn't started.
 
 ## Code rules, in plain words
 
@@ -49,17 +47,21 @@ a human and adds the day-to-day routine.
 - **The sync engine (`src/sync/`) is pure TypeScript**, with no Tauri code inside, so it's tested
   quickly and thoroughly without starting the app.
 - **Window layout never syncs** (position, size, opacity, on-top). A test enforces this.
-- **The server never reads note contents.** All logic is on the client, so encryption can be
-  added later without rewriting the server.
+- **OneDrive only stores sealed envelopes.** All logic is on the client, so encryption can be
+  added later without changing how files are stored.
+- **One writer per file.** Each device writes only its own files in the OneDrive app folder, so
+  devices can never overwrite each other's changes.
 - **Database changes only through new migrations.** Never edit one that has already run, or
   existing installs break.
 
 **Security**
 - **Least privilege.** Each window gets only the Tauri permissions it needs
   (`src-tauri/capabilities/`). Note windows can't make network requests.
-- **No secrets in Git.** Device tokens, the Android keystore and its password, `.env` files and
-  server passwords stay out of the repo.
-- **Server:** HTTPS only, tokens stored only as hashes, pairing rate-limited.
+- **No secrets in Git.** Sign-in tokens, the Android keystore and its password and `.env`
+  files stay out of the repo. (The Microsoft app ID isn't a secret.)
+- **Sign-in tokens live only in the OS's secure storage** (Windows Credential Manager, Android
+  Keystore), handled by the Rust side. Never in the database, logs or the UI.
+- **Least access to OneDrive:** the app asks only for its own folder, never your other files.
 
 **Arabic and languages**
 - **Every user-facing string goes through i18n** (Arabic + English), never hard-coded.

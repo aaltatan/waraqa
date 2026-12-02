@@ -2,8 +2,8 @@
 
 > Working name `waraqa`, easy to rename (search & replace `waraqa`).
 > Goal: a **Simple Sticky Notes**–style desktop app for **Windows** with notes floating on the
-> desktop, plus an **Android** app. Notes sync through the owner's own server. Single user,
-> several devices.
+> desktop, plus an **Android** app. Notes sync through each user's own **OneDrive** (no server
+> of ours). Each user signs in with their Microsoft account and has several devices.
 
 ---
 
@@ -17,9 +17,9 @@
 - **Sync rule (core invariant):** the **note** syncs (content, title, color, font, group, tags,
   reminders, flags). **Where a note sits on a given device stays on that device** (position, size,
   shown/hidden, rolled-up, opacity, always-on-top, z-order). Device-local window state never goes
-  to the server.
-- **Offline first:** every device works fully offline. Sync happens in the background when the
-  server is reachable.
+  to cloud storage.
+- **Offline first:** every device works fully offline. Sync happens in the background when
+  OneDrive is reachable.
 - **Arabic first-class:** correct RTL/mixed-direction text in notes and an Arabic/English UI.
 
 ## 2. Tech stack (decided, don't change without asking)
@@ -34,11 +34,9 @@
 | Validation | **Zod** schemas for every synced payload |
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, window-state **not used** (own geometry table), os, log |
-| Server | **Django + Django Ninja** (WSGI), Python 3.12+, managed with **uv** |
-| Server DB | SQLite in dev, **MySQL on PythonAnywhere** in prod; keep ORM code portable (no DB-specific SQL) |
-| Hosting | **PythonAnywhere** (no WebSockets, so sync uses push-on-change + periodic pull, see §6) |
+| Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
+| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Phase 2 needs `tauri-plugin-opener` + `tauri-plugin-deep-link` and a secure-storage crate: confirm with the owner before adding |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
-| Py tooling | ruff (lint+format), pytest + pytest-django, type hints everywhere |
 
 ## 3. Repository layout
 
@@ -47,7 +45,8 @@ waraqa/
 ├── CLAUDE.md
 ├── docs/
 │   ├── decisions/            # ADRs: one short markdown file per significant decision
-│   ├── sync-protocol.md      # keep in sync with §6 when the protocol changes
+│   ├── sync-protocol.md      # full sync details; keep in sync with §6 when the protocol changes
+│   ├── onedrive-setup.md     # (phase 2) register the app in Microsoft Entra, sign in
 │   ├── stack-primer.md       # what each technology is, glossary (for a non-expert owner)
 │   ├── developer-setup.md    # one-time Windows toolchain setup
 │   ├── install-desktop.md    # build + install the Windows app
@@ -68,6 +67,7 @@ waraqa/
 │   │   │   ├── desktop/      # note windows, geometry, tray/hotkey bridges (desktop only)
 │   │   │   └── settings/
 │   │   ├── sync/             # PURE TS sync engine (no Tauri imports; injected adapters)
+│   │   │   └── transport/    # Transport interface + onedrive.ts (Graph calls), later gdrive.ts
 │   │   ├── crypto/           # E2EE (phase 7), behind an interface from day one
 │   │   ├── db/               # SQL migrations mirror, repositories, Arabic normalization
 │   │   ├── i18n/             # ar / en, RTL layout
@@ -79,16 +79,10 @@ waraqa/
 │       │   ├── windows.rs    # create/show/hide/roll-up note windows, clamp to monitors
 │       │   ├── tray.rs
 │       │   ├── shortcuts.rs
-│       │   └── reminders.rs  # desktop reminder scheduler
+│       │   ├── reminders.rs  # desktop reminder scheduler
+│       │   └── auth.rs       # (phase 2) Microsoft sign-in, token refresh, secure token storage
 │       ├── capabilities/     # least-privilege permissions per window label
 │       └── gen/android/
-├── server/
-│   ├── pyproject.toml
-│   ├── config/               # settings (base/dev/prod), urls, wsgi
-│   ├── devices/              # Device model, token auth, pairing
-│   ├── sync/                 # Entity, EntityRevision, UserCursor, push/pull services, Ninja router
-│   └── tests/
-└── packages/api-types/       # TS types generated from Ninja's OpenAPI (openapi-typescript)
 ```
 
 ## 4. Feature scope
@@ -114,7 +108,7 @@ waraqa/
 - Pin/favorite notes, **archive**, **tags**, sort (updated, created, title, color, manual).
 - **Full-text search** (Arabic-aware) across title and body, filtering by group, tag, color and has-reminder.
 - **Version history**: browse and restore earlier versions of a note.
-- **End-to-end encryption**: the server stores only ciphertext.
+- **End-to-end encryption**: OneDrive stores only ciphertext.
 - Duplicate note, note templates, export/import (JSON full backup, Markdown/TXT per note), print.
 - Dark mode (note colors get dark variants), snap notes to screen edges and to each other.
 - Markdown-style input rules in the editor (`- `, `[] `, `# `, `**bold**`).
@@ -130,7 +124,7 @@ waraqa/
 
 IDs are **UUIDv7** generated on the client. Timestamps are stored as UTC epoch ms. Reminders also store an IANA timezone (the user is in `Asia/Damascus`).
 
-### 5.1 Synced entities (client SQLite and server)
+### 5.1 Synced entities (client SQLite and cloud storage)
 All synced records share an envelope:
 
 ```ts
@@ -145,7 +139,7 @@ type Envelope = {
 ```
 
 Payloads, each validated with Zod:
-- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, `tagIds[]`, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge).
+- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, `tagIds[]`, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.
@@ -155,57 +149,49 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 
 ### 5.2 Device-local only (never synced)
 - `note_windows`: `note_id`, `x`, `y`, `width`, `height`, `monitor_name`, `visible`, `rolled_up`, `opacity`, `always_on_top`, `z_order`, `updated_at`.
-- `device_settings`: hotkeys, autostart, visible group, "transparent when unfocused", server URL.
+- `device_settings`: hotkeys, autostart, visible group, "transparent when unfocused", signed-in account name (tokens live in OS secure storage, never here).
 - `outbox`: pending changes (`entity_id`, `envelope`, `attempts`, `last_error`, `created_at`).
-- `sync_state`: `cursor` (last server_seq), `last_pull_at`, `last_push_at`, `device_id`.
-- `local_revisions`: the base version of entities with pending outbox changes (needed for 3-way merge).
+- `sync_state`: `device_id`, `next_seq` (own log number), `read` (JSON map other device → last seq applied), `delta_link` (Graph delta token), `last_pull_at`, `last_push_at`, `last_snapshot_at`.
+- `local_revisions`: earlier versions of note bodies (conflict losers, later the version-history cache).
 
-### 5.3 Server models (Django)
-- `Device`: `id`, `name`, `platform`, `token_hash` (store a SHA-256 hash, never the raw token), `created_at`, `last_seen_at`, `revoked_at`.
-- `Entity`: `id` (UUID, PK), `type`, `payload` (TextField), `encrypted`, `hlc`, `deleted`, `server_seq` (BigInteger, indexed), `updated_by` (FK Device), `updated_at`.
-- `EntityRevision`: `entity` FK, `payload`, `hlc`, `encrypted`, `device` FK, `created_at`. Server-side version history works with E2EE because it just stores blobs.
-- `SeqCounter`: single row, incremented inside `transaction.atomic()` with `select_for_update()` to hand out monotonic `server_seq`.
-- Single user: no `User` FK needed now, but keep a `owner` FK to `auth.User` on `Device` and `Entity` so multi-user stays possible.
+### 5.3 Cloud storage layout (OneDrive app folder `Apps/Waraqa`)
+Every file has exactly **one writer**: the device it belongs to. Details in `docs/sync-protocol.md`.
+- `devices/<device_id>.json`: name, platform, `last_seen_at`, `read` vector.
+- `log/<device_id>/<seq, 10 digits>.json`: one batch of envelopes this device pushed (append-only, < 3 MB).
+- `snapshots/<device_id>.json`: latest envelope of every entity plus the `read` vector it reflects (for new devices and clean-up).
 
 ## 6. Sync protocol
 
-### 6.1 Endpoints (Django Ninja, prefix `/api/v1`)
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health` | liveness + server time (for clock-skew warnings) |
-| POST | `/pair/start` | (authed device) creates a one-time pairing code, valid 5 min |
-| POST | `/pair/claim` | `{code, device_name, platform}` → `{device_id, token}` |
-| GET | `/sync/pull?since=<seq>&limit=500` | `{changes: Envelope&{server_seq}[], cursor, has_more}` |
-| POST | `/sync/push` | `{changes: Envelope[]}` → `{accepted: {id, server_seq}[], conflicts: {id, current: Envelope}[]}` |
-| GET | `/entities/{id}/revisions` | revision list (id, hlc, device, created_at) |
-| GET | `/revisions/{rev_id}` | full revision payload |
-| GET/DELETE | `/devices`, `/devices/{id}` | list and revoke devices |
+Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; this is the summary.
 
-- Auth: `Authorization: Bearer <device token>` via Ninja `HttpBearer`. The first device is created with a management command: `uv run manage.py create_device "Desktop"`, which prints the token once.
-- Pairing a phone: the desktop shows a QR code with `{server_url, pairing_code}` (plus the wrapped key material once E2EE exists), and the phone scans it.
+### 6.1 Storage and sign-in
+- Each device signs in to the user's Microsoft account (auth code + PKCE, scopes `Files.ReadWrite.AppFolder offline_access`). Windows uses a `http://localhost` loopback redirect, Android a `waraqa://auth` deep link. Rust (`auth.rs`) keeps the refresh token in OS secure storage and hands short-lived access tokens to the TS transport.
+- Adding a device = signing in with the same account (no pairing codes). Removing access = signing out, or removing the app's consent in the Microsoft account.
+- Everything lives in the app folder (`/me/drive/special/approot`), laid out as in §5.3. **Each file has exactly one writer**, so devices never overwrite each other and nothing needs locking.
 
 ### 6.2 Client sync loop
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
 - Every local mutation is written to SQLite, then appended to `outbox` and broadcast to the other windows as a Tauri event (`entity:changed`).
-- **Push**: debounced 1.5 s after the last change, then immediately pull.
-- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Back off exponentially (to 5 min) while offline.
-- Server rule on push: accept if `incoming.hlc > stored.hlc` (or the entity is new), otherwise return it in `conflicts` with the current server envelope.
-- On a conflict, or on pulling a change for an entity that has a pending outbox entry, the **client merges** (§6.4) and re-pushes with a new HLC.
-- Pull applies changes in a single SQLite transaction and then advances `cursor`. Applying changes must be idempotent.
+- **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
+- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Use Graph **delta** on the app folder to find new log files, download other devices' batches, apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- Pull applies changes in a single SQLite transaction, then saves the `read` vector and `delta_link`. Applying changes must be idempotent.
+- A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
 ### 6.3 Hybrid logical clock
-`hlc = "<wall ms, 13 digits>-<counter, 4 digits>-<device_id short>"`, which sorts correctly as a plain string. Implement in `lib/hlc.ts` with unit tests (monotonic, merging on receive, behavior under clock skew).
+`hlc = "<wall ms, 13 digits>-<counter, 4 digits>-<device_id short>"`, which sorts correctly as a plain string. Implement in `lib/hlc.ts` with unit tests (monotonic, merging on receive, behavior under clock skew). Warn when the device clock is more than 2 min off the Graph `Date` header.
 
 ### 6.4 Merge rules (pure functions in `sync/merge.ts`, heavily unit tested)
-- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, reminder fields, …).
-- **Sets** (`tagIds`): add-wins union computed from base/local/remote (3-way).
-- **Body (`content`)**: if only one side changed since the base, take it. If both changed, keep the side with the newer HLC as the current body, save the other side as a revision, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
-- Merging happens on the client, so it still works after E2EE (the server never needs to read payloads).
+There is no server to decide who was first, so merging must give **the same result on every device in any order, applied once or many times** (test this with shuffled and repeated inputs).
+- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …).
+- **Sets** (`tagIds`): add-wins, using a clock per element.
+- **Body (`content`)**: if the incoming `contentBase` equals the local `clocks.content`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
+- Merging happens on the client, so it still works after E2EE (storage never reads payloads).
 
-### 6.5 PythonAnywhere notes
-- WSGI only, no WebSockets or long-running workers. Use a PythonAnywhere **scheduled task** for housekeeping (purge tombstones older than 90 days once all devices have pulled past them, trim revisions to the last N per note).
-- Free web apps must be renewed in the dashboard every few months; mention this in the deploy docs.
-- Serve over HTTPS only. Set `ALLOWED_HOSTS`, `SECURE_*` settings, and rate-limit `/pair/claim`.
+### 6.5 OneDrive notes
+- Needs a free app registration in Microsoft Entra (public client, personal Microsoft accounts; work/school accounts are an open question). The client ID isn't a secret.
+- Keep each log batch under 3 MB (simple upload limit is 4 MB). Respect throttling (429/503 + `Retry-After`).
+- The folder is visible to the user as `Apps/Waraqa`. If it's deleted, devices re-upload from their local copies.
+- No scheduled jobs anywhere: clean-up is done by each device on its own files.
 
 ## 7. Desktop (Windows) specifics
 - Note window label: `note-<uuid>`. Config: `decorations: false`, `transparent: true`, `skipTaskbar: true`, `resizable: true`, `alwaysOnTop` from `note_windows`, minimum size 160×120.
@@ -215,7 +201,7 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 - Tray menu: New note · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
 - Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager.
 - Reminders on desktop: `reminders.rs` keeps the next due times in memory (reloaded when reminders change), fires a notification and shows and focuses the note window.
-- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http, global-shortcut and autostart.
+- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `graph.microsoft.com` and `login.microsoftonline.com`), global-shortcut and autostart.
 
 ## 8. Android specifics
 - One window: masonry grid of colored cards → full-screen editor. A group drawer, search, trash and archive.
@@ -230,11 +216,11 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
    c) Confirm the bundled SQLite has **FTS5** on both platforms.
    d) TipTap with mixed Arabic/English paragraphs and RTL checklists.
 1. **Desktop local MVP**: notes CRUD, note windows + local geometry, colors/fonts/opacity/on-top/roll-up, rich text + checklists + RTL, groups with show-one-group, Notes Manager, tray, hotkeys, autostart, single instance, trash, desktop reminders.
-2. **Server + sync**: Django Ninja project, device tokens, `create_device` command, push/pull, HLC, outbox, merge, conflict UI, sync status indicator. Then deploy to PythonAnywhere.
-3. **Android client** + QR pairing.
+2. **OneDrive sync**: first a spike (Entra app registration, PKCE sign-in on Windows via loopback, token in secure storage, Graph delta on the app folder; findings to an ADR), then `Transport` interface + OneDrive transport, HLC, outbox, push/pull of log batches, merge, snapshots and clean-up, conflict UI, sync status indicator, sign-in/sign-out in Settings, `docs/onedrive-setup.md`.
+3. **Android client** + Microsoft sign-in through a deep link.
 4. **Android reminders** + cross-device reminder dedup.
 5. **Organize & find**: tags, pin, archive, sort, Arabic-aware FTS search and filters, export/import backup.
-6. **Version history** (server revisions + restore UI; local revision cache).
+6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs).
 7. **E2EE**: random 32-byte master key; wrap it with a key derived from a passphrase (Argon2id) and store the wrapped key as a `keyring` entity; encrypt payloads with XChaCha20-Poly1305 in **Rust** (Tauri commands); keep the master key in OS secure storage (Windows Credential Manager; Android Keystore). Search keeps working because it is local. Write a migration that re-encrypts existing entities. Document what still leaks (entity type, timestamps, sizes).
 8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items.
 
@@ -250,16 +236,7 @@ pnpm tauri dev                 # Windows desktop
 pnpm tauri android dev         # Android (device/emulator)
 pnpm test                      # Vitest (sync, merge, hlc, normalize)
 pnpm lint && pnpm typecheck
-pnpm gen:api                   # regenerate packages/api-types from the server OpenAPI
-
-# server
-cd server
-uv sync
-uv run manage.py migrate
-uv run manage.py create_device "Desktop"
-uv run manage.py runserver
-uv run pytest
-uv run ruff check . && uv run ruff format .
+cd src-tauri && cargo clippy && cargo test
 ```
 
 ## 12. Conventions & rules for Claude Code
@@ -267,8 +244,10 @@ uv run ruff check . && uv run ruff format .
 - TypeScript `strict`, no `any`, no non-null `!` without a comment. Validate every payload crossing a boundary (SQLite rows, network, Tauri events) with Zod.
 - `sync/` must stay pure TypeScript with injected adapters (storage, transport, clock), so it is fully unit-testable without Tauri. Every bug fix in sync or merge comes with a regression test.
 - Never put device-local window fields into a synced payload. Add a test that enforces this.
-- The server never parses `payload` (it must work identically once E2EE is on). Keep business logic on the client.
-- Database changes always go through new migrations (Rust for the client, Django for the server). Never edit an applied migration.
+- Cloud storage only ever holds opaque envelopes; nothing outside the client's merge code reads `payload` (it must work identically once E2EE is on).
+- A device writes only its own files in the app folder (one writer per file). Never write or delete another device's files.
+- OAuth tokens live only in OS secure storage, handled in Rust. Never in SQLite, logs, the UI or Git.
+- Database changes always go through new Rust migrations. Never edit an applied migration.
 - Small, focused commits. Conventional commit messages (`feat(sync): …`, `fix(desktop): …`).
 - Record significant decisions as short ADRs in `docs/decisions/NNNN-title.md`.
 - UI strings go through i18n (ar + en) from the start; no hard-coded user-facing text.
@@ -277,6 +256,7 @@ uv run ruff check . && uv run ruff format .
 
 ## 13. Open questions (decide when the phase arrives)
 - Final app name and icon.
-- MySQL on PythonAnywhere vs a paid plan with Postgres.
+- Support work/school Microsoft accounts (OneDrive for Business) as well as personal ones?
+- When to add Google Drive as a second storage provider.
 - Whether to ship images/attachments (would need file storage plus encrypted blobs).
 - Android home-screen widget (native Kotlin plugin) priority.

@@ -1,7 +1,7 @@
 # Waraqa (ورقة)
 
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
-server. Works offline, handles Arabic and English, and needs only one user.
+OneDrive (no server to run). Works offline and handles Arabic and English.
 
 > **Status:** Phase 0 (technical spikes) is in progress. The app can't be installed yet. The
 > install guides below explain how it will work, and they get updated each phase as features
@@ -18,6 +18,7 @@ Read these in this order if you're new to the stack:
 | [Install the desktop app](docs/install-desktop.md) | Build the Windows installer and install, update or uninstall it. |
 | [Install the Android app](docs/install-android.md) | Set up Android tooling, build a signed APK and install it on your phone. |
 | [Development workflow](docs/development-workflow.md) | How work is done here: phases, branches, commits, checks, reviews. |
+| [Sync protocol](docs/sync-protocol.md) | How devices swap notes through OneDrive (technical). |
 | [Decisions (ADRs)](docs/decisions/README.md) | Why things are built the way they are. |
 | [CLAUDE.md](CLAUDE.md) | The full product spec and rules. Claude Code reads it automatically. |
 
@@ -26,8 +27,6 @@ Read these in this order if you're new to the stack:
 ```
 apps/client/        the app (Windows + Android): React UI + Tauri/Rust shell
 apps/client/src-tauri/  the Rust side: windows, tray, hotkeys, database migrations
-server/             Django sync server (phase 2)
-packages/api-types/ TypeScript types generated from the server API (phase 2)
 docs/               everything you're reading now
 ```
 

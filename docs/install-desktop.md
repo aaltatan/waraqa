@@ -54,14 +54,14 @@ The `.exe` is a single file. Copy it to any other Windows PC to install there to
 - Turn on **Start with Windows** in Settings if you want your notes back after every restart.
 - Default hotkeys: `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring all
   to front, `Ctrl+Alt+M` Notes Manager. All can be changed in Settings.
-- From phase 2: connect to your sync server in Settings (instructions will be in
-  `docs/deploy-server.md`).
+- From phase 2: sign in with your Microsoft account in Settings to sync through your OneDrive
+  (instructions will be in `docs/onedrive-setup.md`).
 
 ## Updating
 
 Build a new installer (steps 1–2) and run it. It replaces the old version and **keeps your
-notes**. There's no auto-update; that would need a signing key and an update server, and isn't
-planned.
+notes**. There's no auto-update; that would need a signing key and a place to host updates, and
+isn't planned.
 
 ## Where your data lives
 

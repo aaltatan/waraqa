@@ -15,7 +15,6 @@ picks up the new `PATH`.
 | Rust 1.100 | Tauri | ✅ installed |
 | Node.js 22 | UI build | ✅ installed |
 | pnpm 12 | JS packages | ✅ installed |
-| uv 0.13 | Server (phase 2) | ✅ installed |
 | Git 2.52 | Version control | ✅ installed |
 | Android Studio + Java | Android app only | ❌ not installed, see [Install the Android app](install-android.md) |
 
@@ -62,13 +61,11 @@ winget install --id pnpm.pnpm
 winget install --id Git.Git
 ```
 
-## 6. uv (for the server, from phase 2)
+## 6. A Microsoft account (from phase 2)
 
-```powershell
-winget install --id astral-sh.uv
-```
-
-uv installs the right Python version by itself; you don't need to install Python separately.
+Sync uses your OneDrive, so you need a Microsoft account (the one you use for Outlook.com,
+Xbox or Windows works). Registering the app with Microsoft is a one-time step described in
+`docs/onedrive-setup.md` once phase 2 starts. Nothing to install.
 
 ## 7. Get the code and run it
 
