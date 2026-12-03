@@ -32,8 +32,8 @@
                 <action android:name="org.chromium.arc.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="waraqa" />
-                <data android:host="auth" />
+                <data android:scheme="com.waraqa.app" />
+                
                 
                 
                 

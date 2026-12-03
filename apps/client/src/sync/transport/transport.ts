@@ -1,6 +1,7 @@
 /**
  * Cloud storage as the sync engine sees it: plain files under the app folder, addressed by relative
- * path (`log/<device>/<seq>.json`). OneDrive is the first implementation; Google Drive can follow.
+ * path (`log/<device>/<seq>.json`). Google Drive (gdrive.ts) is the implementation; OneDrive was the
+ * first one and can come back from Git history (ADR 0014).
  */
 export interface Transport {
   /** Names of the files or folders directly inside `folder`; empty if the folder doesn't exist. */

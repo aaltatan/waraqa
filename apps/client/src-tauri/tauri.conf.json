@@ -42,9 +42,8 @@
       "mobile": [
         {
           "scheme": [
-            "waraqa"
+            "com.waraqa.app"
           ],
-          "host": "auth",
           "appLink": false
         }
       ]

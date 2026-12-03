@@ -1,7 +1,8 @@
-# Sync protocol (OneDrive)
+# Sync protocol (Google Drive)
 
-How devices exchange notes through the user's OneDrive. Keep this file and CLAUDE.md §6 in
-step; this file has the details. Why this design: [ADR 0005](decisions/0005-onedrive-storage.md).
+How devices exchange notes through the user's Google Drive. Keep this file and CLAUDE.md §6 in
+step; this file has the details. Why this design: [ADR 0005](decisions/0005-onedrive-storage.md)
+(the design) and [ADR 0014](decisions/0014-google-drive.md) (why Google Drive).
 
 ## 1. The one rule: every file has exactly one writer
 
@@ -10,13 +11,15 @@ them. So two devices can never overwrite each other, and no locking or server is
 
 ## 2. Sign-in
 
-- Microsoft identity platform, **authorization code flow with PKCE**, as a *public client*
-  (no client secret; the client ID isn't secret and can live in the app's config).
-- Permissions: `Files.ReadWrite.AppFolder offline_access` (plus `openid profile` to show who is
-  signed in). Personal and work/school accounts both work (`common` authority). The app can see only its own folder,
-  never the user's other files.
-- Windows: open the system browser, catch the reply on a `http://localhost:<port>` loopback
-  redirect. Android: a custom-scheme redirect (`waraqa://auth`) caught by a deep link.
+- Google OAuth, **authorization code flow with PKCE**. Windows uses a *Desktop app* client
+  (Google requires its "client secret", which can't be secret in an installed app); Android an
+  *Android* client. The IDs live in `auth.rs` (setup: `docs/google-drive-setup.md`).
+- Permissions: `drive.appdata` (plus `openid email` to show who is signed in), with
+  `access_type=offline` so Google returns a refresh token. The app can see only its own hidden
+  folder, never the user's other files.
+- Windows: open the system browser, catch the reply on a `http://127.0.0.1:<port>` loopback
+  redirect. Android: a custom-scheme redirect (`com.waraqa.app:/oauth2redirect`) caught by a deep
+  link.
 - The **Rust side owns sign-in**: it keeps the refresh token in OS secure storage (Windows
   Credential Manager, Android Keystore), refreshes access tokens and gives a short-lived access
   token to the TypeScript transport through a Tauri command. Tokens never go into SQLite, logs
@@ -26,7 +29,8 @@ them. So two devices can never overwrite each other, and no locking or server is
 
 ## 3. Files in the app folder
 
-The app folder is `/me/drive/special/approot`, which shows up as `Apps/Waraqa` in OneDrive.
+The app folder is Drive's hidden `appDataFolder`. Drive addresses files by id, so every file
+sits directly in it and its **name is the whole path** below ("folders" are name prefixes).
 
 ```
 devices/<device_id>.json          status: name, platform, last_seen_at, read vector
@@ -37,7 +41,7 @@ snapshots/<device_id>.json        everything this device knows, for new devices 
 - `device_id` is a UUIDv7 made when the app is installed (reinstall = new device).
 - `seq` counts up from `0000000001` per device and is never reused, so names sort in order.
 - **Log batch**: `{ "device_id", "seq", "created_at", "changes": Envelope[] }`. Kept under
-  3 MB so it fits a single simple upload (Graph's limit is 4 MB).
+  3 MB so it fits a single multipart upload (Drive's limit is 5 MB).
 - **Device status**: `{ "device_id", "name", "platform", "last_seen_at", "read": { "<other
   device_id>": <last seq applied> } }`.
 - **Snapshot**: `{ "device_id", "created_at", "seq", "read": {…}, "entities": Envelope[] }`:
@@ -53,15 +57,15 @@ The `keyring` entity (id `keyring`) carries the master key wrapped with the pass
 (Argon2id). Pull applies keyring envelopes first, then decrypts the rest. A device without the
 key is **locked**: it stops before pushing and asks for the passphrase. Turning encryption on or
 unlocking re-queues every entity and writes a new snapshot, so the cloud copy becomes encrypted.
-What stays visible to OneDrive is listed in ADR 0012.
+What stays visible to Google is listed in ADR 0012.
 
 ## 4. Push (send my changes)
 
 1. Debounced 1.5 s after the last local change (and on "Sync now").
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
-3. Upload `log/<device_id>/<seq>.json` with `@microsoft.graph.conflictBehavior=fail` (a name
-   clash means a bug, never overwrite).
+3. Upload `log/<device_id>/<seq>.json`, never overwriting: Drive allows duplicate names, so the
+   transport looks for the name first (safe, since only this device writes it).
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
    changed meanwhile). On failure: keep them, show the error, retry with backoff. If the upload
    might have landed (timeout), re-uploading the same `seq` fails harmlessly with a clash, which
@@ -75,8 +79,8 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
 1. Every 30 s while the app is open or visible, on window focus, on Android resume, on
    "Sync now" and after each push. Back off exponentially to 5 min while offline or on HTTP 429
    (always honor `Retry-After`).
-2. List `log/` to find the other devices' folders. (Graph `delta` isn't used: on work/school
-   OneDrive it only works on the drive root, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
+2. List `log/` to find the other devices' folders. (No change feed is needed: batch numbers say
+   what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
 3. For each other device, download `log/<other>/<read[other] + 1>.json`, then the next, until a
    file isn't there. Batches are applied **per device in `seq` order**.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
@@ -129,12 +133,12 @@ in any order** changes arrive, applied once or many times.
 
 ## 8. Clock skew
 
-The HLC (CLAUDE.md §6.3) keeps ordering correct when device clocks differ. Graph responses carry
+The HLC (CLAUDE.md §6.3) keeps ordering correct when device clocks differ. Drive API responses carry
 a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning.
 
-## 9. Adding Google Drive later
+## 9. Other storage providers
 
 The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list a folder,
-read a file, create a new file, overwrite own file, delete own file). OneDrive is the first implementation; Google Drive's
-`appDataFolder` maps onto the same operations. One device syncs with
-one provider at a time.
+read a file, create a new file, overwrite own file, delete own file). Google Drive
+(`gdrive.ts`) is the implementation. OneDrive was the first one and can come back from Git
+history as a second provider. One device syncs with one provider at a time.

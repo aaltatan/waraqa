@@ -150,7 +150,7 @@ Pick one way.
 
 ### First run
 
-- Tap **☰** (top corner) → **Settings** → **Sign in with Microsoft**, and sign in with the same
+- Tap **☰** (top corner) → **Settings** → **Sign in with Google**, and sign in with the same
   account as on your PC. The browser opens, then sends you back to the app; your notes sync in.
 - Using the app: tap a card to edit it, **+** makes a new note, **☰** shows groups, Trash and
   Settings. The phone's back button closes the note, the menu or the current page.

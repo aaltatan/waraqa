@@ -5,7 +5,7 @@ import { rustCipher } from "../../crypto/cipher";
 import { createClock } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
-import { oneDriveTransport } from "../../sync/transport/onedrive";
+import { googleDriveTransport } from "../../sync/transport/gdrive";
 import { RetryLater } from "../../sync/transport/transport";
 import { accessToken, isSignedIn } from "./account";
 import { deviceId, newestHlc, sqliteStore } from "./store";
@@ -17,7 +17,7 @@ export type SyncStatus = {
   lastSyncAt: number | null;
   /** Shown to the user as is; "signed_out" and "not_configured" get their own messages. */
   error: string | null;
-  /** This device's clock is more than 2 minutes off Microsoft's. */
+  /** This device's clock is more than 2 minutes off Google's. */
   clockOff: boolean;
 };
 
@@ -92,7 +92,7 @@ async function run() {
 
     failures++;
 
-    // Offline or failing: back off to at most 5 minutes; Graph's Retry-After always wins.
+    // Offline or failing: back off to at most 5 minutes; Drive's Retry-After always wins.
     next = e instanceof RetryLater ? e.seconds * 1000 : Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
 
     useSyncStatus.setState({ state: "error", error: message });
@@ -128,7 +128,7 @@ export async function startSync() {
   }
 
   engine = createEngine({
-    transport: oneDriveTransport({
+    transport: googleDriveTransport({
       fetch,
       token: accessToken,
       onSkew: (ms) => useSyncStatus.setState({ clockOff: Math.abs(ms) > 2 * 60_000 }),

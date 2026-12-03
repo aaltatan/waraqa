@@ -1,6 +1,6 @@
 # 0005 — Sync through each user's OneDrive instead of a Django server
 
-Status: **accepted** · 2026-12-02 · replaces the server parts of CLAUDE.md §2, §5.3, §6 as first
+Status: **superseded by [0014](0014-google-drive.md)** (storage moved to Google Drive; the sync design stays) · was: **accepted** · 2026-12-02 · replaces the server parts of CLAUDE.md §2, §5.3, §6 as first
 written
 
 ## Context

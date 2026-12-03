@@ -52,7 +52,7 @@ export const DeviceSettings = z.object({
   fadeUnfocused: z.boolean().catch(false),
   /** Order of note lists (pinned notes always come first). */
   sortBy: z.enum(SORTS).catch("updated"),
-  /** The Microsoft account this device syncs with (the tokens themselves are in Credential Manager). */
+  /** The Google account this device syncs with (the tokens themselves are in Credential Manager). */
   account: z.object({ id: z.string(), name: z.string() }).nullable().catch(null),
 });
 

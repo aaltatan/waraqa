@@ -1,10 +1,10 @@
 # Waraqa (ورقة)
 
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
-OneDrive (no server to run). Works offline and handles Arabic and English.
+Google Drive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 6 (version history) is built. Sync on both is not yet tried against a real
-> Microsoft account: the app first has to be registered ([OneDrive setup](docs/onedrive-setup.md)).
+> **Status:** All phases (0–8) are built. Sync is not yet tried against a real Google account:
+> the app first has to be registered ([Google Drive setup](docs/google-drive-setup.md)).
 > See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
 
 ## Using the app (Windows)
@@ -43,23 +43,23 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   **+ New note** in the manager starts a note with that text, color and font. Delete templates
   in Settings → Templates. Templates sync to your other devices.
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
-  dark), defaults for new notes, start with Windows, fade unfocused notes, OneDrive sync and the
+  dark), defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
   global hotkeys.
-- **Sync:** Settings → OneDrive sync → **Sign in with Microsoft**. Your browser opens; sign in
+- **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
   **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
   time, it shows a banner: look at the other version and pick one.
-- **Encryption (optional):** Settings → OneDrive sync → End-to-end encryption: choose a
-  passphrase, and OneDrive only gets scrambled notes. On each other device, type the same
+- **Encryption (optional):** Settings → Google Drive sync → End-to-end encryption: choose a
+  passphrase, and Google Drive only gets scrambled notes. On each other device, type the same
   passphrase once (until then it shows "locked" and doesn't sync). A forgotten passphrase can't
-  be recovered. What OneDrive can still see: [ADR 0012](docs/decisions/0012-e2ee.md).
+  be recovered. What Google can still see: [ADR 0012](docs/decisions/0012-e2ee.md).
 
 ## Using the app (Android 7.0 or newer)
 
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
-  and Settings (sign in with Microsoft there to sync).
+  and Settings (sign in with Google there to sync).
 - In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
   checklist, duplicate, save as template, export as Markdown or text, trash and version history.
   Once you have templates, **New from template…** sits at the top of the note list.
@@ -83,8 +83,8 @@ Read these in this order if you're new to the stack:
 | [Install the desktop app](docs/install-desktop.md) | Build the Windows installer and install, update or uninstall it. |
 | [Install the Android app](docs/install-android.md) | Set up Android tooling, build a signed APK and install it on your phone. |
 | [Development workflow](docs/development-workflow.md) | How work is done here: phases, branches, commits, checks, reviews. |
-| [OneDrive setup](docs/onedrive-setup.md) | One-time registration of the app with Microsoft, needed before sign-in works. |
-| [Sync protocol](docs/sync-protocol.md) | How devices swap notes through OneDrive (technical). |
+| [Google Drive setup](docs/google-drive-setup.md) | One-time registration of the app with Google, needed before sign-in works. |
+| [Sync protocol](docs/sync-protocol.md) | How devices swap notes through Google Drive (technical). |
 | [Decisions (ADRs)](docs/decisions/README.md) | Why things are built the way they are. |
 | [CLAUDE.md](CLAUDE.md) | The full product spec and rules. Claude Code reads it automatically. |
 

@@ -2,8 +2,8 @@
 
 > Working name `waraqa`, easy to rename (search & replace `waraqa`).
 > Goal: a **Simple Sticky Notes**–style desktop app for **Windows** with notes floating on the
-> desktop, plus an **Android** app. Notes sync through each user's own **OneDrive** (no server
-> of ours). Each user signs in with their Microsoft account and has several devices.
+> desktop, plus an **Android** app. Notes sync through each user's own **Google Drive** (no
+> server of ours). Each user signs in with their Google account and has several devices.
 
 ---
 
@@ -19,7 +19,7 @@
   shown/hidden, rolled-up, opacity, always-on-top, z-order). Device-local window state never goes
   to cloud storage.
 - **Offline first:** every device works fully offline. Sync happens in the background when
-  OneDrive is reachable.
+  Google Drive is reachable.
 - **Arabic first-class:** correct RTL/mixed-direction text in notes and an Arabic/English UI.
 
 ## 2. Tech stack (decided, don't change without asking)
@@ -35,8 +35,8 @@
 | Encryption | Rust crates `chacha20poly1305` (XChaCha20-Poly1305) and `argon2` (Argon2id), see [ADR 0012](docs/decisions/0012-e2ee.md) |
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), window-state **not used** (own geometry table), os, log |
-| Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
-| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`waraqa://auth`) + `android-native-keyring-store` (Keystore) |
+| Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
+| Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
 ## 3. Repository layout
@@ -47,7 +47,7 @@ waraqa/
 ├── docs/
 │   ├── decisions/            # ADRs: one short markdown file per significant decision
 │   ├── sync-protocol.md      # full sync details; keep in sync with §6 when the protocol changes
-│   ├── onedrive-setup.md     # (phase 2) register the app in Microsoft Entra, sign in
+│   ├── google-drive-setup.md # register the app with Google (OAuth clients), sign in
 │   ├── stack-primer.md       # what each technology is, glossary (for a non-expert owner)
 │   ├── developer-setup.md    # one-time Windows toolchain setup
 │   ├── install-desktop.md    # build + install the Windows app
@@ -68,7 +68,7 @@ waraqa/
 │   │   │   ├── desktop/      # note windows, geometry, tray/hotkey bridges (desktop only)
 │   │   │   └── settings/
 │   │   ├── sync/             # PURE TS sync engine (no Tauri imports; injected adapters)
-│   │   │   └── transport/    # Transport interface + onedrive.ts (Graph calls), later gdrive.ts
+│   │   │   └── transport/    # Transport interface + gdrive.ts (Drive API calls)
 │   │   ├── crypto/           # E2EE (phase 7), behind an interface from day one
 │   │   ├── db/               # SQL migrations mirror, repositories, Arabic normalization
 │   │   ├── i18n/             # ar / en, RTL layout
@@ -80,7 +80,7 @@ waraqa/
 │       │   ├── windows.rs    # create/show/hide/roll-up note windows, clamp to monitors
 │       │   ├── shortcuts.rs
 │       │   ├── reminders.rs  # desktop reminder scheduler
-│       │   └── auth.rs       # (phase 2) Microsoft sign-in, token refresh, secure token storage
+│       │   └── auth.rs       # Google sign-in, token refresh, secure token storage
 │       ├── capabilities/     # least-privilege permissions per window label
 │       └── gen/android/
 ```
@@ -108,7 +108,7 @@ waraqa/
 - Pin/favorite notes, **archive**, **tags**, sort (updated, created, title, color, manual).
 - **Full-text search** (Arabic-aware) across title and body, filtering by group, tag, color and has-reminder.
 - **Version history**: browse and restore earlier versions of a note.
-- **End-to-end encryption**: OneDrive stores only ciphertext.
+- **End-to-end encryption**: Google Drive stores only ciphertext.
 - Duplicate note, note templates, export/import (JSON full backup, Markdown/TXT per note), print.
 - Dark mode (note colors get dark variants), snap notes to screen edges and to each other.
 - Markdown-style input rules in the editor (`- `, `[] `, `# `, `**bold**`).
@@ -155,7 +155,7 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 - `sync_state` (key/value): `device_id`, and `state` = `started`, `nextSeq` (own log number), `read` (JSON map other device → last seq applied), `lastStatusAt`, `lastSnapshotAt`.
 - `local_revisions`: earlier versions of note bodies: `kind = 'conflict'` (conflict losers) and `kind = 'history'` (version history, last 30 per note, see [ADR 0011](docs/decisions/0011-version-history.md)).
 
-### 5.3 Cloud storage layout (OneDrive app folder `Apps/Waraqa`)
+### 5.3 Cloud storage layout (Google Drive `appDataFolder`; each file's name is its whole path)
 Every file has exactly **one writer**: the device it belongs to. Details in `docs/sync-protocol.md`.
 - `devices/<device_id>.json`: name, platform, `last_seen_at`, `read` vector.
 - `log/<device_id>/<seq, 10 digits>.json`: one batch of envelopes this device pushed (append-only, < 3 MB).
@@ -166,20 +166,20 @@ Every file has exactly **one writer**: the device it belongs to. Details in `doc
 Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; this is the summary.
 
 ### 6.1 Storage and sign-in
-- Each device signs in to the user's Microsoft account (auth code + PKCE, scopes `Files.ReadWrite.AppFolder offline_access`). Windows uses a `http://localhost` loopback redirect, Android a `waraqa://auth` deep link. Rust (`auth.rs`) keeps the refresh token in OS secure storage and hands short-lived access tokens to the TS transport.
-- Adding a device = signing in with the same account (no pairing codes). Removing access = signing out, or removing the app's consent in the Microsoft account.
-- Everything lives in the app folder (`/me/drive/special/approot`), laid out as in §5.3. **Each file has exactly one writer**, so devices never overwrite each other and nothing needs locking.
+- Each device signs in to the user's Google account (auth code + PKCE, scopes `drive.appdata openid email`, `access_type=offline`). Windows uses a `http://127.0.0.1` loopback redirect, Android a `com.waraqa.app:/oauth2redirect` deep link. Rust (`auth.rs`) keeps the refresh token in OS secure storage and hands short-lived access tokens to the TS transport.
+- Adding a device = signing in with the same account (no pairing codes). Removing access = signing out, or removing the app's access in the Google account.
+- Everything lives in the app folder (`appDataFolder`), laid out as in §5.3. **Each file has exactly one writer**, so devices never overwrite each other and nothing needs locking.
 
 ### 6.2 Client sync loop
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
 - Every local mutation is written to SQLite and broadcast to the other windows as a Tauri event. Each sync round first compares the tables with `sync_entities` and queues whatever changed in `outbox` ([ADR 0007](docs/decisions/0007-onedrive-sync-implementation.md)).
 - **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
-- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. List `log/` and read each other device's next batches by number (no Graph delta: it doesn't work on app folders of work/school accounts), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. List `log/` and read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
 - Pull applies changes, then saves the `read` vector. Applying changes must be idempotent (there are no transactions, so a crash only means work is redone).
 - A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
 ### 6.3 Hybrid logical clock
-`hlc = "<wall ms, 13 digits>-<counter, 4 digits>-<device_id short>"`, which sorts correctly as a plain string. Implement in `lib/hlc.ts` with unit tests (monotonic, merging on receive, behavior under clock skew). Warn when the device clock is more than 2 min off the Graph `Date` header.
+`hlc = "<wall ms, 13 digits>-<counter, 4 digits>-<device_id short>"`, which sorts correctly as a plain string. Implement in `lib/hlc.ts` with unit tests (monotonic, merging on receive, behavior under clock skew). Warn when the device clock is more than 2 min off the Drive API's `Date` header.
 
 ### 6.4 Merge rules (pure functions in `sync/merge.ts`, heavily unit tested)
 There is no server to decide who was first, so merging must give **the same result on every device in any order, applied once or many times** (test this with shuffled and repeated inputs).
@@ -188,10 +188,11 @@ There is no server to decide who was first, so merging must give **the same resu
 - **Body (`content`)**: if the incoming `contentBase` equals the local `clocks.content`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
 - Merging happens on the client, so it still works after E2EE (storage never reads payloads).
 
-### 6.5 OneDrive notes
-- Needs a free app registration in Microsoft Entra (public client, personal Microsoft accounts; work/school accounts are an open question). The client ID isn't a secret.
-- Keep each log batch under 3 MB (simple upload limit is 4 MB). Respect throttling (429/503 + `Retry-After`).
-- The folder is visible to the user as `Apps/Waraqa`. If it's deleted, devices re-upload from their local copies.
+### 6.5 Google Drive notes
+- Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
+- Drive addresses files by id and allows duplicate names: `create` checks the name first (safe because of one writer per file), `remove` deletes every copy.
+- Keep each log batch under 3 MB (multipart upload limit is 5 MB). Respect throttling (429/503, or 403 `rateLimitExceeded`, + `Retry-After`).
+- The folder is hidden from the user (Drive → Settings → Manage apps can delete it). If it's deleted, devices re-upload from their local copies.
 - No scheduled jobs anywhere: clean-up is done by each device on its own files.
 
 ## 7. Desktop (Windows) specifics
@@ -202,7 +203,7 @@ There is no server to decide who was first, so merging must give **the same resu
 - Tray menu: New note · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
 - Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager.
 - Reminders on desktop: `reminders.rs` keeps the next due times in memory (reloaded when reminders change), fires a notification and shows and focuses the note window.
-- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `graph.microsoft.com` and `login.microsoftonline.com`), global-shortcut and autostart.
+- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `www.googleapis.com`; the token endpoint is called from Rust), global-shortcut and autostart.
 
 ## 8. Android specifics
 - One window: masonry grid of colored cards → full-screen editor. A group drawer, search, trash and archive.
@@ -217,8 +218,8 @@ There is no server to decide who was first, so merging must give **the same resu
    c) Confirm the bundled SQLite has **FTS5** on both platforms.
    d) TipTap with mixed Arabic/English paragraphs and RTL checklists.
 1. **Desktop local MVP**: notes CRUD, note windows + local geometry, colors/fonts/opacity/on-top/roll-up, rich text + checklists + RTL, groups with show-one-group, Notes Manager, tray, hotkeys, autostart, single instance, trash, desktop reminders.
-2. **OneDrive sync**: first a spike (Entra app registration, PKCE sign-in on Windows via loopback, token in secure storage, Graph delta on the app folder; findings to an ADR), then `Transport` interface + OneDrive transport, HLC, outbox, push/pull of log batches, merge, snapshots and clean-up, conflict UI, sync status indicator, sign-in/sign-out in Settings, `docs/onedrive-setup.md`.
-3. **Android client** + Microsoft sign-in through a deep link.
+2. **OneDrive sync** (since replaced by Google Drive, ADR 0014): first a spike (Entra app registration, PKCE sign-in on Windows via loopback, token in secure storage, Graph delta on the app folder; findings to an ADR), then `Transport` interface + OneDrive transport, HLC, outbox, push/pull of log batches, merge, snapshots and clean-up, conflict UI, sync status indicator, sign-in/sign-out in Settings, `docs/onedrive-setup.md`.
+3. **Android client** + sign-in through a deep link (Microsoft then, Google now).
 4. **Android reminders** + cross-device reminder dedup.
 5. **Organize & find**: tags, pin, archive, sort, Arabic-aware FTS search and filters, export/import backup.
 6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs). Decided: device-local history only, logs clean up as before ([ADR 0011](docs/decisions/0011-version-history.md)).
@@ -257,7 +258,7 @@ cd src-tauri && cargo clippy && cargo test
 
 ## 13. Open questions (decide when the phase arrives)
 - Final app name and icon.
-- Support work/school Microsoft accounts (OneDrive for Business) as well as personal ones?
+- Bring OneDrive back as a second provider (its transport is in Git history)?
 - When to add Google Drive as a second storage provider.
 - Whether to ship images/attachments (would need file storage plus encrypted blobs).
 - Android home-screen widget (native Kotlin plugin) priority.

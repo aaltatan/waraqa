@@ -20,18 +20,18 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 │  └───────────┬────────────┘  │          └────────────┬─────────────┘
 └──────────────┼───────────────┘                       │
                │      HTTPS: upload changes / download │
-               └────────► Your OneDrive ◄──────────────┘
-                     (app folder Apps/Waraqa)
+               └──────► Your Google Drive ◄────────────┘
+                   (Waraqa's hidden app folder)
 ```
 
 - **One codebase, two apps.** The same React UI and Rust shell build into a Windows `.exe` and
   an Android `.apk`. The UI just looks different on a phone.
 - **Every device has its own full copy of your notes** in a small database file, so the app
-  works with no internet. When online, it quietly swaps changes through your OneDrive.
-- **There's no server of our own.** Each device signs in to your Microsoft account and keeps
-  its changes in a private app folder in your OneDrive (`Apps/Waraqa`). Each device writes only
+  works with no internet. When online, it quietly swaps changes through your Google Drive.
+- **There's no server of our own.** Each device signs in to your Google account and keeps
+  its changes in a hidden app folder in your Google Drive. Each device writes only
   its own files there and reads the others', so they never overwrite each other.
-- **OneDrive only stores the changes.** It never needs to read your notes, so you can turn on
+- **Google Drive only stores the changes.** It never needs to read your notes, so you can turn on
   end-to-end encryption: notes are scrambled on your device with a key only your devices have.
 
 ## The pieces
@@ -57,10 +57,10 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 
 | Tool | What it is | Why it's here |
 |---|---|---|
-| **OneDrive** | Microsoft's cloud storage; every Microsoft account has some free. | Holds the change files devices swap. Each user uses their own, so there's nothing for us to host or pay for. |
-| **Microsoft Graph** | Microsoft's web API for OneDrive and other services. | The app uploads, lists and downloads its files through it. |
-| **Microsoft Entra app registration** | A free, one-time entry in Microsoft's portal that gives the app an ID. | Needed so users can sign in and give the app access to its own folder (and nothing else). |
-| **OAuth + PKCE** | The standard "Sign in with Microsoft" flow for apps, opened in your browser. | The app never sees your password; it gets a token that only works for its own folder. Tokens are kept in Windows Credential Manager / Android Keystore. PKCE is a one-time secret the app makes for each sign-in, so a stolen sign-in reply is useless to anyone else. |
+| **Google Drive** | Google's cloud storage; every Google account has 15 GB free. | Holds the change files devices swap, in a hidden folder only Waraqa can see. Each user uses their own, so there's nothing for us to host or pay for. |
+| **Drive API** | Google's web API for Google Drive. | The app uploads, lists and downloads its files through it. |
+| **Google Cloud project + OAuth clients** | A free, one-time setup in Google's console that gives the app its IDs. | Needed so users can sign in and give the app access to its own folder (and nothing else). |
+| **OAuth + PKCE** | The standard "Sign in with Google" flow for apps, opened in your browser. | The app never sees your password; it gets a token that only works for its own folder. Tokens are kept in Windows Credential Manager / Android Keystore. PKCE is a one-time secret the app makes for each sign-in, so a stolen sign-in reply is useless to anyone else. |
 
 ### Tools you run (not shipped in the app)
 
@@ -79,8 +79,8 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 2. The change is also written to the **outbox** table and announced to the app's other windows,
    so the Notes Manager updates at once.
 3. About 1.5 seconds after you stop typing, the app **pushes** the outbox: it uploads it as a
-   new numbered file in its own folder in OneDrive.
-4. Your phone **pulls** every 30 seconds (and when you open it): it asks OneDrive which files
+   new numbered file in Google Drive.
+4. Your phone **pulls** every 30 seconds (and when you open it): it asks Google Drive which files
    are new, downloads the other devices' change files and applies them to its own database.
 5. If both devices edited the same note while offline, the app **merges** them field by field.
    If both edited the text itself, it keeps the newest and saves the other as a version you can
@@ -96,19 +96,19 @@ syncs**: each device keeps its own layout.
 | **ADR** | Architecture Decision Record: a short note in `docs/decisions/` explaining one decision and why. |
 | **APK** | The Android app file you install on a phone. |
 | **Capability** | A Tauri permission file (`src-tauri/capabilities/`). Each window is allowed only the system features it needs. |
-| **App folder** | A folder in your OneDrive (`Apps/Waraqa`) that only this app can access. Don't edit it by hand. |
-| **E2EE** | End-to-end encryption: notes are encrypted on your device, so OneDrive only sees scrambled bytes. |
+| **App folder** | A hidden folder in your Google Drive that only this app can access (`appDataFolder`). You can delete it in Drive → Settings → Manage apps. |
+| **E2EE** | End-to-end encryption: notes are encrypted on your device, so Google Drive only sees scrambled bytes. |
 | **Passphrase** | The password you choose for encryption. It unlocks the real key on each new device. It can't be recovered, so keep it somewhere safe. |
 | **Argon2id / XChaCha20-Poly1305** | The two standard algorithms Waraqa uses: the first turns your passphrase into a key slowly (to resist guessing), the second encrypts the notes. |
 | **Conflict** | The same note's text was changed on two devices before they synced. Both versions are kept; the note shows a banner so you can pick. |
-| **Credential Manager** | Windows' built-in safe for passwords and tokens (Control Panel → Credential Manager). Waraqa's sign-in is stored there as "Waraqa OneDrive". |
-| **Deep link** | An address like `waraqa://auth` that opens an app instead of a web page. The phone's sign-in uses it to come back to Waraqa. |
+| **Credential Manager** | Windows' built-in safe for passwords and tokens (Control Panel → Credential Manager). Waraqa's sign-in is stored there as "Waraqa Google". |
+| **Deep link** | An address like `com.waraqa.app:/oauth2redirect` that opens an app instead of a web page. The phone's sign-in uses it to come back to Waraqa. |
 | **Developer Mode** | A Windows setting that, among other things, lets programs make symbolic links. The Android build needs it. |
 | **Envelope** | The wrapper every synced record travels in: id, type, clock, deleted flag, payload. |
 | **HLC** | Hybrid logical clock: a timestamp that still orders changes correctly when device clocks disagree. |
 | **Keystore** | The file holding the key that signs your Android app. Lose it and you can't update the installed app. |
 | **Migration** | A numbered script that changes the database structure. Never edited once applied. |
-| **Outbox** | The local list of changes not yet uploaded to OneDrive. |
+| **Outbox** | The local list of changes not yet uploaded to Google Drive. |
 | **Payload** | The actual note data inside an envelope (title, content, color…). |
 | **Pull / push** | Download the other devices' changes / upload yours. |
 | **Snapshot** | A file holding every note at one moment, so a new device doesn't have to replay all history. |

@@ -255,7 +255,7 @@ describe("sync engine", () => {
     expect(visible(c.rows)).toEqual(visible(a.rows));
   });
 
-  it("keeps notes out of OneDrive in plain text once encryption is on; a locked device uploads nothing", async () => {
+  it("keeps notes out of cloud storage in plain text once encryption is on; a locked device uploads nothing", async () => {
     const w = world();
 
     const a = w.device(A);

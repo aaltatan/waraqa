@@ -14,10 +14,9 @@ const random = (n: number) => base64url(crypto.getRandomValues(new Uint8Array(n)
 
 /** The ID token's claims we use: a stable account id and something to show. */
 const Claims = z.object({
-  oid: z.string().optional(),
   sub: z.string(),
+  email: z.string().optional(),
   name: z.string().optional(),
-  preferred_username: z.string().optional(),
 });
 
 function readIdToken(idToken: string) {
@@ -29,10 +28,10 @@ function readIdToken(idToken: string) {
 
   const claims = Claims.parse(JSON.parse(json));
 
-  return { id: claims.oid ?? claims.sub, name: claims.preferred_username ?? claims.name ?? "" };
+  return { id: claims.sub, name: claims.email ?? claims.name ?? "" };
 }
 
-/** Opens the browser for Microsoft sign-in (PKCE) and remembers which account this device uses. */
+/** Opens the browser for Google sign-in (PKCE) and remembers which account this device uses. */
 export async function signIn() {
   const verifier = random(32);
 
@@ -44,7 +43,7 @@ export async function signIn() {
 
   const account = readIdToken(idToken);
 
-  // Another account's OneDrive is a different cloud copy: start its sync from scratch (local notes upload to it).
+  // Another account's Drive is a different cloud copy: start its sync from scratch (local notes upload to it).
   if (account.id !== useSettings.getState().device.account?.id) {
     await resetSyncState();
   }

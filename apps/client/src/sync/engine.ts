@@ -74,7 +74,7 @@ const DAY = 24 * HOUR;
 
 const ACTIVE_DAYS = 90;
 
-/** Graph's simple upload takes up to 4 MB; stay well below it. */
+/** Drive's multipart upload takes up to 5 MB; stay well below it. */
 const MAX_BATCH_BYTES = 3_000_000;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;

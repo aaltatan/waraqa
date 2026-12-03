@@ -45,7 +45,7 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
   );
 }
 
-/** Settings → OneDrive sync: sign in or out, sync now. */
+/** Settings → Google Drive sync: sign in or out, sync now. */
 export function SyncSection() {
   const t = useT();
 

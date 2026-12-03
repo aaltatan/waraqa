@@ -61,11 +61,11 @@ winget install --id pnpm.pnpm
 winget install --id Git.Git
 ```
 
-## 6. A Microsoft account (from phase 2)
+## 6. A Google account
 
-Sync uses your OneDrive, so you need a Microsoft account (the one you use for Outlook.com,
-Xbox or Windows works). Registering the app with Microsoft is a one-time step described in
-`docs/onedrive-setup.md` once phase 2 starts. Nothing to install.
+Sync uses your Google Drive, so you need a Google account (a Gmail account works). Registering
+the app with Google is a one-time step described in `docs/google-drive-setup.md`. Nothing to
+install.
 
 ## 7. Get the code and run it
 
