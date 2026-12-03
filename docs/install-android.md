@@ -1,3 +1,8 @@
+---
+title: Build the Android app
+nav_order: 6
+---
+
 # Install the Android app
 
 > **Status:** phase 4. The app runs on **Android 7.0 or newer** (almost every phone still in

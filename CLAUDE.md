@@ -44,7 +44,8 @@
 ```
 waraqa/
 ├── CLAUDE.md
-├── docs/
+├── docs/                     # also the GitHub Pages site (_config.yml, index.md = home page)
+│   ├── user-guide.md         # how to use the app (Windows + Android)
 │   ├── decisions/            # ADRs: one short markdown file per significant decision
 │   ├── sync-protocol.md      # full sync details; keep in sync with §6 when the protocol changes
 │   ├── google-drive-setup.md # register the app with Google (OAuth clients), sign in
@@ -254,7 +255,7 @@ cd src-tauri && cargo clippy && cargo test
 - Record significant decisions as short ADRs in `docs/decisions/NNNN-title.md`.
 - UI strings go through i18n (ar + en) from the start; no hard-coded user-facing text.
 - When a phase finishes: update this file's phase checklist and `docs/sync-protocol.md` if anything changed.
-- **Documentation is part of done.** The owner is new to this stack and relies on the docs, so write them for a non-expert. Any change to setup, build, install or user-visible behavior updates `README.md` and the matching file in `docs/` (`stack-primer.md`, `developer-setup.md`, `install-desktop.md`, `install-android.md`, `development-workflow.md`) in the same change. Explain *why* in code comments only where the code can't show it.
+- **Documentation is part of done.** The owner is new to this stack and relies on the docs, so write them for a non-expert. Any change to setup, build, install or user-visible behavior updates `README.md` and the matching file in `docs/` (`user-guide.md`, `stack-primer.md`, `developer-setup.md`, `install-desktop.md`, `install-android.md`, `development-workflow.md`) in the same change. Explain *why* in code comments only where the code can't show it.
 
 ## 13. Open questions (decide when the phase arrives)
 - Final app name and icon.

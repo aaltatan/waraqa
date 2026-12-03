@@ -1,3 +1,8 @@
+---
+title: Developer setup
+nav_order: 4
+---
+
 # Developer setup (Windows)
 
 One-time setup to run and build Waraqa on a Windows PC. Each step says how to check whether

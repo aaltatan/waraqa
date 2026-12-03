@@ -1,3 +1,8 @@
+---
+title: Google Drive setup
+nav_order: 7
+---
+
 # Google Drive setup: register Waraqa with Google (one time)
 
 Waraqa syncs through each user's own Google Drive. Before anyone can sign in, the app needs a

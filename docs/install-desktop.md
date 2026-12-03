@@ -1,3 +1,8 @@
+---
+title: Build the Windows app
+nav_order: 5
+---
+
 # Install the desktop app (Windows)
 
 > **Status:** usable from the end of **phase 1**. Before that you can build an installer, but

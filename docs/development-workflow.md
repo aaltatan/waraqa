@@ -1,12 +1,17 @@
+---
+title: Development workflow
+nav_order: 8
+---
+
 # Development workflow and best practices
 
 How work is done in this repo. Claude Code follows the binding rules in
-[CLAUDE.md §12](../CLAUDE.md#12-conventions--rules-for-claude-code); this page explains them for
+[CLAUDE.md §12](https://github.com/aaltatan/waraqa/blob/main/CLAUDE.md#12-conventions--rules-for-claude-code); this page explains them for
 a human and adds the day-to-day routine.
 
 ## The routine
 
-1. **Work in phase order** ([CLAUDE.md §9](../CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on)).
+1. **Work in phase order** ([CLAUDE.md §9](https://github.com/aaltatan/waraqa/blob/main/CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on)).
    Each phase is finished and tested before the next starts, so there's always a working app.
 2. **One branch per piece of work**, e.g. `spike/phase-0`, `feat/note-windows`. `main` always
    holds working code.
@@ -71,7 +76,7 @@ a human and adds the day-to-day routine.
   correctly.
 
 **Dependencies**
-- **Ask before adding a library** not listed in [CLAUDE.md §2](../CLAUDE.md#2-tech-stack-decided-dont-change-without-asking).
+- **Ask before adding a library** not listed in [CLAUDE.md §2](https://github.com/aaltatan/waraqa/blob/main/CLAUDE.md#2-tech-stack-decided-dont-change-without-asking).
   Every dependency is code you inherit and must keep updated.
 
 **Code style**
@@ -93,3 +98,31 @@ a human and adds the day-to-day routine.
 - `docs/sync-protocol.md` updated if the protocol changed (from phase 2).
 - Install and setup docs match reality (try them).
 - Branch merged into `main`.
+
+## Releases
+
+A release is a numbered version on GitHub with the Windows installer and the Android APK
+attached, so people can download them from the
+[Releases page](https://github.com/aaltatan/waraqa/releases).
+
+1. Pick the new version number, e.g. `0.2.0`, and put it in all three places:
+   `apps/client/package.json`, `apps/client/src-tauri/tauri.conf.json` and
+   `apps/client/src-tauri/Cargo.toml`. Android uses the one in `tauri.conf.json`, and the
+   APK's version must go up or phones refuse the update.
+2. Build both apps: [Windows](install-desktop.md) (`pnpm tauri build`) and
+   [Android](install-android.md) (`pnpm tauri android build --apk --target aarch64`, signed
+   with your key).
+3. Commit the version change on `main` and push it.
+4. From the repository folder, give the APK a readable name and create the release with the
+   GitHub CLI (`gh`):
+
+```powershell
+$v = "0.2.0"
+Copy-Item "apps\client\src-tauri\gen\android\app\build\outputs\apk\universal\release\app-universal-release.apk" "Waraqa_$v.apk"
+gh release create "v$v" --title "Waraqa $v" --generate-notes `
+  "apps\client\src-tauri\target\release\bundle\nsis\Waraqa_${v}_x64-setup.exe" "Waraqa_$v.apk"
+Remove-Item "Waraqa_$v.apk"
+```
+
+`--generate-notes` lists the commits since the last release; edit the text on GitHub afterwards
+if you like. The documentation site updates by itself whenever `docs/` changes on `main`.

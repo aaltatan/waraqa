@@ -1,0 +1,16 @@
+# GitHub Pages site for the docs folder (Settings → Pages → main branch, /docs folder).
+title: Waraqa
+description: Sticky notes for the Windows desktop and Android, synced through your own Google Drive.
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+relative_links:
+  enabled: true
+  collections: false
+search_enabled: true
+aux_links:
+  "Download": "https://github.com/aaltatan/waraqa/releases/latest"
+  "GitHub": "https://github.com/aaltatan/waraqa"
+footer_content: "Waraqa (ورقة) · <a href=\"https://github.com/aaltatan/waraqa\">source on GitHub</a>"

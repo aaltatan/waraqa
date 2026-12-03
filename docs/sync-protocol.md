@@ -1,3 +1,8 @@
+---
+title: Sync protocol
+nav_order: 9
+---
+
 # Sync protocol (Google Drive)
 
 How devices exchange notes through the user's Google Drive. Keep this file and CLAUDE.md §6 in

@@ -1,3 +1,8 @@
+---
+title: Decisions (ADRs)
+nav_order: 10
+---
+
 # Architecture Decision Records
 
 One short file per significant decision, so later readers (you, or Claude in a new session)

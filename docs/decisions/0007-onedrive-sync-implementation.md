@@ -42,4 +42,4 @@ and one place where the spec doesn't fit work/school accounts.
   `local_revisions`; phase 6 (history) can bring it back.
 - Live behaviour against Graph (path-based upload creating folders, downloads redirecting to
   `*.1drv.com` / `*.sharepoint.com`, work-account admin consent) is untested until the Entra
-  registration exists ([onedrive-setup.md](../onedrive-setup.md)).
+  registration exists ([onedrive-setup.md](../google-drive-setup.md)).

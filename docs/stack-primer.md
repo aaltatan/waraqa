@@ -1,3 +1,8 @@
+---
+title: Stack primer
+nav_order: 3
+---
+
 # Stack primer
 
 You don't need to know any of these tools to use or own this project. This page explains what
