@@ -3,7 +3,7 @@ import { z } from "zod";
 
 /** Broadcast to every window after a local write, so each one re-reads what it shows. */
 const Change = z.object({
-  type: z.enum(["note", "group", "reminder", "settings", "device"]),
+  type: z.enum(["note", "group", "tag", "reminder", "settings", "device"]),
   id: z.string().optional(),
   /** "sync": the change came from another device, so open editors must show it. */
   source: z.literal("sync").optional(),

@@ -76,6 +76,13 @@ const PAYLOADS = {
     updatedAt: z.number(),
     clocks: Clocks,
   }),
+  tag: z.object({
+    name: z.string(),
+    color: nullableString,
+    createdAt: z.number(),
+    updatedAt: z.number(),
+    clocks: Clocks,
+  }),
   reminder: z.object({
     noteId: z.string(),
     fireAt: z.number(),
@@ -112,9 +119,26 @@ export function toEnvelope(id: string, type: EntityType, doc: Doc): Envelope {
   };
 }
 
+/**
+ * A note's tags travel as one field per tag, `tag:<tagId>: true`, each with its own clock, so
+ * tags added or removed on different devices merge one by one. A removed tag is a clock without a field.
+ */
+export const TAG_FIELD = "tag:";
+
 /** Throws if the payload doesn't match its type's shape. */
 export function fromEnvelope(envelope: Envelope & { type: EntityType }): Doc {
-  const { clocks, ...fields } = PAYLOADS[envelope.type].parse(JSON.parse(envelope.payload));
+  const raw: unknown = JSON.parse(envelope.payload);
+
+  const { clocks, ...fields }: { clocks: Record<string, string> } & Record<string, unknown> =
+    PAYLOADS[envelope.type].parse(raw);
+
+  if (envelope.type === "note" && typeof raw === "object" && raw !== null) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (key.startsWith(TAG_FIELD) && value === true) {
+        fields[key] = true;
+      }
+    }
+  }
 
   return { fields: { ...fields, deleted: envelope.deleted }, clocks };
 }

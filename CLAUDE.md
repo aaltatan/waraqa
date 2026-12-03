@@ -33,7 +33,7 @@
 | Client state | Zustand (UI state) + repository layer over SQLite (source of truth) |
 | Validation | **Zod** schemas for every synced payload |
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
-| Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, window-state **not used** (own geometry table), os, log |
+| Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
 | Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`waraqa://auth`) + `android-native-keyring-store` (Keystore) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
@@ -138,7 +138,7 @@ type Envelope = {
 ```
 
 Payloads, each validated with Zod:
-- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, `tagIds[]`, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
+- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.
@@ -183,7 +183,7 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 ### 6.4 Merge rules (pure functions in `sync/merge.ts`, heavily unit tested)
 There is no server to decide who was first, so merging must give **the same result on every device in any order, applied once or many times** (test this with shuffled and repeated inputs).
 - **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …).
-- **Sets** (`tagIds`): add-wins, using a clock per element.
+- **Sets** (tags): one field and one clock per element (`tag:<tagId>`), so elements merge one by one (last writer per element).
 - **Body (`content`)**: if the incoming `contentBase` equals the local `clocks.content`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
 - Merging happens on the client, so it still works after E2EE (storage never reads payloads).
 
@@ -225,7 +225,7 @@ There is no server to decide who was first, so merging must give **the same resu
 8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items.
 
 ## 10. Arabic search normalization
-Apply the same `normalizeArabic()` to indexed text and to queries (in `db/normalize.ts`): remove tashkeel (U+064B–U+0652, U+0670), remove tatweel (U+0640), map `أ إ آ ٱ → ا`, `ى → ي`, `ؤ → و`, `ئ → ي`, `ة → ه`, and convert Arabic-Indic digits to Latin digits. FTS5 tokenizer: `unicode61 remove_diacritics 2`. Use prefix queries for search-as-you-type.
+Apply the same `normalizeArabic()` to indexed text and to queries (in `db/normalize.ts`): remove tashkeel (U+064B–U+0652, U+0670), remove tatweel (U+0640), map `أ إ آ ٱ → ا`, `ى → ي`, `ؤ → و`, `ئ → ي`, `ة → ه`, and convert Arabic-Indic digits to Latin digits. FTS5 tokenizer: `unicode61 remove_diacritics 2`. Use prefix queries for search-as-you-type. The index also holds each word without a joined prefix (`وال بال كال فال لل ال و`), and query words drop theirs, so حليب / الحليب / والحليب find each other.
 
 ## 11. Commands
 ```bash

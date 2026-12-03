@@ -173,4 +173,33 @@ describe("merge", () => {
 
     expect(merge("group", deleted, restored).doc.fields.deleted).toBe(false);
   });
+
+  it("merges tags added and removed on different devices one by one", () => {
+    const a = createClock(A, () => 1);
+
+    const b = createClock(B, () => 1);
+
+    const base = recordLocal("note", null, note("x", { "tag:work": true, "tag:old": true }), a.now) as Doc;
+
+    // A adds "home"; B removes "old" and adds "urgent", at the same time.
+    const onA = recordLocal(
+      "note",
+      base,
+      note("x", { "tag:work": true, "tag:old": true, "tag:home": true }),
+      a.now,
+    ) as Doc;
+
+    const onB = recordLocal("note", base, note("x", { "tag:work": true, "tag:urgent": true }), b.now) as Doc;
+
+    const tags = (d: Doc) =>
+      Object.keys(d.fields)
+        .filter((k) => k.startsWith("tag:"))
+        .sort();
+
+    const expected = ["tag:home", "tag:urgent", "tag:work"];
+
+    expect(tags(merge("note", onA, onB).doc)).toEqual(expected);
+
+    expect(tags(merge("note", onB, onA).doc)).toEqual(expected);
+  });
 });

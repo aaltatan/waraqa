@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
@@ -10,12 +10,18 @@ import {
   updateNote,
   type Note,
 } from "../../features/notes/notes";
+import { NO_FILTERS } from "../../features/search/filter";
+import { FilterBar } from "../../features/search/FilterBar";
+import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT } from "../../features/settings/settings";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
+import { TagChips } from "../../features/tags/TagEditor";
+import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
+import { Icon } from "../../lib/Icon";
 import { setView, useManagerView } from "./view";
 
 const button = "rounded px-3 py-1.5 hover:bg-gray-200";
@@ -59,9 +65,19 @@ export default function Manager() {
 
   const [newGroupName, setNewGroupName] = useState<string | null>(null);
 
-  const active = notes.filter((n) => n.trashed_at === null);
+  const list = useNoteList();
+
+  const active = notes.filter((n) => n.trashed_at === null && n.archived_at === null);
+
+  const archived = notes.filter((n) => n.trashed_at === null && n.archived_at !== null);
 
   const trashed = notes.filter((n) => n.trashed_at !== null);
+
+  const filtered = list.filters !== NO_FILTERS;
+
+  const cards = { tags: list.tags, noteTags: list.noteTags, groups };
+
+  const filterBar = <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-4" />;
 
   const navItem = (selected: boolean) =>
     `flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-gray-200 ${selected ? "bg-gray-200 font-semibold" : ""}`;
@@ -141,6 +157,16 @@ export default function Manager() {
         )}
 
         <div className="mt-auto space-y-0.5 pt-4">
+          <button
+            type="button"
+            className={navItem(view.kind === "archive")}
+            onClick={() => setView({ kind: "archive" })}
+          >
+            <span className="flex-1">{t("manager.archive")}</span>
+
+            <span className="text-gray-500">{archived.length}</span>
+          </button>
+
           <button type="button" className={navItem(view.kind === "trash")} onClick={() => setView({ kind: "trash" })}>
             <span className="flex-1">{t("manager.trash")}</span>
 
@@ -184,7 +210,22 @@ export default function Manager() {
               )}
             </header>
 
-            <NoteGrid notes={trashed} empty={t("manager.trashEmpty")} groups={groups} trash />
+            <NoteGrid notes={trashed} empty={t("manager.trashEmpty")} {...cards} mode="trash" />
+          </>
+        )}
+
+        {view.kind === "archive" && (
+          <>
+            <h1 className="mb-4 text-xl font-semibold">{t("manager.archive")}</h1>
+
+            {filterBar}
+
+            <NoteGrid
+              notes={list.apply(archived)}
+              empty={filtered ? t("search.none") : t("manager.archiveEmpty")}
+              {...cards}
+              mode="archive"
+            />
           </>
         )}
 
@@ -192,8 +233,10 @@ export default function Manager() {
           <GroupNotes
             group={groups.find((g) => g.id === view.group)}
             groupFilter={view.group}
-            notes={view.group === undefined ? active : active.filter((n) => n.group_id === view.group)}
-            groups={groups}
+            notes={list.apply(view.group === undefined ? active : active.filter((n) => n.group_id === view.group))}
+            empty={filtered ? t("search.none") : t("manager.empty")}
+            filterBar={filterBar}
+            cards={cards}
             shownOnDesktop={visibleGroup}
           />
         )}
@@ -206,7 +249,9 @@ function GroupNotes(props: {
   group: Group | undefined;
   groupFilter: string | null | undefined;
   notes: Note[];
-  groups: Group[];
+  empty: string;
+  filterBar: ReactNode;
+  cards: CardContext;
   shownOnDesktop: string | null;
 }) {
   const t = useT();
@@ -292,22 +337,29 @@ function GroupNotes(props: {
         </button>
       </header>
 
-      <NoteGrid notes={props.notes} empty={t("manager.empty")} groups={props.groups} />
+      {props.filterBar}
+
+      <NoteGrid notes={props.notes} empty={props.empty} {...props.cards} />
     </>
   );
 }
+
+type CardContext = { groups: Group[]; tags: Tag[]; noteTags: Map<string, string[]> };
 
 function NoteGrid({
   notes,
   empty,
   groups,
-  trash = false,
-}: {
+  tags,
+  noteTags,
+  mode = "notes",
+}: CardContext & {
   notes: Note[];
   empty: string;
-  groups: Group[];
-  trash?: boolean;
+  mode?: "notes" | "archive" | "trash";
 }) {
+  const trash = mode === "trash";
+
   const t = useT();
 
   const lang = useSettings((s) => s.prefs.language);
@@ -333,13 +385,22 @@ function NoteGrid({
           >
             <button
               type="button"
-              disabled={trash}
-              title={trash ? undefined : t("manager.open")}
+              // Archived and trashed notes can't go on the desktop until they're taken out.
+              disabled={mode !== "notes"}
+              title={mode === "notes" ? t("manager.open") : undefined}
               onClick={() => void openNote(note.id)}
               className="flex min-h-0 flex-1 flex-col p-3 text-start enabled:hover:bg-black/5"
             >
-              <span dir="auto" className="w-full truncate font-semibold">
-                {note.title || t("note.untitled")}
+              <span className="flex w-full items-center gap-1">
+                {note.pinned === 1 && (
+                  <span title={t("note.pinned")} aria-label={t("note.pinned")}>
+                    <Icon name="pin" className="size-3.5 shrink-0" />
+                  </span>
+                )}
+
+                <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
+                  {note.title || t("note.untitled")}
+                </span>
               </span>
 
               <span className="mt-1 w-full text-xs opacity-80">
@@ -348,6 +409,10 @@ function NoteGrid({
                     {line}
                   </span>
                 ))}
+              </span>
+
+              <span className="mt-auto pt-1">
+                <TagChips ids={noteTags.get(note.id)} tags={tags} />
               </span>
             </button>
 
@@ -372,6 +437,14 @@ function NoteGrid({
                     {t("manager.deleteForever")}
                   </ConfirmButton>
                 </>
+              ) : mode === "archive" ? (
+                <button
+                  type="button"
+                  className={cardButton}
+                  onClick={() => void updateNote(note.id, { archived_at: null })}
+                >
+                  {t("note.unarchive")}
+                </button>
               ) : (
                 <>
                   <select

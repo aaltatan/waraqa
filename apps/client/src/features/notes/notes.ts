@@ -85,6 +85,8 @@ export async function deleteNoteForever(id: string) {
 
   await execute("DELETE FROM note_windows WHERE note_id = $1", [id]);
 
+  await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
+
   await execute("DELETE FROM notes WHERE id = $1", [id]);
 
   await notifyChange({ type: "note", id });
@@ -96,6 +98,8 @@ export async function emptyTrash() {
   await execute(`DELETE FROM reminders WHERE note_id IN (${trashed})`);
 
   await execute(`DELETE FROM note_windows WHERE note_id IN (${trashed})`);
+
+  await execute(`DELETE FROM note_tags WHERE note_id IN (${trashed})`);
 
   await execute("DELETE FROM notes WHERE trashed_at IS NOT NULL");
 

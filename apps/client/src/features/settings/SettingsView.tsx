@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { isMobile } from "../../lib/platform";
 import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
+import { BackupSection } from "../backup/BackupSection";
 import { SyncSection } from "../sync/SyncSection";
+import { TagsSection } from "../tags/TagsSection";
 import { FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES } from "../notes/colors";
 import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction } from "./settings";
 
@@ -126,6 +128,10 @@ export function SettingsView() {
       )}
 
       <SyncSection />
+
+      <TagsSection />
+
+      <BackupSection />
 
       {/* Global hotkeys exist on Windows only. */}
       {!isMobile && (

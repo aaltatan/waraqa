@@ -3,7 +3,7 @@
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
 OneDrive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 4 (reminders on the phone) is built. Sync on both is not yet tried against a real
+> **Status:** Phase 5 (tags, pin, archive, search, backup) is built. Sync on both is not yet tried against a real
 > Microsoft account: the app first has to be registered ([OneDrive setup](docs/onedrive-setup.md)).
 > See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
 
@@ -23,6 +23,14 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
 - **Groups:** create them in the manager, put notes in them, and use **Show only this group on
   desktop** (or tray → Show group) to see one group at a time.
 - **Trash:** trashed notes can be restored or deleted forever from **Trash** in the manager.
+- **Find notes:** the box above the cards searches titles and text as you type (Arabic too:
+  أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or "with reminder", and
+  the sort order (last edited, created, title, color). Pinned notes always come first.
+- **Tags, pin, archive:** in the note menu. Type a tag name and press Enter to add it; click a tag
+  to take it off. **Archive** takes a note off the desktop and out of the list; find it under
+  **Archive** in the manager. Rename or delete tags in Settings → Tags.
+- **Backup:** Settings → Backup → **Export backup…** saves everything to one `.json` file;
+  **Import backup…** brings notes back from one (it adds and updates, never deletes).
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner (Snooze 10
   min / Done) and Windows shows a notification. Repeating reminders move to the next date when
   you press Done.
@@ -39,7 +47,10 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Microsoft there to sync).
-- In a note, **☰** at the top has color, text color, font, group, reminder, checklist and trash.
+- In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
+  checklist and trash.
+- Search, filters and sort sit above the cards, like on Windows. **☰** → **Archive** shows archived
+  notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
   note, then **Snooze 10 min** or **Done**. The first reminder asks you to allow notifications.
   Done (or Snooze) on one device also clears the reminder on your other devices once they sync.

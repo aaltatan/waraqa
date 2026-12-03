@@ -108,3 +108,10 @@ export async function trashNote(id: string) {
 
   await invoke("close_notes", { ids: [id] });
 }
+
+/** Archived notes leave the desktop; they're kept in the Notes Manager's Archive. */
+export async function archiveNote(id: string) {
+  await updateNote(id, { archived_at: Date.now() });
+
+  await invoke("close_notes", { ids: [id] });
+}

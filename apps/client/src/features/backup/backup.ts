@@ -1,0 +1,126 @@
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { z } from "zod";
+import { execute, select } from "../../db";
+import { notifyChange } from "../../lib/events";
+import { GroupRow } from "../groups/groups";
+import { NoteRow } from "../notes/notes";
+import { ReminderRow } from "../reminders/reminders";
+import { Prefs, savePrefs, useSettings } from "../settings/settings";
+import { TagRow } from "../tags/tags";
+
+/** has_conflict is device-local, so it stays out of backups. */
+const BackupNote = NoteRow.omit({ has_conflict: true });
+
+const NoteTag = z.object({ note_id: z.string(), tag_id: z.string() });
+
+export const Backup = z.object({
+  app: z.literal("waraqa"),
+  version: z.literal(1),
+  exportedAt: z.number(),
+  notes: z.array(BackupNote),
+  groups: z.array(GroupRow),
+  tags: z.array(TagRow),
+  noteTags: z.array(NoteTag),
+  reminders: z.array(ReminderRow),
+  settings: Prefs,
+});
+
+export type Backup = z.infer<typeof Backup>;
+
+const FILTERS = [{ name: "Waraqa backup", extensions: ["json"] }];
+
+async function buildBackup(): Promise<Backup> {
+  return {
+    app: "waraqa",
+    version: 1,
+    exportedAt: Date.now(),
+    notes: await select(BackupNote, "SELECT * FROM notes"),
+    groups: await select(GroupRow, "SELECT * FROM groups"),
+    tags: await select(TagRow, "SELECT * FROM tags"),
+    noteTags: await select(NoteTag, "SELECT note_id, tag_id FROM note_tags"),
+    reminders: await select(ReminderRow, "SELECT * FROM reminders"),
+    settings: useSettings.getState().prefs,
+  };
+}
+
+/** Inserts the row, or overwrites the existing one only if the backup's copy is newer. */
+async function upsert(table: string, row: Record<string, unknown>) {
+  // Column names come from the schemas above (Zod drops unknown keys), never from the file.
+  const columns = Object.keys(row);
+
+  const placeholders = columns.map((_, i) => `$${i + 1}`).join(", ");
+
+  const updates = columns
+    .filter((c) => c !== "id")
+    .map((c) => `${c} = excluded.${c}`)
+    .join(", ");
+
+  await execute(
+    `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${placeholders})
+     ON CONFLICT(id) DO UPDATE SET ${updates} WHERE excluded.updated_at > ${table}.updated_at`,
+    Object.values(row),
+  );
+}
+
+/** Adds what's missing and takes newer versions; nothing on this device is deleted. */
+async function applyBackup(backup: Backup) {
+  for (const g of backup.groups) {
+    await upsert("groups", g);
+  }
+
+  for (const tag of backup.tags) {
+    await upsert("tags", tag);
+  }
+
+  for (const n of backup.notes) {
+    await upsert("notes", n);
+  }
+
+  for (const nt of backup.noteTags) {
+    await execute("INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES ($1, $2)", [nt.note_id, nt.tag_id]);
+  }
+
+  for (const r of backup.reminders) {
+    await upsert("reminders", r);
+  }
+
+  await savePrefs(backup.settings);
+
+  for (const type of ["group", "tag", "note", "reminder"] as const) {
+    await notifyChange({ type });
+  }
+}
+
+/** Asks where to save, then writes the backup. Returns the number of notes, or null if cancelled. */
+export async function exportBackup(): Promise<number | null> {
+  // Local YYYY-MM-DD (Swedish date format); toISOString is UTC, a day off around midnight here.
+  const day = new Date().toLocaleDateString("sv");
+
+  const path = await save({ defaultPath: `waraqa-backup-${day}.json`, filters: FILTERS });
+
+  if (!path) {
+    return null;
+  }
+
+  const backup = await buildBackup();
+
+  await writeTextFile(path, JSON.stringify(backup));
+
+  return backup.notes.length;
+}
+
+/** Asks for a backup file and imports it. Throws if it isn't a Waraqa backup; null if cancelled. */
+export async function importBackup(): Promise<number | null> {
+  const path = await open({ multiple: false, directory: false, filters: FILTERS });
+
+  if (!path) {
+    return null;
+  }
+
+  const backup = Backup.parse(JSON.parse(await readTextFile(path)));
+
+  await applyBackup(backup);
+
+  return backup.notes.length;
+}

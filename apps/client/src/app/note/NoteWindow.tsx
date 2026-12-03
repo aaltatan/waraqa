@@ -4,7 +4,7 @@ import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/win
 import { EditorContent } from "@tiptap/react";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { trashNote } from "../../features/desktop/desktop";
+import { archiveNote, trashNote } from "../../features/desktop/desktop";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { getNote, type Note } from "../../features/notes/notes";
@@ -29,7 +29,8 @@ export default function NoteWindow({ id }: { id: string }) {
     const load = async () => {
       const next = await getNote(id);
 
-      if (!next || next.trashed_at !== null) {
+      // Also when another device trashed or archived it.
+      if (!next || next.trashed_at !== null || next.archived_at !== null) {
         await getCurrentWindow().close();
 
         return;
@@ -334,6 +335,11 @@ function NoteView({ note }: { note: Note }) {
                 save.flush();
 
                 void trashNote(id);
+              }}
+              onArchive={() => {
+                save.flush();
+
+                void archiveNote(id);
               }}
             />
           )}

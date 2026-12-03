@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { execute, select } from "../../db";
 import { applyDocumentLang, translate, type Key, type Vars } from "../../i18n";
 import { notifyChange } from "../../lib/events";
+import { SORTS } from "../search/filter";
 
 // `.catch` gives every field a default, so a missing or damaged row still parses.
 
@@ -32,6 +33,8 @@ export const DeviceSettings = z.object({
   /** Group shown on the desktop; null = all notes. */
   visibleGroup: z.string().nullable().catch(null),
   fadeUnfocused: z.boolean().catch(false),
+  /** Order of note lists (pinned notes always come first). */
+  sortBy: z.enum(SORTS).catch("updated"),
   /** The Microsoft account this device syncs with (the tokens themselves are in Credential Manager). */
   account: z.object({ id: z.string(), name: z.string() }).nullable().catch(null),
 });

@@ -5,6 +5,7 @@ import { colorHex, FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES, readableTextColor 
 import { updateNote, type Note, type NotePatch } from "../../features/notes/notes";
 import { ReminderEditor } from "../../features/reminders/ReminderEditor";
 import type { Reminder } from "../../features/reminders/reminders";
+import { TagEditor } from "../../features/tags/TagEditor";
 import { useT } from "../../features/settings/settings";
 import { onChange } from "../../lib/events";
 
@@ -14,10 +15,12 @@ type Props = {
   /** Desktop only: opacity is per window. */
   opacity?: number;
   onOpacity?: (value: number) => void;
-  /** Left out where reminders aren't supported yet (Android, until phase 4). */
+  /** The note's open reminder; left out to hide the reminder editor. */
   reminder?: Reminder | null;
   onBack: () => void;
   onTrash: () => void;
+  /** Archives the note, or takes it out of the archive. */
+  onArchive: () => void;
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -31,7 +34,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Per-note options, shown in place of the editor. */
-export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, onTrash }: Props) {
+export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, onTrash, onArchive }: Props) {
   const t = useT();
 
   const [groups, setGroups] = useState<Group[]>([]);
@@ -164,6 +167,8 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
         </select>
       </Row>
 
+      <TagEditor noteId={note.id} />
+
       {/* key: start the form over when the saved reminder changes */}
       {reminder !== undefined && (
         <ReminderEditor key={reminder?.updated_at ?? "new"} noteId={note.id} reminder={reminder} />
@@ -180,6 +185,19 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
           className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
         >
           {t("note.toChecklist")}
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={note.pinned === 1}
+          onClick={() => set({ pinned: note.pinned === 1 ? 0 : 1 })}
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {note.pinned === 1 ? t("note.unpin") : t("note.pin")}
+        </button>
+
+        <button type="button" onClick={onArchive} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">
+          {note.archived_at === null ? t("note.archive") : t("note.unarchive")}
         </button>
 
         <button type="button" onClick={onTrash} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">

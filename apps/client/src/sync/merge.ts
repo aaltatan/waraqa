@@ -1,6 +1,6 @@
 import type { Hlc } from "../lib/hlc";
 
-export type EntityType = "note" | "group" | "reminder" | "settings";
+export type EntityType = "note" | "group" | "tag" | "reminder" | "settings";
 
 /** An entity's synced fields (plus `deleted`) and the clock of the last write to each clock key. */
 export type Doc = {

@@ -115,5 +115,37 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE notes ADD COLUMN has_conflict INTEGER NOT NULL DEFAULT 0;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 3,
+        description: "phase 5 tags and search",
+        sql: "
+            CREATE TABLE tags (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                color TEXT,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+
+            -- A note's tag set; synced as part of the note (one field per tag).
+            CREATE TABLE note_tags (
+                note_id TEXT NOT NULL,
+                tag_id TEXT NOT NULL,
+                PRIMARY KEY (note_id, tag_id)
+            );
+
+            CREATE INDEX note_tags_tag ON note_tags(tag_id);
+
+            -- Device-local search index over normalized title + text (src/features/search). stamp =
+            -- the note's updated_at when indexed, so changed notes are found and re-indexed.
+            CREATE VIRTUAL TABLE notes_fts USING fts5(
+                note_id UNINDEXED,
+                stamp UNINDEXED,
+                body,
+                tokenize = 'unicode61 remove_diacritics 2'
+            );
+        ",
+        kind: MigrationKind::Up,
     }]
 }

@@ -88,7 +88,10 @@ in any order** changes arrive, applied once or many times.
 
 - **Scalar fields** (title, color, font, group, pinned, archivedAt, trashedAt, reminder fields…):
   each has a clock in `payload.clocks[field]`; the higher HLC wins.
-- **Sets** (`tagIds`): add-wins union using the per-element clocks in `clocks`.
+- **Sets** (a note's tags): stored as one field per tag, `"tag:<tagId>": true`, each with its
+  own clock `clocks["tag:<tagId>"]`. Removing a tag drops the field but keeps (bumps) its clock,
+  so per-tag last-writer-wins merges tags added and removed on different devices one by one.
+  Tags themselves are `tag` entities (`name`, `color`, `createdAt`, `updatedAt`).
 - **Body (`content`)**: each edit records `clocks.content` (when it was written) and
   `contentBase` (the `clocks.content` of the body it was edited from). For a local body L and an
   incoming body R:

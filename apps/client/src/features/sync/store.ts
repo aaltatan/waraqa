@@ -3,7 +3,7 @@ import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { uuidv7 } from "../../lib/ids";
 import type { Entry, Row, Store, SyncState } from "../../sync/engine";
-import { Envelope, toEnvelope } from "../../sync/files";
+import { Envelope, TAG_FIELD, toEnvelope } from "../../sync/files";
 import type { EntityType } from "../../sync/merge";
 
 /**
@@ -33,6 +33,10 @@ export const COLUMNS = {
     table: "groups",
     map: { name: "name", color: "color", sortOrder: "sort_order", createdAt: "created_at", updatedAt: "updated_at" },
   },
+  tag: {
+    table: "tags",
+    map: { name: "name", color: "color", createdAt: "created_at", updatedAt: "updated_at" },
+  },
   reminder: {
     table: "reminders",
     map: {
@@ -60,6 +64,8 @@ const TABLE_TYPES = Object.keys(COLUMNS) as TableType[];
 const AnyRow = z.looseObject({ id: z.string() });
 
 const Value = z.object({ value: z.string() });
+
+const NoteTag = z.object({ note_id: z.string(), tag_id: z.string() });
 
 const Doc = z.object({ fields: z.record(z.string(), z.unknown()), clocks: z.record(z.string(), z.string()) });
 
@@ -125,6 +131,16 @@ async function writeRow(type: TableType, id: string, fields: Record<string, unkn
     `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`,
     values,
   );
+
+  if (type === "note") {
+    await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
+
+    for (const field of Object.keys(fields)) {
+      if (field.startsWith(TAG_FIELD) && fields[field] === true) {
+        await execute("INSERT INTO note_tags (note_id, tag_id) VALUES ($1, $2)", [id, field.slice(TAG_FIELD.length)]);
+      }
+    }
+  }
 }
 
 export const sqliteStore: Store = {
@@ -142,6 +158,14 @@ export const sqliteStore: Store = {
         }
 
         rows.set(row.id, { type, fields });
+      }
+    }
+
+    for (const { note_id, tag_id } of await select(NoteTag, "SELECT note_id, tag_id FROM note_tags")) {
+      const note = rows.get(note_id);
+
+      if (note?.type === "note") {
+        note.fields[TAG_FIELD + tag_id] = true;
       }
     }
 
@@ -198,6 +222,10 @@ export const sqliteStore: Store = {
         }
       } else if (deleted) {
         await execute(`DELETE FROM ${COLUMNS[type].table} WHERE id = $1`, [id]);
+
+        if (type === "note") {
+          await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
+        }
       } else {
         await writeRow(type, id, fields);
       }

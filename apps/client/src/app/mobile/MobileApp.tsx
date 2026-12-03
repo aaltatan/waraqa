@@ -17,10 +17,15 @@ import {
 } from "../../features/notes/notes";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
+import { NO_FILTERS } from "../../features/search/filter";
+import { FilterBar } from "../../features/search/FilterBar";
+import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
+import { TagChips } from "../../features/tags/TagEditor";
+import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -28,7 +33,7 @@ import { Icon } from "../../lib/Icon";
 import { NoteMenu } from "../note/NoteMenu";
 
 /** undefined = all notes, null = notes without a group. */
-type Screen = { kind: "notes"; group?: string | null } | { kind: "trash" } | { kind: "settings" };
+type Screen = { kind: "notes"; group?: string | null } | { kind: "archive" } | { kind: "trash" } | { kind: "settings" };
 
 const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-full active:bg-black/10";
 
@@ -157,11 +162,20 @@ export default function MobileApp() {
     }
   });
 
-  const active = notes.filter((n) => n.trashed_at === null);
+  const list = useNoteList();
+
+  const active = notes.filter((n) => n.trashed_at === null && n.archived_at === null);
+
+  const archived = notes.filter((n) => n.trashed_at === null && n.archived_at !== null);
 
   const trashed = notes.filter((n) => n.trashed_at !== null);
 
-  const editingNote = active.find((n) => n.id === editing);
+  // Archived notes open too, so they can be read and taken out of the archive.
+  const editingNote = notes.find((n) => n.id === editing && n.trashed_at === null);
+
+  const empty = (text: string) => (list.filters === NO_FILTERS ? text : t("search.none"));
+
+  const cards = { tags: list.tags, noteTags: list.noteTags, onOpen: setEditing };
 
   if (editingNote) {
     return (
@@ -179,13 +193,15 @@ export default function MobileApp() {
   const title =
     screen.kind === "trash"
       ? t("manager.trash")
-      : screen.kind === "settings"
-        ? t("manager.settings")
-        : screen.group === undefined
-          ? t("manager.allNotes")
-          : screen.group === null
-            ? t("manager.ungrouped")
-            : (groups.find((g) => g.id === screen.group)?.name ?? "");
+      : screen.kind === "archive"
+        ? t("manager.archive")
+        : screen.kind === "settings"
+          ? t("manager.settings")
+          : screen.group === undefined
+            ? t("manager.allNotes")
+            : screen.group === null
+              ? t("manager.ungrouped")
+              : (groups.find((g) => g.id === screen.group)?.name ?? "");
 
   async function addNote() {
     const { prefs } = useSettings.getState();
@@ -231,9 +247,17 @@ export default function MobileApp() {
       <main className="min-h-0 flex-1 overflow-auto p-3">
         {screen.kind === "settings" && <SettingsView />}
 
-        {screen.kind === "trash" && <Cards notes={trashed} empty={t("manager.trashEmpty")} trash />}
+        {(screen.kind === "notes" || screen.kind === "archive") && (
+          <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-3 text-base" />
+        )}
 
-        {screen.kind === "notes" && <Cards notes={shown} empty={t("manager.empty")} onOpen={setEditing} />}
+        {screen.kind === "trash" && <Cards notes={trashed} empty={t("manager.trashEmpty")} {...cards} trash />}
+
+        {screen.kind === "archive" && (
+          <Cards notes={list.apply(archived)} empty={empty(t("manager.archiveEmpty"))} {...cards} />
+        )}
+
+        {screen.kind === "notes" && <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"))} {...cards} />}
       </main>
 
       {screen.kind === "notes" && (
@@ -253,6 +277,7 @@ export default function MobileApp() {
           groups={groups}
           notes={active}
           trashCount={trashed.length}
+          archiveCount={archived.length}
           screen={screen}
           onPick={(next) => {
             setScreen(next);
@@ -362,6 +387,7 @@ function Drawer(props: {
   groups: Group[];
   notes: Note[];
   trashCount: number;
+  archiveCount: number;
   screen: Screen;
   onPick: (screen: Screen) => void;
   onClose: () => void;
@@ -456,6 +482,16 @@ function Drawer(props: {
         <div className="mt-auto space-y-0.5 pt-4">
           <button
             type="button"
+            className={item(screen.kind === "archive")}
+            onClick={() => props.onPick({ kind: "archive" })}
+          >
+            <span className="flex-1">{t("manager.archive")}</span>
+
+            <span className="text-gray-500">{props.archiveCount}</span>
+          </button>
+
+          <button
+            type="button"
             className={item(screen.kind === "trash")}
             onClick={() => props.onPick({ kind: "trash" })}
           >
@@ -485,13 +521,17 @@ function Drawer(props: {
 function Cards({
   notes,
   empty,
+  tags,
+  noteTags,
   trash = false,
   onOpen,
 }: {
   notes: Note[];
   empty: string;
+  tags: Tag[];
+  noteTags: Map<string, string[]>;
   trash?: boolean;
-  onOpen?: (id: string) => void;
+  onOpen: (id: string) => void;
 }) {
   const t = useT();
 
@@ -513,11 +553,19 @@ function Cards({
             <button
               type="button"
               disabled={trash}
-              onClick={() => onOpen?.(note.id)}
+              onClick={() => onOpen(note.id)}
               className="block w-full p-3 text-start enabled:active:bg-black/5"
             >
-              <span dir="auto" className="block truncate font-semibold">
-                {note.title || t("note.untitled")}
+              <span className="flex items-center gap-1">
+                {note.pinned === 1 && (
+                  <span title={t("note.pinned")} aria-label={t("note.pinned")}>
+                    <Icon name="pin" className="size-4 shrink-0" />
+                  </span>
+                )}
+
+                <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
+                  {note.title || t("note.untitled")}
+                </span>
               </span>
 
               {previewLines(note.content_text).map((line, i) => (
@@ -525,6 +573,10 @@ function Cards({
                   {line}
                 </span>
               ))}
+
+              <span className="mt-1 block">
+                <TagChips ids={noteTags.get(note.id)} tags={tags} />
+              </span>
             </button>
 
             {trash && (
@@ -648,6 +700,13 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
               save.flush();
 
               void updateNote(note.id, { trashed_at: Date.now() });
+
+              onClose();
+            }}
+            onArchive={() => {
+              save.flush();
+
+              void updateNote(note.id, { archived_at: note.archived_at === null ? Date.now() : null });
 
               onClose();
             }}
