@@ -20,6 +20,15 @@
     "global-shortcut:allow-unregister-all",
     "autostart:allow-enable",
     "autostart:allow-disable",
-    "autostart:allow-is-enabled"
+    "autostart:allow-is-enabled",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://graph.microsoft.com/*" },
+        { "url": "https://*.1drv.com/*" },
+        { "url": "https://*.sharepoint.com/*" },
+        { "url": "https://*.livefilestore.com/*" }
+      ]
+    }
   ]
 }

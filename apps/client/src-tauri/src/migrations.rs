@@ -7,7 +7,8 @@ pub const DB_URL: &str = "sqlite:notes.db";
 ///
 /// No FOREIGN KEYs on synced tables on purpose: sync (phase 2) can deliver a note before its group.
 pub fn all() -> Vec<Migration> {
-    vec![Migration {
+    vec![
+    Migration {
         version: 1,
         description: "phase 1 local schema",
         sql: "
@@ -70,6 +71,48 @@ pub fn all() -> Vec<Migration> {
                 z_order INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL
             );
+        ",
+        kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 2,
+        description: "phase 2 sync",
+        sql: "
+            -- The latest version of every synced entity as this device knows it: fields plus a clock
+            -- per field (JSON). The expanded tables above are what the UI reads.
+            CREATE TABLE sync_entities (
+                id TEXT PRIMARY KEY,
+                type TEXT NOT NULL,
+                hlc TEXT NOT NULL,
+                deleted INTEGER NOT NULL,
+                doc TEXT NOT NULL
+            );
+
+            -- Device-local only, never synced.
+            -- Changes waiting for upload: one row per entity, holding its newest envelope.
+            CREATE TABLE outbox (
+                entity_id TEXT PRIMARY KEY,
+                hlc TEXT NOT NULL,
+                envelope TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+            -- Note bodies that lost to a concurrent edit on another device.
+            CREATE TABLE local_revisions (
+                id TEXT PRIMARY KEY,
+                note_id TEXT NOT NULL,
+                content TEXT NOT NULL,
+                content_text TEXT NOT NULL,
+                hlc TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX local_revisions_note ON local_revisions(note_id);
+
+            -- Device-local: set when a concurrent edit was kept aside; the note shows a banner.
+            ALTER TABLE notes ADD COLUMN has_conflict INTEGER NOT NULL DEFAULT 0;
         ",
         kind: MigrationKind::Up,
     }]

@@ -14,6 +14,7 @@ export type TrayActions = {
   showGroup: (id: string | null) => unknown;
   manager: () => unknown;
   settings: () => unknown;
+  syncNow: () => unknown;
   quit: () => unknown;
 };
 
@@ -60,6 +61,7 @@ export async function refreshTray(actions: TrayActions) {
       await Submenu.new({ text: t("tray.showGroup"), items: groupItems }),
       await separator(),
       await item(t("manager.title"), actions.manager),
+      await item(t("tray.syncNow"), actions.syncNow),
       await item(t("manager.settings"), actions.settings),
       await separator(),
       await item(t("tray.quit"), actions.quit),

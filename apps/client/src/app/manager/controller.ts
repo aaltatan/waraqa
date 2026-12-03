@@ -7,6 +7,7 @@ import { applyHotkeys } from "../../features/desktop/hotkeys";
 import { refreshTray, type TrayActions } from "../../features/desktop/tray";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { loadSettings, useSettings } from "../../features/settings/settings";
+import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
 import { translate } from "../../i18n";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -36,6 +37,7 @@ const actions: TrayActions = {
 
     return showManager();
   },
+  syncNow,
   settings: () => {
     setView({ kind: "settings" });
 
@@ -92,6 +94,10 @@ export async function startDesktop() {
   const reschedule = debounce(() => void scheduleReminders(), 500);
 
   await onChange((change) => {
+    if (change.type !== "device" && change.source !== "sync") {
+      syncSoon();
+    }
+
     if (change.type === "settings" || change.type === "device") {
       void loadSettings().then(() => {
         applyLanguage();
@@ -112,6 +118,8 @@ export async function startDesktop() {
       reschedule();
     }
   });
+
+  void startSync();
 
   await listen("reminder:due", (e) => {
     const fired = Fired.safeParse(e.payload);

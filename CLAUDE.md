@@ -35,7 +35,7 @@
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, window-state **not used** (own geometry table), os, log |
 | Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
-| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Phase 2 needs `tauri-plugin-opener` + `tauri-plugin-deep-link` and a secure-storage crate: confirm with the owner before adding |
+| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener` and `keyring-core` + `windows-native-keyring-store` (Credential Manager). Android (phase 3) needs `tauri-plugin-deep-link` and an Android store: confirm with the owner before adding |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
 ## 3. Repository layout
@@ -149,8 +149,9 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 ### 5.2 Device-local only (never synced)
 - `note_windows`: `note_id`, `x`, `y`, `width`, `height`, `monitor_name`, `visible`, `rolled_up`, `opacity`, `always_on_top`, `z_order`, `updated_at`.
 - `device_settings`: hotkeys, autostart, visible group, "transparent when unfocused", signed-in account name (tokens live in OS secure storage, never here).
-- `outbox`: pending changes (`entity_id`, `envelope`, `attempts`, `last_error`, `created_at`).
-- `sync_state`: `device_id`, `next_seq` (own log number), `read` (JSON map other device → last seq applied), `delta_link` (Graph delta token), `last_pull_at`, `last_push_at`, `last_snapshot_at`.
+- `outbox`: pending changes, one row per entity (`entity_id`, `hlc`, `envelope`, `created_at`).
+- `sync_entities`: the last synced version of every entity (merge input and the base for spotting local changes).
+- `sync_state` (key/value): `device_id`, and `state` = `started`, `nextSeq` (own log number), `read` (JSON map other device → last seq applied), `lastStatusAt`, `lastSnapshotAt`.
 - `local_revisions`: earlier versions of note bodies (conflict losers, later the version-history cache).
 
 ### 5.3 Cloud storage layout (OneDrive app folder `Apps/Waraqa`)
@@ -170,10 +171,10 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 
 ### 6.2 Client sync loop
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
-- Every local mutation is written to SQLite, then appended to `outbox` and broadcast to the other windows as a Tauri event (`entity:changed`).
+- Every local mutation is written to SQLite and broadcast to the other windows as a Tauri event. Each sync round first compares the tables with `sync_entities` and queues whatever changed in `outbox` ([ADR 0007](docs/decisions/0007-onedrive-sync-implementation.md)).
 - **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
-- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Use Graph **delta** on the app folder to find new log files, download other devices' batches, apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
-- Pull applies changes in a single SQLite transaction, then saves the `read` vector and `delta_link`. Applying changes must be idempotent.
+- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. List `log/` and read each other device's next batches by number (no Graph delta: it doesn't work on app folders of work/school accounts), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- Pull applies changes, then saves the `read` vector. Applying changes must be idempotent (there are no transactions, so a crash only means work is redone).
 - A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
 ### 6.3 Hybrid logical clock

@@ -11,6 +11,7 @@ import { getNote, titleFromText, updateNote, type Note } from "../../features/no
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
+import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { translate } from "../../i18n";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -91,13 +92,21 @@ function NoteView({ note }: { note: Note }) {
   // Set on load; the Rust scheduler's `reminder:due` event triggers the reload at the due time.
   const [isDue, setIsDue] = useState(false);
 
+  // The body this window last loaded or saved; any other body in the row came from elsewhere (sync).
+  const shownContent = useRef(note.content);
+
   const save = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- the ref is written when the debounced save runs, never during render
       debounce((editor: Editor) => {
         const text = editor.getText({ blockSeparator: "\n" });
 
+        const content = JSON.stringify(editor.getJSON());
+
+        shownContent.current = content;
+
         void updateNote(id, {
-          content: JSON.stringify(editor.getJSON()),
+          content,
           content_text: text,
           title: titleFromText(text),
         });
@@ -113,6 +122,16 @@ function NoteView({ note }: { note: Note }) {
     autofocus: note.content_text === "" ? "end" : false,
     onUpdate: ({ editor: e }) => save(e),
   });
+
+  useEffect(() => {
+    if (!editor || note.content === shownContent.current) {
+      return;
+    }
+
+    shownContent.current = note.content;
+
+    editor.commands.setContent(parseContent(note.content) ?? "", { emitUpdate: false });
+  }, [editor, note.content]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -349,6 +368,8 @@ function NoteView({ note }: { note: Note }) {
       {!isRolled && (
         <>
           {isDue && reminder && <ReminderBanner reminder={reminder} />}
+
+          {note.has_conflict === 1 && <ConflictBanner noteId={id} />}
 
           {editor && menuOpen && (
             <NoteMenu

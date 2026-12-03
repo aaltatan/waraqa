@@ -20,6 +20,8 @@ export const NoteRow = z.object({
   trashed_at: z.number().nullable(),
   created_at: z.number(),
   updated_at: z.number(),
+  /** Device-local: another device's concurrent edit was kept aside in local_revisions. */
+  has_conflict: z.number(),
 });
 
 export type Note = z.infer<typeof NoteRow>;

@@ -32,6 +32,8 @@ export const DeviceSettings = z.object({
   /** Group shown on the desktop; null = all notes. */
   visibleGroup: z.string().nullable().catch(null),
   fadeUnfocused: z.boolean().catch(false),
+  /** The Microsoft account this device syncs with (the tokens themselves are in Credential Manager). */
+  account: z.object({ id: z.string(), name: z.string() }).nullable().catch(null),
 });
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;

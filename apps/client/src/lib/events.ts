@@ -5,6 +5,8 @@ import { z } from "zod";
 const Change = z.object({
   type: z.enum(["note", "group", "reminder", "settings", "device"]),
   id: z.string().optional(),
+  /** "sync": the change came from another device, so open editors must show it. */
+  source: z.literal("sync").optional(),
 });
 
 export type Change = z.infer<typeof Change>;

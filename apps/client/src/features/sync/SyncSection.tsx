@@ -1,0 +1,120 @@
+import { useState } from "react";
+import { ConfirmButton } from "../../lib/ConfirmButton";
+import { saveDevice, useSettings, useT } from "../settings/settings";
+import { signIn, signOut } from "./account";
+import { startSync, stop, syncNow, useSyncStatus } from "./sync";
+
+const button = "rounded px-3 py-1.5 hover:bg-gray-200";
+
+const primary = "rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+
+/** One line saying how sync is doing; empty when this device isn't syncing at all. */
+export function SyncStatusLine({ className = "" }: { className?: string }) {
+  const t = useT();
+
+  const lang = useSettings((s) => s.prefs.language);
+
+  const { state, lastSyncAt, error, clockOff } = useSyncStatus();
+
+  const message =
+    error === "signed_out"
+      ? t("sync.signedOut")
+      : error === "not_configured"
+        ? t("sync.notConfigured")
+        : state === "syncing"
+          ? t("sync.syncing")
+          : state === "error"
+            ? t("sync.error", { error: error ?? "" })
+            : state === "idle" && lastSyncAt
+              ? t("sync.synced", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastSyncAt) })
+              : null;
+
+  if (!message && !clockOff) {
+    return null;
+  }
+
+  return (
+    <div className={`space-y-1 text-sm ${className}`}>
+      {message && <p className={state === "error" || error ? "text-red-700" : "text-gray-500"}>{message}</p>}
+
+      {clockOff && <p className="text-amber-700">{t("sync.clockOff")}</p>}
+    </div>
+  );
+}
+
+/** Settings → OneDrive sync: sign in or out, sync now. */
+export function SyncSection() {
+  const t = useT();
+
+  const account = useSettings((s) => s.device.account);
+
+  const syncing = useSyncStatus((s) => s.state !== "off");
+
+  const [busy, setBusy] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+
+  async function connect() {
+    setBusy(true);
+
+    setError(null);
+
+    try {
+      await signIn();
+
+      await startSync();
+    } catch (e) {
+      const message = String(e);
+
+      setError(message === "not_configured" ? t("sync.notConfigured") : message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    stop();
+
+    await signOut();
+
+    await saveDevice({ account: null });
+  }
+
+  const signedIn = account !== null && syncing;
+
+  return (
+    <section className="space-y-3">
+      <h2 className="font-semibold">{t("sync.title")}</h2>
+
+      <p className="text-sm text-gray-500">{t("sync.explain")}</p>
+
+      {signedIn ? (
+        <>
+          <p dir="auto">{t("sync.signedInAs", { name: account.name })}</p>
+
+          <div className="flex gap-2">
+            <button type="button" className={primary} onClick={syncNow}>
+              {t("sync.now")}
+            </button>
+
+            <ConfirmButton className={button} confirmLabel={t("manager.confirm")} onConfirm={() => void disconnect()}>
+              {t("sync.signOut")}
+            </ConfirmButton>
+          </div>
+        </>
+      ) : (
+        <button type="button" className={primary} disabled={busy} onClick={() => void connect()}>
+          {busy ? t("sync.signingIn") : t("sync.signIn")}
+        </button>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      <SyncStatusLine />
+    </section>
+  );
+}

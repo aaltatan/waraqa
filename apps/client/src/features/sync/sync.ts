@@ -1,0 +1,169 @@
+import { fetch } from "@tauri-apps/plugin-http";
+import { error as logError } from "@tauri-apps/plugin-log";
+import { create } from "zustand";
+import { createClock } from "../../lib/hlc";
+import { createEngine } from "../../sync/engine";
+import { oneDriveTransport } from "../../sync/transport/onedrive";
+import { RetryLater } from "../../sync/transport/transport";
+import { accessToken, isSignedIn } from "./account";
+import { deviceId, newestHlc, sqliteStore } from "./store";
+
+// The one sync loop on this device. It runs in the manager window, like the rest of the desktop controller.
+
+export type SyncStatus = {
+  state: "off" | "idle" | "syncing" | "error";
+  lastSyncAt: number | null;
+  /** Shown to the user as is; "signed_out" and "not_configured" get their own messages. */
+  error: string | null;
+  /** This device's clock is more than 2 minutes off Microsoft's. */
+  clockOff: boolean;
+};
+
+export const useSyncStatus = create<SyncStatus>(() => ({
+  state: "off",
+  lastSyncAt: null,
+  error: null,
+  clockOff: false,
+}));
+
+const POLL_MS = 30_000;
+
+const MAX_BACKOFF_MS = 5 * 60_000;
+
+/** Local edits are collected for this long before uploading. */
+const PUSH_DELAY_MS = 1_500;
+
+let engine: ReturnType<typeof createEngine> | null = null;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+let running = false;
+
+let again = false;
+
+let failures = 0;
+
+function schedule(ms: number) {
+  clearTimeout(timer);
+
+  if (engine) {
+    timer = setTimeout(() => void run(), ms);
+  }
+}
+
+async function run() {
+  if (!engine) {
+    return;
+  }
+
+  if (running) {
+    again = true;
+
+    return;
+  }
+
+  running = true;
+
+  useSyncStatus.setState({ state: "syncing" });
+
+  let next = POLL_MS;
+
+  try {
+    await engine.sync();
+
+    failures = 0;
+
+    useSyncStatus.setState({ state: "idle", lastSyncAt: Date.now(), error: null });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+
+    if (message === "signed_out" || message === "not_configured") {
+      stop();
+
+      useSyncStatus.setState({ state: "off", error: message });
+
+      running = false;
+
+      return;
+    }
+
+    failures++;
+
+    // Offline or failing: back off to at most 5 minutes; Graph's Retry-After always wins.
+    next = e instanceof RetryLater ? e.seconds * 1000 : Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+
+    useSyncStatus.setState({ state: "error", error: message });
+
+    void logError(`Sync failed: ${message}`);
+  }
+
+  running = false;
+
+  if (again) {
+    again = false;
+
+    next = 0;
+  }
+
+  schedule(next);
+}
+
+/** Starts syncing if this device is signed in; safe to call again (after sign-in). */
+export async function startSync() {
+  if (engine || !(await isSignedIn())) {
+    return;
+  }
+
+  const id = await deviceId();
+
+  const clock = createClock(id);
+
+  const newest = await newestHlc();
+
+  if (newest) {
+    clock.see(newest);
+  }
+
+  engine = createEngine({
+    transport: oneDriveTransport({
+      fetch,
+      token: accessToken,
+      onSkew: (ms) => useSyncStatus.setState({ clockOff: Math.abs(ms) > 2 * 60_000 }),
+    }),
+    store: sqliteStore,
+    clock,
+    deviceId: id,
+    deviceName: "Windows",
+    platform: "windows",
+  });
+
+  schedule(0);
+}
+
+export function stop() {
+  clearTimeout(timer);
+
+  engine = null;
+
+  useSyncStatus.setState({ state: "off" });
+}
+
+function request(ms: number) {
+  // A round is already running: go again right after it, or its end would push this one back to the poll.
+  if (running) {
+    again = true;
+
+    return;
+  }
+
+  schedule(ms);
+}
+
+/** After a local edit: upload once the burst of edits is over. */
+export function syncSoon() {
+  request(PUSH_DELAY_MS);
+}
+
+export function syncNow() {
+  request(0);
+}

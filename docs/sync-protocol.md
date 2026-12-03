@@ -12,7 +12,8 @@ them. So two devices can never overwrite each other, and no locking or server is
 
 - Microsoft identity platform, **authorization code flow with PKCE**, as a *public client*
   (no client secret; the client ID isn't secret and can live in the app's config).
-- Permissions: `Files.ReadWrite.AppFolder offline_access`. The app can see only its own folder,
+- Permissions: `Files.ReadWrite.AppFolder offline_access` (plus `openid profile` to show who is
+  signed in). Personal and work/school accounts both work (`common` authority). The app can see only its own folder,
   never the user's other files.
 - Windows: open the system browser, catch the reply on a `http://localhost:<port>` loopback
   redirect. Android: a custom-scheme redirect (`waraqa://auth`) caught by a deep link.
@@ -20,8 +21,8 @@ them. So two devices can never overwrite each other, and no locking or server is
   Credential Manager, Android Keystore), refreshes access tokens and gives a short-lived access
   token to the TypeScript transport through a Tauri command. Tokens never go into SQLite, logs
   or Git.
-- Signing out deletes the stored tokens. Signing in with a different account on a device that
-  has notes asks first (merge them into that account, or start empty).
+- Signing out deletes the stored tokens; notes stay on the device. Signing in with a different
+  account resets this device's sync state, so its notes upload to that account as new.
 
 ## 3. Files in the app folder
 
@@ -39,8 +40,9 @@ snapshots/<device_id>.json        everything this device knows, for new devices 
   3 MB so it fits a single simple upload (Graph's limit is 4 MB).
 - **Device status**: `{ "device_id", "name", "platform", "last_seen_at", "read": { "<other
   device_id>": <last seq applied> } }`.
-- **Snapshot**: `{ "device_id", "created_at", "read": {…}, "entities": Envelope[] }`: the
-  latest envelope of every entity (tombstones included), plus the read vector it reflects.
+- **Snapshot**: `{ "device_id", "created_at", "seq", "read": {…}, "entities": Envelope[] }`:
+  the latest envelope of every entity (tombstones included), the last own `seq` it includes, and
+  the read vector it reflects.
 
 Envelopes are exactly as in CLAUDE.md §5.1. Storage never reads payloads, so everything keeps
 working once payloads are encrypted (phase 7).
@@ -48,13 +50,14 @@ working once payloads are encrypted (phase 7).
 ## 4. Push (send my changes)
 
 1. Debounced 1.5 s after the last local change (and on "Sync now").
-2. Take the outbox entries, in order, as one batch with the next `seq`.
+2. Take the outbox entries (one per entity, the newest version), in order, as batches under
+   3 MB, each with the next `seq`.
 3. Upload `log/<device_id>/<seq>.json` with `@microsoft.graph.conflictBehavior=fail` (a name
    clash means a bug, never overwrite).
-4. On success: delete those outbox entries and advance `next_seq` in one SQLite transaction.
-   On failure: keep them, record `last_error`, retry with backoff. If the upload might have
-   landed (timeout), re-uploading the same `seq` fails harmlessly with a clash; then check the
-   file exists and treat it as sent.
+4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
+   changed meanwhile). On failure: keep them, show the error, retry with backoff. If the upload
+   might have landed (timeout), re-uploading the same `seq` fails harmlessly with a clash, which
+   counts as sent.
 5. Then pull immediately.
 
 A push can't be "rejected": conflicts are found and merged when pulling (§6).
@@ -64,16 +67,13 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
 1. Every 30 s while the app is open or visible, on window focus, on Android resume, on
    "Sync now" and after each push. Back off exponentially to 5 min while offline or on HTTP 429
    (always honor `Retry-After`).
-2. Call `GET /me/drive/special/approot/delta` with the saved `delta_link` (first time: no
-   token). It lists every file created, changed or deleted since last time.
-3. Ignore own files. For each new `log/<other>/<seq>.json` with `seq` greater than
-   `read[other]`, download it. Apply batches **per device in `seq` order**; if one is missing
-   (gap), stop for that device and try again next round.
-4. Apply all downloaded changes in **one SQLite transaction**, then save the new `read` vector
-   and `delta_link`. Applying is idempotent, so a crash halfway only means some work is redone.
-5. If Graph says the delta token expired (HTTP 410), start delta again from scratch; the `read`
-   vector prevents applying anything twice.
-6. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
+2. List `log/` to find the other devices' folders. (Graph `delta` isn't used: on work/school
+   OneDrive it only works on the drive root, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
+3. For each other device, download `log/<other>/<read[other] + 1>.json`, then the next, until a
+   file isn't there. Batches are applied **per device in `seq` order**.
+4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
+   crash halfway only means some work is redone.
+5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
    older than an hour.
 
 ### First sync of a new device
@@ -109,8 +109,8 @@ in any order** changes arrive, applied once or many times.
 - About once a day each device writes its own snapshot.
 - A device may delete **its own** log batch once every active device's `read` for it is at or
   past that `seq`, and its newest snapshot covers it.
-- Tombstones older than 90 days that every active device has read past are dropped from the
-  next snapshot.
+- Tombstones are kept in snapshots for now. (Later: drop those older than 90 days that every
+  active device has read past.)
 - A device that comes back after more than 90 days restarts from a snapshot (§5) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
 
@@ -121,7 +121,7 @@ a `Date` header; if it differs from the device clock by more than 2 minutes, sho
 
 ## 9. Adding Google Drive later
 
-The engine depends on a `Transport` interface (list changes since a token, read a file, write a
-new file, delete own file). OneDrive is the first implementation; Google Drive's
-`appDataFolder` with `changes.list` maps onto the same four operations. One device syncs with
+The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list a folder,
+read a file, create a new file, overwrite own file, delete own file). OneDrive is the first implementation; Google Drive's
+`appDataFolder` maps onto the same operations. One device syncs with
 one provider at a time.

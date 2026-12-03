@@ -3,8 +3,9 @@
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
 OneDrive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 1 (the Windows app without sync) is being finished. You can run it with
-> `pnpm tauri dev` and build the installer; sync and Android come in later phases. See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
+> **Status:** Phase 2 (OneDrive sync on Windows) is built but not yet tried against a real
+> Microsoft account: the app first has to be registered ([OneDrive setup](docs/onedrive-setup.md)).
+> Android comes in phase 3. See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
 
 ## Using the app (Windows)
 
@@ -26,7 +27,12 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   min / Done) and Windows shows a notification. Repeating reminders move to the next date when
   you press Done.
 - **Settings** (manager or tray): language (English/العربية), defaults for new notes, start with
-  Windows, fade unfocused notes, and the global hotkeys.
+  Windows, fade unfocused notes, OneDrive sync and the global hotkeys.
+- **Sync:** Settings → OneDrive sync → **Sign in with Microsoft**. Your browser opens; sign in
+  and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
+  **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
+  sit on this screen stays on this computer. If a note was edited on two devices at the same
+  time, it shows a banner: look at the other version and pick one.
 
 ## Documentation
 
@@ -39,6 +45,7 @@ Read these in this order if you're new to the stack:
 | [Install the desktop app](docs/install-desktop.md) | Build the Windows installer and install, update or uninstall it. |
 | [Install the Android app](docs/install-android.md) | Set up Android tooling, build a signed APK and install it on your phone. |
 | [Development workflow](docs/development-workflow.md) | How work is done here: phases, branches, commits, checks, reviews. |
+| [OneDrive setup](docs/onedrive-setup.md) | One-time registration of the app with Microsoft, needed before sign-in works. |
 | [Sync protocol](docs/sync-protocol.md) | How devices swap notes through OneDrive (technical). |
 | [Decisions (ADRs)](docs/decisions/README.md) | Why things are built the way they are. |
 | [CLAUDE.md](CLAUDE.md) | The full product spec and rules. Claude Code reads it automatically. |

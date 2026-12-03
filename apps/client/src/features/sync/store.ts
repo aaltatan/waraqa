@@ -1,0 +1,268 @@
+import { z } from "zod";
+import { execute, select } from "../../db";
+import { notifyChange } from "../../lib/events";
+import { uuidv7 } from "../../lib/ids";
+import type { Entry, Row, Store, SyncState } from "../../sync/engine";
+import { Envelope, toEnvelope } from "../../sync/files";
+import type { EntityType } from "../../sync/merge";
+
+/**
+ * Synced field ↔ column, per table. Only these columns ever reach a payload: device-local data
+ * (note_windows, device_settings, has_conflict) can't leak into sync.
+ */
+export const COLUMNS = {
+  note: {
+    table: "notes",
+    map: {
+      title: "title",
+      content: "content",
+      contentText: "content_text",
+      color: "color",
+      textColor: "text_color",
+      fontFamily: "font_family",
+      fontSize: "font_size",
+      groupId: "group_id",
+      pinned: "pinned",
+      archivedAt: "archived_at",
+      trashedAt: "trashed_at",
+      createdAt: "created_at",
+      updatedAt: "updated_at",
+    },
+  },
+  group: {
+    table: "groups",
+    map: { name: "name", color: "color", sortOrder: "sort_order", createdAt: "created_at", updatedAt: "updated_at" },
+  },
+  reminder: {
+    table: "reminders",
+    map: {
+      noteId: "note_id",
+      fireAt: "fire_at",
+      tz: "tz",
+      rrule: "rrule",
+      snoozedUntil: "snoozed_until",
+      doneAt: "done_at",
+      createdAt: "created_at",
+      updatedAt: "updated_at",
+    },
+  },
+} as const;
+
+/** The synced preferences are one entity with a fixed id, so every device merges into the same one. */
+const SETTINGS_ID = "settings";
+
+const BOOLEAN_FIELDS = new Set(["pinned"]);
+
+type TableType = keyof typeof COLUMNS;
+
+const TABLE_TYPES = Object.keys(COLUMNS) as TableType[];
+
+const AnyRow = z.looseObject({ id: z.string() });
+
+const Value = z.object({ value: z.string() });
+
+const Doc = z.object({ fields: z.record(z.string(), z.unknown()), clocks: z.record(z.string(), z.string()) });
+
+const EntityRow = z.object({ id: z.string(), type: z.string(), doc: z.string() });
+
+const DEFAULT_STATE: SyncState = { started: false, nextSeq: 1, read: {}, lastStatusAt: 0, lastSnapshotAt: 0 };
+
+async function readKey(table: "settings" | "sync_state", key: string): Promise<string | null> {
+  const [row] = await select(Value, `SELECT value FROM ${table} WHERE key = $1`, [key]);
+
+  return row?.value ?? null;
+}
+
+async function writeKey(table: "settings" | "sync_state", key: string, value: string) {
+  await execute(
+    `INSERT INTO ${table} (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [key, value],
+  );
+}
+
+/** This install's id, made on first use (a reinstall is a new device). */
+export async function deviceId(): Promise<string> {
+  const existing = await readKey("sync_state", "device_id");
+
+  if (existing) {
+    return existing;
+  }
+
+  const id = uuidv7();
+
+  await writeKey("sync_state", "device_id", id);
+
+  return id;
+}
+
+/** The newest clock this device has written or seen, so its clock never goes back after a restart. */
+export async function newestHlc(): Promise<string | null> {
+  const [row] = await select(z.object({ hlc: z.string().nullable() }), "SELECT MAX(hlc) AS hlc FROM sync_entities");
+
+  return row?.hlc ?? null;
+}
+
+async function writeRow(type: TableType, id: string, fields: Record<string, unknown>) {
+  const { table, map } = COLUMNS[type];
+
+  const entries = Object.entries(map);
+
+  const columns = ["id", ...entries.map(([, c]) => c)];
+
+  const values = [
+    id,
+    ...entries.map(([f]) => (BOOLEAN_FIELDS.has(f) ? Number(fields[f] === true) : (fields[f] ?? null))),
+  ];
+
+  const placeholders = columns.map((_, i) => `$${i + 1}`).join(", ");
+
+  const updates = columns
+    .slice(1)
+    .map((c) => `${c} = excluded.${c}`)
+    .join(", ");
+
+  await execute(
+    `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`,
+    values,
+  );
+}
+
+export const sqliteStore: Store = {
+  async rows() {
+    const rows = new Map<string, Row>();
+
+    for (const type of TABLE_TYPES) {
+      const { table, map } = COLUMNS[type];
+
+      for (const row of await select(AnyRow, `SELECT * FROM ${table}`)) {
+        const fields: Record<string, unknown> = {};
+
+        for (const [field, column] of Object.entries(map)) {
+          fields[field] = BOOLEAN_FIELDS.has(field) ? row[column] === 1 : row[column];
+        }
+
+        rows.set(row.id, { type, fields });
+      }
+    }
+
+    const prefs = await readKey("settings", "all");
+
+    if (prefs) {
+      rows.set(SETTINGS_ID, { type: "settings", fields: JSON.parse(prefs) as Record<string, unknown> });
+    }
+
+    return rows;
+  },
+
+  async entries() {
+    const entries = new Map<string, Entry>();
+
+    for (const row of await select(EntityRow, "SELECT id, type, doc FROM sync_entities")) {
+      entries.set(row.id, { type: row.type as EntityType, doc: Doc.parse(JSON.parse(row.doc)) });
+    }
+
+    return entries;
+  },
+
+  async saveLocal(changes) {
+    for (const { id, envelope, doc } of changes) {
+      // Queue first: if the app stops in between, the next scan records the change again.
+      await execute(
+        `INSERT INTO outbox (entity_id, hlc, envelope, created_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT(entity_id) DO UPDATE SET hlc = excluded.hlc, envelope = excluded.envelope`,
+        [id, envelope.hlc, JSON.stringify(envelope), Date.now()],
+      );
+
+      await execute("INSERT OR REPLACE INTO sync_entities (id, type, hlc, deleted, doc) VALUES ($1, $2, $3, $4, $5)", [
+        id,
+        envelope.type,
+        envelope.hlc,
+        Number(envelope.deleted),
+        JSON.stringify(doc),
+      ]);
+    }
+  },
+
+  async applyRemote(changes) {
+    const touched = new Set<EntityType>();
+
+    for (const { id, type, doc, conflict } of changes) {
+      const envelope = toEnvelope(id, type, doc);
+
+      const { deleted, contentBase, ...fields } = doc.fields;
+
+      // Tables first, entity copy second: if the app stops in between, the next scan only re-sends values.
+      if (type === "settings") {
+        if (!deleted) {
+          await writeKey("settings", "all", JSON.stringify(fields));
+        }
+      } else if (deleted) {
+        await execute(`DELETE FROM ${COLUMNS[type].table} WHERE id = $1`, [id]);
+      } else {
+        await writeRow(type, id, fields);
+      }
+
+      if (conflict) {
+        await execute(
+          `INSERT INTO local_revisions (id, note_id, content, content_text, hlc, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [uuidv7(), id, String(conflict.content), String(conflict.contentText), conflict.clock, Date.now()],
+        );
+
+        await execute("UPDATE notes SET has_conflict = 1 WHERE id = $1", [id]);
+      }
+
+      await execute("INSERT OR REPLACE INTO sync_entities (id, type, hlc, deleted, doc) VALUES ($1, $2, $3, $4, $5)", [
+        id,
+        type,
+        envelope.hlc,
+        Number(envelope.deleted),
+        JSON.stringify(doc),
+      ]);
+
+      // A pending upload of this entity now carries the merged version.
+      await execute("UPDATE outbox SET hlc = $1, envelope = $2 WHERE entity_id = $3", [
+        envelope.hlc,
+        JSON.stringify(envelope),
+        id,
+      ]);
+
+      touched.add(type);
+    }
+
+    for (const type of touched) {
+      await notifyChange({ type, source: "sync" });
+    }
+  },
+
+  async outbox() {
+    const rows = await select(z.object({ envelope: z.string() }), "SELECT envelope FROM outbox ORDER BY created_at");
+
+    return rows.map((r) => Envelope.parse(JSON.parse(r.envelope)));
+  },
+
+  async sent(envelopes) {
+    for (const e of envelopes) {
+      await execute("DELETE FROM outbox WHERE entity_id = $1 AND hlc = $2", [e.id, e.hlc]);
+    }
+  },
+
+  async state() {
+    const raw = await readKey("sync_state", "state");
+
+    return raw ? { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<SyncState>) } : { ...DEFAULT_STATE };
+  },
+
+  async saveState(state) {
+    await writeKey("sync_state", "state", JSON.stringify(state));
+  },
+};
+
+/** Forgets what this device knows about the cloud copy (on sign-out): the next sign-in starts afresh. */
+export async function resetSyncState() {
+  await execute("DELETE FROM sync_state WHERE key = 'state'");
+
+  await execute("DELETE FROM outbox");
+
+  await execute("DELETE FROM sync_entities");
+}

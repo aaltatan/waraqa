@@ -54,8 +54,9 @@ The `.exe` is a single file. Copy it to any other Windows PC to install there to
 - Turn on **Start with Windows** in Settings if you want your notes back after every restart.
 - Default hotkeys: `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring all
   to front, `Ctrl+Alt+M` Notes Manager. All can be changed in Settings.
-- From phase 2: sign in with your Microsoft account in Settings to sync through your OneDrive
-  (instructions will be in `docs/onedrive-setup.md`).
+- To sync: Settings → OneDrive sync → **Sign in with Microsoft**. The installer only signs in if
+  the app was registered and its client ID put in the code before building
+  ([onedrive-setup.md](onedrive-setup.md)).
 
 ## Updating
 

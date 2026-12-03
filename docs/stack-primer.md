@@ -58,9 +58,9 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 | Tool | What it is | Why it's here |
 |---|---|---|
 | **OneDrive** | Microsoft's cloud storage; every Microsoft account has some free. | Holds the change files devices swap. Each user uses their own, so there's nothing for us to host or pay for. |
-| **Microsoft Graph** | Microsoft's web API for OneDrive and other services. | The app uploads, lists and downloads its files through it. Its "delta" call says what changed since last time. |
+| **Microsoft Graph** | Microsoft's web API for OneDrive and other services. | The app uploads, lists and downloads its files through it. |
 | **Microsoft Entra app registration** | A free, one-time entry in Microsoft's portal that gives the app an ID. | Needed so users can sign in and give the app access to its own folder (and nothing else). |
-| **OAuth + PKCE** | The standard "Sign in with Microsoft" flow for apps, opened in your browser. | The app never sees your password; it gets a token that only works for its own folder. Tokens are kept in Windows Credential Manager / Android Keystore. |
+| **OAuth + PKCE** | The standard "Sign in with Microsoft" flow for apps, opened in your browser. | The app never sees your password; it gets a token that only works for its own folder. Tokens are kept in Windows Credential Manager / Android Keystore. PKCE is a one-time secret the app makes for each sign-in, so a stolen sign-in reply is useless to anyone else. |
 
 ### Tools you run (not shipped in the app)
 
@@ -98,6 +98,8 @@ syncs**: each device keeps its own layout.
 | **Capability** | A Tauri permission file (`src-tauri/capabilities/`). Each window is allowed only the system features it needs. |
 | **App folder** | A folder in your OneDrive (`Apps/Waraqa`) that only this app can access. Don't edit it by hand. |
 | **E2EE** | End-to-end encryption: notes are encrypted on your device, so OneDrive only sees scrambled bytes. |
+| **Conflict** | The same note's text was changed on two devices before they synced. Both versions are kept; the note shows a banner so you can pick. |
+| **Credential Manager** | Windows' built-in safe for passwords and tokens (Control Panel → Credential Manager). Waraqa's sign-in is stored there as "Waraqa OneDrive". |
 | **Envelope** | The wrapper every synced record travels in: id, type, clock, deleted flag, payload. |
 | **HLC** | Hybrid logical clock: a timestamp that still orders changes correctly when device clocks disagree. |
 | **Keystore** | The file holding the key that signs your Android app. Lose it and you can't update the installed app. |

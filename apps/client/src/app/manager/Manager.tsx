@@ -5,6 +5,7 @@ import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { deleteNoteForever, emptyTrash, listNotes, updateNote, type Note } from "../../features/notes/notes";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT } from "../../features/settings/settings";
+import { SyncStatusLine } from "../../features/sync/SyncSection";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -146,6 +147,8 @@ export default function Manager() {
           >
             {t("manager.settings")}
           </button>
+
+          <SyncStatusLine className="px-2 pt-2" />
         </div>
       </nav>
 

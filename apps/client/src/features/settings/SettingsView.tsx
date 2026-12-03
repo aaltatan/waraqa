@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
+import { SyncSection } from "../sync/SyncSection";
 import { FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES } from "../notes/colors";
 import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction } from "./settings";
 
@@ -117,6 +118,8 @@ export function SettingsView() {
           {t("settings.fade")}
         </label>
       </section>
+
+      <SyncSection />
 
       <section className="space-y-3">
         <h2 className="font-semibold">{t("settings.hotkeys")}</h2>
