@@ -56,6 +56,19 @@ export const COLUMNS = {
 /** The synced preferences are one entity with a fixed id, so every device merges into the same one. */
 const SETTINGS_ID = "settings";
 
+/** Likewise one keyring per account (the wrapped encryption key). */
+const KEYRING_ID = "keyring";
+
+/** The keyring as this device has it (null: encryption is off). */
+export function readKeyring(): Promise<string | null> {
+  return readKey("sync_state", "keyring");
+}
+
+/** Turning encryption on: the next sync round picks it up as a local change. */
+export async function saveKeyring(keyring: string) {
+  await writeKey("sync_state", "keyring", keyring);
+}
+
 const BOOLEAN_FIELDS = new Set(["pinned"]);
 
 type TableType = keyof typeof COLUMNS;
@@ -170,6 +183,12 @@ export const sqliteStore: Store = {
       }
     }
 
+    const keyring = await readKeyring();
+
+    if (keyring) {
+      rows.set(KEYRING_ID, { type: "keyring", fields: { keyring } });
+    }
+
     const prefs = await readKey("settings", "all");
 
     if (prefs) {
@@ -220,6 +239,10 @@ export const sqliteStore: Store = {
       if (type === "settings") {
         if (!deleted) {
           await writeKey("settings", "all", JSON.stringify(fields));
+        }
+      } else if (type === "keyring") {
+        if (!deleted && typeof fields.keyring === "string") {
+          await saveKeyring(fields.keyring);
         }
       } else if (deleted) {
         await execute(`DELETE FROM ${COLUMNS[type].table} WHERE id = $1`, [id]);
@@ -295,7 +318,7 @@ export const sqliteStore: Store = {
 
 /** Forgets what this device knows about the cloud copy (on sign-out): the next sign-in starts afresh. */
 export async function resetSyncState() {
-  await execute("DELETE FROM sync_state WHERE key = 'state'");
+  await execute("DELETE FROM sync_state WHERE key IN ('state', 'keyring')");
 
   await execute("DELETE FROM outbox");
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { saveDevice, useSettings, useT } from "../settings/settings";
 import { signIn, signOut } from "./account";
+import { EncryptionSection } from "./EncryptionSection";
 import { startSync, stop, syncNow, useSyncStatus } from "./sync";
 
 const button = "rounded px-3 py-1.5 hover:bg-gray-200";
@@ -19,15 +20,17 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
   const message =
     error === "signed_out"
       ? t("sync.signedOut")
-      : error === "not_configured"
-        ? t("sync.notConfigured")
-        : state === "syncing"
-          ? t("sync.syncing")
-          : state === "error"
-            ? t("sync.error", { error: error ?? "" })
-            : state === "idle" && lastSyncAt
-              ? t("sync.synced", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastSyncAt) })
-              : null;
+      : error === "locked"
+        ? t("sync.locked")
+        : error === "not_configured"
+          ? t("sync.notConfigured")
+          : state === "syncing"
+            ? t("sync.syncing")
+            : state === "error"
+              ? t("sync.error", { error: error ?? "" })
+              : state === "idle" && lastSyncAt
+                ? t("sync.synced", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastSyncAt) })
+                : null;
 
   if (!message && !clockOff) {
     return null;
@@ -48,7 +51,8 @@ export function SyncSection() {
 
   const account = useSettings((s) => s.device.account);
 
-  const syncing = useSyncStatus((s) => s.state !== "off");
+  // Waiting for the encryption passphrase still counts as signed in.
+  const syncing = useSyncStatus((s) => s.state !== "off" || s.error === "locked");
 
   const [busy, setBusy] = useState(false);
 
@@ -101,6 +105,8 @@ export function SyncSection() {
               {t("sync.signOut")}
             </ConfirmButton>
           </div>
+
+          <EncryptionSection />
         </>
       ) : (
         <button type="button" className={primary} disabled={busy} onClick={() => void connect()}>

@@ -32,6 +32,7 @@
 | Client storage | **SQLite** via `tauri-plugin-sql` (migrations defined in Rust), FTS5 for search |
 | Client state | Zustand (UI state) + repository layer over SQLite (source of truth) |
 | Validation | **Zod** schemas for every synced payload |
+| Encryption | Rust crates `chacha20poly1305` (XChaCha20-Poly1305) and `argon2` (Argon2id), see [ADR 0012](docs/decisions/0012-e2ee.md) |
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
@@ -133,7 +134,7 @@ type Envelope = {
   hlc: string;           // hybrid logical clock of the latest change (see §6.3)
   deleted: boolean;      // tombstone; real deletes only via empty-trash purge job
   encrypted: boolean;
-  payload: string;       // JSON string (or base64 ciphertext once E2EE is on)
+  payload: string;       // JSON string (or hex nonce+ciphertext once E2EE is on)
 };
 ```
 
@@ -221,7 +222,7 @@ There is no server to decide who was first, so merging must give **the same resu
 4. **Android reminders** + cross-device reminder dedup.
 5. **Organize & find**: tags, pin, archive, sort, Arabic-aware FTS search and filters, export/import backup.
 6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs). Decided: device-local history only, logs clean up as before ([ADR 0011](docs/decisions/0011-version-history.md)).
-7. **E2EE**: random 32-byte master key; wrap it with a key derived from a passphrase (Argon2id) and store the wrapped key as a `keyring` entity; encrypt payloads with XChaCha20-Poly1305 in **Rust** (Tauri commands); keep the master key in OS secure storage (Windows Credential Manager; Android Keystore). Search keeps working because it is local. Write a migration that re-encrypts existing entities. Document what still leaks (entity type, timestamps, sizes).
+7. **E2EE**: random 32-byte master key; wrap it with a key derived from a passphrase (Argon2id) and store the wrapped key as a `keyring` entity; encrypt payloads with XChaCha20-Poly1305 in **Rust** (Tauri commands); keep the master key in OS secure storage (Windows Credential Manager; Android Keystore). Search keeps working because it is local. Write a migration that re-encrypts existing entities. Document what still leaks (entity type, timestamps, sizes). Done: opt-in in Settings; existing data is re-encrypted by re-queuing every entity instead of a SQLite migration ([ADR 0012](docs/decisions/0012-e2ee.md)).
 8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items.
 
 ## 10. Arabic search normalization

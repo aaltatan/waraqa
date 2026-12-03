@@ -36,9 +36,31 @@ export interface Store {
   saveState(state: SyncState): Promise<void>;
 }
 
+type Sealable = { text: string; ad: string };
+
+/** End-to-end encryption, injected: Rust does the crypto in the app, tests use a stand-in. */
+export interface Cipher {
+  /** "off": no keyring yet; "locked": encryption is on but this device doesn't hold the key. */
+  status(): Promise<"off" | "ready" | "locked">;
+  encrypt(items: Sealable[]): Promise<string[]>;
+  decrypt(items: Sealable[]): Promise<string[]>;
+}
+
+/** Encryption is on and this device needs the passphrase. Nothing is uploaded until then. */
+export class Locked extends Error {
+  constructor() {
+    super("locked");
+  }
+}
+
+/** Ties a ciphertext to its entity, so storage can't move a payload to another one or flip `deleted`. */
+const sealedFor = (e: Envelope) => `${e.id}|${e.type}|${e.deleted}`;
+
 export type EngineOptions = {
   transport: Transport;
   store: Store;
+  /** Leave out to sync in plain text (tests). */
+  cipher?: Cipher;
   clock: Clock;
   deviceId: string;
   deviceName: string;
@@ -60,6 +82,7 @@ const bytes = (s: string) => new TextEncoder().encode(s).length;
 export function createEngine({
   transport,
   store,
+  cipher,
   clock,
   deviceId,
   deviceName,
@@ -100,8 +123,44 @@ export function createEngine({
     }
   }
 
+  const status = async () => (cipher ? cipher.status() : "off");
+
+  /** Encrypts payloads on the way out once encryption is on. The keyring itself stays readable. */
+  async function seal(envelopes: Envelope[]): Promise<Envelope[]> {
+    const todo = envelopes.filter((e) => !e.encrypted && e.type !== "keyring");
+
+    if (!cipher || todo.length === 0 || (await status()) !== "ready") {
+      return envelopes;
+    }
+
+    const sealed = await cipher.encrypt(todo.map((e) => ({ text: e.payload, ad: sealedFor(e) })));
+
+    const byId = new Map(todo.map((e, i) => [e, { ...e, encrypted: true, payload: sealed[i] }]));
+
+    return envelopes.map((e) => byId.get(e) ?? e);
+  }
+
+  /** Decrypts what arrives. Throws Locked if something is encrypted and this device has no key. */
+  async function unseal(envelopes: Envelope[]): Promise<Envelope[]> {
+    const todo = envelopes.filter((e) => e.encrypted);
+
+    if (todo.length === 0) {
+      return envelopes;
+    }
+
+    if (!cipher || (await status()) !== "ready") {
+      throw new Locked();
+    }
+
+    const plain = await cipher.decrypt(todo.map((e) => ({ text: e.payload, ad: sealedFor(e) })));
+
+    const byId = new Map(todo.map((e, i) => [e, { ...e, encrypted: false, payload: plain[i] }]));
+
+    return envelopes.map((e) => byId.get(e) ?? e);
+  }
+
   async function push(state: SyncState) {
-    const pending = await store.outbox();
+    const pending = await seal(await store.outbox());
 
     let batch: Envelope[] = [];
 
@@ -143,12 +202,19 @@ export function createEngine({
     await flush();
   }
 
-  async function apply(envelopes: Envelope[]) {
+  async function apply(envelopes: Envelope[]): Promise<number> {
+    // The keyring goes first: it is what unlocks the rest (and a locked device needs it to ask).
+    const keyrings = envelopes.filter((e) => e.type === "keyring");
+
+    if (keyrings.length > 0 && keyrings.length < envelopes.length) {
+      return (await apply(keyrings)) + (await apply(envelopes.filter((e) => e.type !== "keyring")));
+    }
+
     const entries = await store.entries();
 
     const applied = new Map<string, Applied>();
 
-    for (const envelope of envelopes) {
+    for (const envelope of await unseal(envelopes)) {
       // Types from a newer app version are skipped, not fatal.
       if (!isEntityType(envelope.type)) {
         continue;
@@ -211,6 +277,8 @@ export function createEngine({
   async function pull(state: SyncState) {
     let changed = 0;
 
+    let locked = false;
+
     for (const other of await transport.list("log")) {
       if (other === deviceId) {
         continue;
@@ -233,12 +301,27 @@ export function createEngine({
         continue;
       }
 
-      changed += await apply(batches.flatMap((b) => b.changes));
+      try {
+        changed += await apply(batches.flatMap((b) => b.changes));
+      } catch (e) {
+        // Keep reading the other devices: one of them may hold the keyring this device still needs.
+        if (!(e instanceof Locked)) {
+          throw e;
+        }
+
+        locked = true;
+
+        continue;
+      }
 
       // Saved after applying: a crash in between only means the same (idempotent) work is redone.
       state.read[other] = batches[batches.length - 1].seq;
 
       await store.saveState(state);
+    }
+
+    if (locked) {
+      throw new Locked();
     }
 
     return changed;
@@ -269,7 +352,7 @@ export function createEngine({
       created_at: now(),
       seq,
       read: state.read,
-      entities: [...entries].map(([id, e]) => toEnvelope(id, e.type, e.doc)),
+      entities: await seal([...entries].map(([id, e]) => toEnvelope(id, e.type, e.doc))),
     };
 
     await transport.put(`snapshots/${deviceId}.json`, JSON.stringify(snapshot));
@@ -298,6 +381,26 @@ export function createEngine({
   return {
     recordLocalChanges,
 
+    /**
+     * After encryption is turned on or unlocked here: queue every entity again (it goes up
+     * encrypted) and rewrite this device's snapshot soon, replacing its plain-text copy.
+     */
+    async encryptAll() {
+      await recordLocalChanges();
+
+      const entries = await store.entries();
+
+      await store.saveLocal(
+        [...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })),
+      );
+
+      const state = await store.state();
+
+      state.lastSnapshotAt = 0;
+
+      await store.saveState(state);
+    },
+
     /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
     async sync(): Promise<{ pulled: number }> {
       await recordLocalChanges();
@@ -307,6 +410,11 @@ export function createEngine({
       // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
       if (!state.started) {
         await start(state);
+      }
+
+      // Encryption is on but this device can't encrypt: upload nothing rather than plain text.
+      if ((await status()) === "locked") {
+        throw new Locked();
       }
 
       await push(state);

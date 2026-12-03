@@ -31,8 +31,8 @@ each piece is, why it's here, and where it lives, so the rest of the docs make s
 - **There's no server of our own.** Each device signs in to your Microsoft account and keeps
   its changes in a private app folder in your OneDrive (`Apps/Waraqa`). Each device writes only
   its own files there and reads the others', so they never overwrite each other.
-- **OneDrive only stores the changes.** It never needs to read your notes, which is what makes
-  end-to-end encryption possible later (phase 7).
+- **OneDrive only stores the changes.** It never needs to read your notes, so you can turn on
+  end-to-end encryption: notes are scrambled on your device with a key only your devices have.
 
 ## The pieces
 
@@ -98,6 +98,8 @@ syncs**: each device keeps its own layout.
 | **Capability** | A Tauri permission file (`src-tauri/capabilities/`). Each window is allowed only the system features it needs. |
 | **App folder** | A folder in your OneDrive (`Apps/Waraqa`) that only this app can access. Don't edit it by hand. |
 | **E2EE** | End-to-end encryption: notes are encrypted on your device, so OneDrive only sees scrambled bytes. |
+| **Passphrase** | The password you choose for encryption. It unlocks the real key on each new device. It can't be recovered, so keep it somewhere safe. |
+| **Argon2id / XChaCha20-Poly1305** | The two standard algorithms Waraqa uses: the first turns your passphrase into a key slowly (to resist guessing), the second encrypts the notes. |
 | **Conflict** | The same note's text was changed on two devices before they synced. Both versions are kept; the note shows a banner so you can pick. |
 | **Credential Manager** | Windows' built-in safe for passwords and tokens (Control Panel → Credential Manager). Waraqa's sign-in is stored there as "Waraqa OneDrive". |
 | **Deep link** | An address like `waraqa://auth` that opens an app instead of a web page. The phone's sign-in uses it to come back to Waraqa. |

@@ -1,6 +1,7 @@
 import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
+import { rustCipher } from "../../crypto/cipher";
 import { createClock } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
@@ -78,7 +79,8 @@ async function run() {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
 
-    if (message === "signed_out" || message === "not_configured") {
+    // Waits for the user: signing in again, setting up the app, or the encryption passphrase.
+    if (message === "signed_out" || message === "not_configured" || message === "locked") {
       stop();
 
       useSyncStatus.setState({ state: "off", error: message });
@@ -132,6 +134,7 @@ export async function startSync() {
       onSkew: (ms) => useSyncStatus.setState({ clockOff: Math.abs(ms) > 2 * 60_000 }),
     }),
     store: sqliteStore,
+    cipher: rustCipher,
     clock,
     deviceId: id,
     deviceName: isMobile ? "Android" : "Windows",
@@ -139,6 +142,15 @@ export async function startSync() {
   });
 
   schedule(0);
+}
+
+/** After turning encryption on or unlocking it here: send everything again, encrypted. */
+export async function encryptionChanged() {
+  await startSync();
+
+  await engine?.encryptAll();
+
+  syncNow();
 }
 
 export function stop() {

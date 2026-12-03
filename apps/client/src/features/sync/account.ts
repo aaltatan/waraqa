@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { saveDevice, useSettings } from "../settings/settings";
+import { forgetKey } from "../../crypto/cipher";
 import { resetSyncState } from "./store";
 
 const base64url = (bytes: Uint8Array) =>
@@ -54,6 +55,8 @@ export async function signIn() {
 /** Forgets the tokens. Notes stay on this device; signing in again with the same account resumes sync. */
 export async function signOut() {
   await invoke("auth_sign_out");
+
+  await forgetKey();
 }
 
 export function accessToken(force: boolean) {

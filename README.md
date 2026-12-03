@@ -45,6 +45,10 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
   time, it shows a banner: look at the other version and pick one.
+- **Encryption (optional):** Settings → OneDrive sync → End-to-end encryption: choose a
+  passphrase, and OneDrive only gets scrambled notes. On each other device, type the same
+  passphrase once (until then it shows "locked" and doesn't sync). A forgotten passphrase can't
+  be recovered. What OneDrive can still see: [ADR 0012](docs/decisions/0012-e2ee.md).
 
 ## Using the app (Android 7.0 or newer)
 

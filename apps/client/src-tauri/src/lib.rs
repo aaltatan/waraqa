@@ -1,4 +1,5 @@
 mod auth;
+mod crypto;
 mod migrations;
 mod reminders;
 #[cfg(desktop)]
@@ -49,6 +50,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .manage(auth::Auth::default())
+        .manage(crypto::Keys::default())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations(migrations::DB_URL, migrations::all())
@@ -74,6 +76,12 @@ pub fn run() {
             auth::auth_token,
             auth::auth_sign_out,
             auth::auth_signed_in,
+            crypto::crypto_wrap,
+            crypto::crypto_status,
+            crypto::crypto_unlock,
+            crypto::crypto_encrypt,
+            crypto::crypto_decrypt,
+            crypto::crypto_forget,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());

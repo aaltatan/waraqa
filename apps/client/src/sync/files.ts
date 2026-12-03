@@ -96,6 +96,8 @@ const PAYLOADS = {
   }),
   // Checked field by field (with defaults) where it's applied, like the local settings row.
   settings: z.looseObject({ clocks: Clocks }),
+  // The passphrase-wrapped master key (JSON made in Rust); one field, so it can't merge half-and-half.
+  keyring: z.object({ keyring: z.string(), clocks: Clocks }),
 } satisfies Record<EntityType, z.ZodType>;
 
 export const ENTITY_TYPES = Object.keys(PAYLOADS) as EntityType[];

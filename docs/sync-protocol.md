@@ -45,7 +45,15 @@ snapshots/<device_id>.json        everything this device knows, for new devices 
   the read vector it reflects.
 
 Envelopes are exactly as in CLAUDE.md §5.1. Storage never reads payloads, so everything keeps
-working once payloads are encrypted (phase 7).
+working once payloads are encrypted.
+
+**Encryption (opt-in, ADR 0012):** once it's on, every payload except the `keyring` entity's is
+hex `nonce || XChaCha20-Poly1305 ciphertext` with `encrypted: true`, bound to `id|type|deleted`.
+The `keyring` entity (id `keyring`) carries the master key wrapped with the passphrase
+(Argon2id). Pull applies keyring envelopes first, then decrypts the rest. A device without the
+key is **locked**: it stops before pushing and asks for the passphrase. Turning encryption on or
+unlocking re-queues every entity and writes a new snapshot, so the cloud copy becomes encrypted.
+What stays visible to OneDrive is listed in ADR 0012.
 
 ## 4. Push (send my changes)
 
