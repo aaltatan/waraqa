@@ -1,4 +1,4 @@
-/** Preset note colors. A note stores the name (so dark mode can map it later) or a custom "#rrggbb". */
+/** Preset note colors. A note stores the name (so dark mode can swap in DARK_PALETTE) or a custom "#rrggbb". */
 export const PALETTE = {
   yellow: "#fff3a3",
   green: "#ccf2c2",
@@ -12,14 +12,26 @@ export const PALETTE = {
 
 export type PaletteName = keyof typeof PALETTE;
 
+/** The same colors for dark mode: deep enough for light text. Custom colors stay as chosen. */
+const DARK_PALETTE: Record<PaletteName, string> = {
+  yellow: "#4f4720",
+  green: "#2b472a",
+  blue: "#253a52",
+  pink: "#522b3c",
+  purple: "#3d3157",
+  orange: "#573b1f",
+  gray: "#3a3a3c",
+  white: "#2c2c2e",
+};
+
 export const PALETTE_NAMES = Object.keys(PALETTE) as PaletteName[];
 
 export function isPaletteName(color: string): color is PaletteName {
   return Object.hasOwn(PALETTE, color);
 }
 
-export function colorHex(color: string): string {
-  return isPaletteName(color) ? PALETTE[color] : color;
+export function colorHex(color: string, dark = false): string {
+  return isPaletteName(color) ? (dark ? DARK_PALETTE : PALETTE)[color] : color;
 }
 
 const DARK = "#1f1f1f";

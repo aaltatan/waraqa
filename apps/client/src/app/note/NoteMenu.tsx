@@ -1,13 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
-import { colorHex, FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
-import { updateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
+import { duplicateNote, updateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { exportNote } from "../../features/notes/markdown";
+import { saveAsTemplate } from "../../features/notes/templates";
+import { isMobile } from "../../lib/platform";
 import { HistoryList } from "../../features/history/HistoryList";
 import { ReminderEditor } from "../../features/reminders/ReminderEditor";
 import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
-import { useT } from "../../features/settings/settings";
+import { useSettings, useT } from "../../features/settings/settings";
 import { onChange } from "../../lib/events";
 
 type Props = {
@@ -22,6 +25,8 @@ type Props = {
   onTrash: () => void;
   /** Archives the note, or takes it out of the archive. */
   onArchive: () => void;
+  /** Desktop: open the copy made by Duplicate. */
+  onDuplicated?: (id: string) => void;
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -35,10 +40,25 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Per-note options, shown in place of the editor. */
-export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, onTrash, onArchive }: Props) {
+export function NoteMenu(props: Props) {
+  const { note, editor, opacity, onOpacity, reminder, onBack, onTrash, onArchive, onDuplicated } = props;
+
   const t = useT();
 
+  const dark = useSettings((s) => s.dark);
+
   const [groups, setGroups] = useState<Group[]>([]);
+
+  // Feedback for the buttons that don't leave the menu.
+  const [done, setDone] = useState<"duplicated" | "templateSaved" | "exported" | null>(null);
+
+  const [error, setError] = useState<string | null>(null);
+
+  const exportAs = (kind: "md" | "txt") =>
+    void exportNote(note, kind).then(
+      (saved) => saved && setDone("exported"),
+      (e: unknown) => setError(String(e)),
+    );
 
   useEffect(() => {
     const load = () => void listGroups().then(setGroups);
@@ -76,7 +96,7 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
             aria-pressed={note.color === name}
             onClick={() => set({ color: name })}
             className={swatch}
-            style={{ backgroundColor: PALETTE[name] }}
+            style={{ backgroundColor: colorHex(name, dark) }}
           />
         ))}
 
@@ -108,7 +128,7 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
         <input
           type="color"
           aria-label={t("note.textColor")}
-          value={note.text_color ?? readableTextColor(colorHex(note.color))}
+          value={note.text_color ?? readableTextColor(colorHex(note.color, dark))}
           onChange={(e) => set({ text_color: e.target.value })}
           className="h-5 w-8 cursor-pointer"
         />
@@ -201,10 +221,74 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
           {note.archived_at === null ? t("note.archive") : t("note.unarchive")}
         </button>
 
+        <button
+          type="button"
+          onClick={() =>
+            void duplicateNote(note).then((id) => {
+              setDone("duplicated");
+
+              onDuplicated?.(id);
+            })
+          }
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {t("note.duplicate")}
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            void saveAsTemplate(note, note.title || t("note.untitled")).then(() => setDone("templateSaved"))
+          }
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {t("template.save")}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => exportAs("md")}
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {t("note.exportMarkdown")}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => exportAs("txt")}
+          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        >
+          {t("note.exportText")}
+        </button>
+
+        {/* Android's WebView can't print. */}
+        {!isMobile && (
+          <button
+            type="button"
+            onClick={() => {
+              onBack();
+
+              // After the menu closes, so the page shows the note.
+              setTimeout(() => window.print(), 50);
+            }}
+            className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          >
+            {t("note.print")}
+          </button>
+        )}
+
         <button type="button" onClick={onTrash} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">
           {t("note.trash")}
         </button>
       </div>
+
+      {done && (
+        <p role="status">
+          {t(done === "duplicated" ? "note.duplicated" : done === "exported" ? "note.exported" : "template.saved")}
+        </p>
+      )}
+
+      {error && <p role="alert">{error}</p>}
 
       <HistoryList noteId={note.id} onRestored={onBack} />
     </div>

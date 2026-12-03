@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { execute, select } from "../../db";
 import { createNote, listNotes, updateNote } from "../notes/notes";
-import { saveDevice, useSettings } from "../settings/settings";
+import { saveDevice, useSettings, type Template } from "../settings/settings";
+import { fromTemplate } from "../notes/templates";
 import { getWindow, setWindow } from "./noteWindows";
 
 /** Shows the note on this desktop (creating its window if needed) and remembers it as visible. */
@@ -89,8 +90,11 @@ export async function showGroup(groupId: string | null) {
   await restoreVisible();
 }
 
-/** Creates a note in `groupId` (default: the group shown on the desktop) and opens it. */
-export async function newNote(groupId: string | null = useSettings.getState().device.visibleGroup) {
+/** Creates a note in `groupId` (default: the group shown on the desktop), optionally from a template, and opens it. */
+export async function newNote(
+  groupId: string | null = useSettings.getState().device.visibleGroup,
+  template?: Template,
+) {
   const { prefs } = useSettings.getState();
 
   const id = await createNote({
@@ -98,6 +102,7 @@ export async function newNote(groupId: string | null = useSettings.getState().de
     font_family: prefs.noteFontFamily,
     font_size: prefs.noteFontSize,
     group_id: groupId,
+    ...(template && fromTemplate(template)),
   });
 
   await openNote(id);

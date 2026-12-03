@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
+import {
+  currentMonitor,
+  getAllWindows,
+  getCurrentWindow,
+  LogicalSize,
+  PhysicalPosition,
+  PhysicalSize,
+} from "@tauri-apps/api/window";
 import { EditorContent } from "@tiptap/react";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { archiveNote, trashNote } from "../../features/desktop/desktop";
+import { archiveNote, openNote, trashNote } from "../../features/desktop/desktop";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
+import { snap } from "../../features/desktop/snap";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { getNote, type Note } from "../../features/notes/notes";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
@@ -18,6 +26,40 @@ import { NoteMenu } from "./NoteMenu";
 
 /** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
 const TITLE_H = 32;
+
+/** How close (logical px) a note has to be dropped to an edge to snap to it. */
+const SNAP_GAP = 12;
+
+/** Moves the window onto a nearby screen edge or another open note's edge. */
+async function snapWindow() {
+  const win = getCurrentWindow();
+
+  const monitor = await currentMonitor();
+
+  if (!monitor) {
+    return;
+  }
+
+  const rect = async (w: typeof win) => ({ ...(await w.outerPosition()), ...(await w.outerSize()) });
+
+  const others = [];
+
+  for (const w of await getAllWindows()) {
+    if (w.label !== win.label && w.label.startsWith("note-") && (await w.isVisible())) {
+      others.push(await rect(w));
+    }
+  }
+
+  const r = await rect(win);
+
+  const area = { ...monitor.workArea.position, ...monitor.workArea.size };
+
+  const to = snap(r, area, others, SNAP_GAP * monitor.scaleFactor);
+
+  if (to.x !== r.x || to.y !== r.y) {
+    await win.setPosition(new PhysicalPosition(to.x, to.y));
+  }
+}
 
 /** Loads the note, then renders it; closes the window if the note is gone or trashed. */
 export default function NoteWindow({ id }: { id: string }) {
@@ -62,6 +104,8 @@ function NoteView({ note }: { note: Note }) {
 
   const fade = useSettings((s) => s.device.fadeUnfocused);
 
+  const dark = useSettings((s) => s.dark);
+
   const rolled = useRef(false);
 
   const expanded = useRef<PhysicalSize | null>(null);
@@ -88,12 +132,24 @@ function NoteView({ note }: { note: Note }) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    let moved = false;
+
     // Debounced geometry save; size is skipped while rolled so the row keeps the expanded size.
-    const saveGeometry = () => {
+    // shortcut: snapping runs once the window has been still for 300 ms (not live while dragging);
+    // hooking WM_MOVING in Rust would snap during the drag if that feels better.
+    const saveGeometry = (move: boolean) => {
+      moved ||= move;
+
       clearTimeout(timer);
 
       timer = setTimeout(() => {
         void (async () => {
+          if (moved) {
+            moved = false;
+
+            await snapWindow();
+          }
+
           const pos = await win.outerPosition();
 
           const size = await win.innerSize();
@@ -114,8 +170,8 @@ function NoteView({ note }: { note: Note }) {
       });
 
     const unlisten = Promise.all([
-      win.onMoved(saveGeometry),
-      win.onResized(saveGeometry),
+      win.onMoved(() => saveGeometry(true)),
+      win.onResized(() => saveGeometry(false)),
       win.onFocusChanged(({ payload }) => {
         setFocused(payload);
 
@@ -218,7 +274,7 @@ function NoteView({ note }: { note: Note }) {
     await win.close();
   }
 
-  const background = colorHex(note.color);
+  const background = colorHex(note.color, dark);
 
   const textColor = note.text_color ?? readableTextColor(background);
 
@@ -231,11 +287,11 @@ function NoteView({ note }: { note: Note }) {
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden rounded-md"
+      className="flex h-full flex-col overflow-hidden rounded-md print:h-auto print:overflow-visible"
       style={{ backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`, color: textColor }}
     >
       <div
-        className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none"
+        className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none print:hidden"
         style={{ height: TITLE_H, backgroundColor: `color-mix(in srgb, ${titleColor} ${alpha}%, transparent)` }}
         // Start the OS drag only once the mouse moves: dragging on mousedown (data-tauri-drag-region)
         // hands the press to Windows, which then swallows the second click of a double-click.
@@ -341,13 +397,14 @@ function NoteView({ note }: { note: Note }) {
 
                 void archiveNote(id);
               }}
+              onDuplicated={(copy) => void openNote(copy)}
             />
           )}
 
           {/* Kept mounted (just hidden) while the menu is open, so menu commands still reach the editor. */}
           <EditorContent
             editor={editor}
-            className={`flex-1 overflow-auto px-3 py-2 ${menuOpen ? "hidden" : ""}`}
+            className={`flex-1 overflow-auto px-3 py-2 print:overflow-visible ${menuOpen ? "hidden" : ""}`}
             style={{ fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`, fontSize: note.font_size }}
           />
 

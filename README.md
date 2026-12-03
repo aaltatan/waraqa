@@ -13,10 +13,11 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
-- **Move** a note by dragging its title bar, **resize** from its edges. **Double-click** the
-  title bar to roll it up to just the title, and again to unroll.
+- **Move** a note by dragging its title bar, **resize** from its edges. Drop it near a screen
+  edge or another note and it snaps into line. **Double-click** the title bar to roll it up to
+  just the title, and again to unroll.
 - Title bar buttons: **☰** note menu (color, text color, font, size, opacity, group, reminder,
-  checklist, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only
+  checklist, duplicate, save as template, export as Markdown or text, print, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only
   takes it off the desktop; the note stays in the manager.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link.
@@ -38,8 +39,12 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner (Snooze 10
   min / Done) and Windows shows a notification. Repeating reminders move to the next date when
   you press Done.
-- **Settings** (manager or tray): language (English/العربية), defaults for new notes, start with
-  Windows, fade unfocused notes, OneDrive sync and the global hotkeys.
+- **Templates:** note menu → **Save as template**. Then **New from template…** next to
+  **+ New note** in the manager starts a note with that text, color and font. Delete templates
+  in Settings → Templates. Templates sync to your other devices.
+- **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
+  dark), defaults for new notes, start with Windows, fade unfocused notes, OneDrive sync and the
+  global hotkeys.
 - **Sync:** Settings → OneDrive sync → **Sign in with Microsoft**. Your browser opens; sign in
   and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
   **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
@@ -56,7 +61,9 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Microsoft there to sync).
 - In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
-  checklist, trash and version history.
+  checklist, duplicate, save as template, export as Markdown or text, trash and version history.
+  Once you have templates, **New from template…** sits at the top of the note list.
+- Settings → Theme switches dark mode (or follows the phone's setting).
 - Search, filters and sort sit above the cards, like on Windows. **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the

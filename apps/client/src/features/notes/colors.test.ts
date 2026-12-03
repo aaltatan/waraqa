@@ -8,6 +8,12 @@ describe("readableTextColor", () => {
     }
   });
 
+  it("uses light text on every dark-mode preset color", () => {
+    for (const name of PALETTE_NAMES) {
+      expect(readableTextColor(colorHex(name, true))).toBe("#ffffff");
+    }
+  });
+
   it("uses light text on dark custom colors", () => {
     expect(readableTextColor("#000000")).toBe("#ffffff");
 

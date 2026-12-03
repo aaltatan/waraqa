@@ -11,6 +11,32 @@ body {
   font-family: "Segoe UI", Tahoma, sans-serif;
 }
 
+/* Dark mode: the UI only uses white, black and the gray scale, so swapping those theme colors
+   turns every screen dark without a dark: variant on each element. Note colors come from
+   colorHex(color, dark). */
+html.dark {
+  color-scheme: dark;
+  --color-white: #1c1c1e;
+  --color-black: #ffffff;
+  --color-gray-50: #161618;
+  --color-gray-100: #232325;
+  --color-gray-200: #333336;
+  --color-gray-300: #48484b;
+  --color-gray-400: #636366;
+  --color-gray-500: #9a9aa0;
+  --color-gray-600: #b4b4ba;
+  --color-gray-700: #cfcfd4;
+  --color-gray-800: #e5e5ea;
+  --color-gray-900: #f2f2f7;
+  --color-gray-950: #fafafa;
+  --color-red-700: #ff8a80;
+  --color-amber-700: #ffc46b;
+}
+
+html.dark:not(.note) body {
+  background: var(--color-gray-50);
+}
+
 /* Android draws the app under the status and navigation bars: keep content clear of them. */
 html.mobile #root {
   box-sizing: border-box;
@@ -22,6 +48,16 @@ html.note,
 html.note body {
   background: transparent;
   overflow: hidden;
+}
+
+/* Print the whole note, not just the part that fits the window. */
+@media print {
+  html.note,
+  html.note body,
+  html.note #root {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 .ProseMirror {

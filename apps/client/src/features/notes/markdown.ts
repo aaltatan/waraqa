@@ -1,0 +1,121 @@
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { z } from "zod";
+
+/** A ProseMirror (TipTap) JSON node, as stored in notes.content. */
+type Node = {
+  type: string;
+  attrs?: Record<string, unknown>;
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  content?: Node[];
+};
+
+const Node: z.ZodType<Node> = z.lazy(() =>
+  z.object({
+    type: z.string(),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+    text: z.string().optional(),
+    marks: z.array(z.object({ type: z.string(), attrs: z.record(z.string(), z.unknown()).optional() })).optional(),
+    content: z.array(Node).optional(),
+  }),
+);
+
+// shortcut: text isn't escaped, so a literal "*" or "#" in a note can read as Markdown; escape
+// when exports get used for more than reading.
+function marked(node: Node): string {
+  let s = node.text ?? "";
+
+  if (s.trim() === "") {
+    return s;
+  }
+
+  for (const mark of node.marks ?? []) {
+    if (mark.type === "bold") {
+      s = `**${s}**`;
+    } else if (mark.type === "italic") {
+      s = `*${s}*`;
+    } else if (mark.type === "strike") {
+      s = `~~${s}~~`;
+    } else if (mark.type === "code") {
+      s = `\`${s}\``;
+    } else if (mark.type === "link" && typeof mark.attrs?.href === "string") {
+      s = `[${s}](${mark.attrs.href})`;
+    }
+  }
+
+  return s;
+}
+
+const inline = (node: Node) => (node.content ?? []).map((n) => (n.type === "hardBreak" ? "  \n" : marked(n))).join("");
+
+/** A list item: the marker on its first line, the rest indented under it. */
+function item(marker: string, node: Node): string[] {
+  const lines = (node.content ?? []).flatMap(block);
+
+  const pad = " ".repeat(marker.length);
+
+  return lines.map((line, i) => (i === 0 ? marker : line === "" ? "" : pad) + line);
+}
+
+function block(node: Node): string[] {
+  const children = node.content ?? [];
+
+  switch (node.type) {
+    case "paragraph":
+      return inline(node).split("\n");
+
+    case "heading":
+      return ["#".repeat(Number(node.attrs?.level ?? 1)) + " " + inline(node)];
+
+    case "bulletList":
+      return children.flatMap((c) => item("- ", c));
+
+    case "orderedList": {
+      const start = Number(node.attrs?.start ?? 1);
+
+      return children.flatMap((c, i) => item(`${start + i}. `, c));
+    }
+
+    case "taskList":
+      return children.flatMap((c) => item(c.attrs?.checked === true ? "- [x] " : "- [ ] ", c));
+
+    case "blockquote":
+      return children.flatMap(block).map((line) => "> " + line);
+
+    case "codeBlock":
+      return ["```", ...inline(node).split("\n"), "```"];
+
+    case "horizontalRule":
+      return ["---"];
+
+    default:
+      return children.flatMap(block);
+  }
+}
+
+/** The note body as Markdown; blocks are separated by a blank line. */
+export function toMarkdown(content: string): string {
+  const doc = Node.parse(JSON.parse(content));
+
+  return (doc.content ?? []).map((n) => block(n).join("\n")).join("\n\n") + "\n";
+}
+
+/** Saves the note as a Markdown or plain-text file where the user picks. False if cancelled. */
+export async function exportNote(note: { title: string; content: string; content_text: string }, kind: "md" | "txt") {
+  // Characters Windows and Android don't allow in file names.
+  const name = (note.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "note").slice(0, 60);
+
+  const path = await save({
+    defaultPath: `${name}.${kind}`,
+    filters: [{ name: kind === "md" ? "Markdown" : "Text", extensions: [kind] }],
+  });
+
+  if (!path) {
+    return false;
+  }
+
+  await writeTextFile(path, kind === "md" ? toMarkdown(note.content) : note.content_text);
+
+  return true;
+}

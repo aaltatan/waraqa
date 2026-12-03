@@ -5,8 +5,9 @@ import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
 import { BackupSection } from "../backup/BackupSection";
 import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
-import { FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES } from "../notes/colors";
-import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction } from "./settings";
+import { TemplatesSection } from "../notes/TemplatePicker";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES } from "../notes/colors";
+import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction, type Prefs } from "./settings";
 
 const HOTKEY_ACTIONS: HotkeyAction[] = ["newNote", "toggleAll", "bringToFront", "manager"];
 
@@ -15,7 +16,7 @@ const field = "rounded border border-gray-300 bg-white px-2 py-1";
 export function SettingsView() {
   const t = useT();
 
-  const { prefs, device } = useSettings();
+  const { prefs, device, dark } = useSettings();
 
   const failed = useHotkeyFailures((s) => s.failed);
 
@@ -49,6 +50,22 @@ export function SettingsView() {
             <option value="ar">العربية</option>
           </select>
         </label>
+
+        <label className="flex items-center gap-3">
+          <span className="w-32">{t("settings.theme")}</span>
+
+          <select
+            value={prefs.theme}
+            onChange={(e) => void savePrefs({ theme: e.target.value as Prefs["theme"] })}
+            className={field}
+          >
+            <option value="system">{t("settings.themeSystem")}</option>
+
+            <option value="light">{t("settings.themeLight")}</option>
+
+            <option value="dark">{t("settings.themeDark")}</option>
+          </select>
+        </label>
       </section>
 
       <section className="space-y-3">
@@ -67,7 +84,7 @@ export function SettingsView() {
                 aria-pressed={prefs.noteColor === name}
                 onClick={() => void savePrefs({ noteColor: name })}
                 className="size-6 rounded-full border border-black/20 aria-pressed:ring-2 aria-pressed:ring-gray-700"
-                style={{ backgroundColor: PALETTE[name] }}
+                style={{ backgroundColor: colorHex(name, dark) }}
               />
             ))}
           </div>
@@ -130,6 +147,8 @@ export function SettingsView() {
       <SyncSection />
 
       <TagsSection />
+
+      <TemplatesSection />
 
       <BackupSection />
 

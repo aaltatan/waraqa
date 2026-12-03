@@ -55,19 +55,46 @@ export async function getNote(id: string): Promise<Note | null> {
   return note ?? null;
 }
 
+type NewNote = Pick<Note, "color" | "font_family" | "font_size" | "group_id"> &
+  Partial<Pick<Note, "title" | "content" | "content_text">>;
+
 /** Creates the note and marks it visible on this device's desktop. */
-export async function createNote(init: Pick<Note, "color" | "font_family" | "font_size" | "group_id">) {
+export async function createNote(init: NewNote) {
   const id = uuidv7();
 
   const now = Date.now();
 
   await execute(
-    `INSERT INTO notes (id, content, color, font_family, font_size, group_id, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-    [id, EMPTY_DOC, init.color, init.font_family, init.font_size, init.group_id, now],
+    `INSERT INTO notes (id, title, content, content_text, color, font_family, font_size, group_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+    [
+      id,
+      init.title ?? "",
+      init.content ?? EMPTY_DOC,
+      init.content_text ?? "",
+      init.color,
+      init.font_family,
+      init.font_size,
+      init.group_id,
+      now,
+    ],
   );
 
   await execute("INSERT INTO note_windows (note_id, visible, updated_at) VALUES ($1, 1, $2)", [id, now]);
+
+  await notifyChange({ type: "note", id });
+
+  return id;
+}
+
+/** A copy of the note (body, look, group and tags); not pinned. */
+export async function duplicateNote(note: Note) {
+  const id = await createNote(note);
+
+  await execute("INSERT INTO note_tags (note_id, tag_id) SELECT $1, tag_id FROM note_tags WHERE note_id = $2", [
+    id,
+    note.id,
+  ]);
 
   await notifyChange({ type: "note", id });
 

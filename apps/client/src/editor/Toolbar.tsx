@@ -85,7 +85,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
   }
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center px-1 pb-1">
+    <div className="flex shrink-0 flex-wrap items-center px-1 pb-1 print:hidden">
       {button("B", "fmt.bold", active.bold, () => chain().toggleBold().run(), "font-bold")}
       {button("I", "fmt.italic", active.italic, () => chain().toggleItalic().run(), "italic")}
       {button("U", "fmt.underline", active.underline, () => chain().toggleUnderline().run(), "underline")}

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "note",
-  "description": "Note windows: own window controls, events, sql",
+  "description": "Note windows: own window controls, events, sql, saving an exported note",
   "windows": [
     "note-*"
   ],
@@ -16,6 +16,9 @@
     "sql:default",
     "sql:allow-execute",
     "core:window:allow-set-focus",
+    "core:window:allow-set-position",
+    "dialog:allow-save",
+    "fs:allow-write-text-file",
     "log:default"
   ]
 }

@@ -8,12 +8,29 @@ import { SORTS } from "../search/filter";
 
 // `.catch` gives every field a default, so a missing or damaged row still parses.
 
+/** A note to start new notes from (Note menu → Save as template). */
+const Template = z.object({
+  id: z.string(),
+  name: z.string(),
+  content: z.string(),
+  contentText: z.string(),
+  color: z.string(),
+  fontFamily: z.string(),
+  fontSize: z.number(),
+});
+
+export type Template = z.infer<typeof Template>;
+
 /** Synced preferences. */
 export const Prefs = z.object({
   language: z.enum(["en", "ar"]).catch("en"),
+  theme: z.enum(["system", "light", "dark"]).catch("system"),
   noteColor: z.string().catch("yellow"),
   noteFontFamily: z.string().catch("Segoe UI"),
   noteFontSize: z.number().catch(14),
+  // shortcut: one synced field for the whole list, so templates added on two devices at the same
+  // time keep only one device's list; give templates their own entity if that starts to matter.
+  templates: z.array(Template).catch([]),
 });
 
 export type Prefs = z.infer<typeof Prefs>;
@@ -41,13 +58,34 @@ export const DeviceSettings = z.object({
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;
 
-type State = { prefs: Prefs; device: DeviceSettings; loaded: boolean };
+/** `dark`: the theme in effect (the setting, or Windows/Android's own when it's "system"). */
+type State = { prefs: Prefs; device: DeviceSettings; loaded: boolean; dark: boolean };
 
 export const useSettings = create<State>(() => ({
   prefs: Prefs.parse({}),
   device: DeviceSettings.parse({}),
   loaded: false,
+  dark: false,
 }));
+
+const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)");
+
+let watching = false;
+
+/** Switches html.dark (see index.css) and follows the system theme while the setting is "system". */
+function applyTheme(theme: Prefs["theme"]) {
+  if (!watching) {
+    watching = true;
+
+    systemDark().addEventListener("change", () => applyTheme(useSettings.getState().prefs.theme));
+  }
+
+  const dark = theme === "dark" || (theme === "system" && systemDark().matches);
+
+  document.documentElement.classList.toggle("dark", dark);
+
+  useSettings.setState({ dark });
+}
 
 const Row = z.object({ value: z.string() });
 
@@ -75,6 +113,8 @@ export async function loadSettings() {
 
   applyDocumentLang(prefs.language);
 
+  applyTheme(prefs.theme);
+
   useSettings.setState({ prefs, device, loaded: true });
 }
 
@@ -86,6 +126,8 @@ export async function savePrefs(patch: Partial<Prefs>) {
   useSettings.setState({ prefs });
 
   applyDocumentLang(prefs.language);
+
+  applyTheme(prefs.theme);
 
   await notifyChange({ type: "settings" });
 }

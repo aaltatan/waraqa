@@ -10,6 +10,7 @@ import {
   updateNote,
   type Note,
 } from "../../features/notes/notes";
+import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { useNoteList } from "../../features/search/useNoteList";
@@ -63,6 +64,8 @@ export default function Manager() {
 
   const visibleGroup = useSettings((s) => s.device.visibleGroup);
 
+  const dark = useSettings((s) => s.dark);
+
   const [newGroupName, setNewGroupName] = useState<string | null>(null);
 
   const list = useNoteList();
@@ -114,7 +117,7 @@ export default function Manager() {
           >
             <span
               className="size-2.5 shrink-0 rounded-full border border-black/20"
-              style={{ backgroundColor: colorHex(g.color) }}
+              style={{ backgroundColor: colorHex(g.color, dark) }}
             />
 
             <span className="flex-1 truncate">{g.name}</span>
@@ -332,6 +335,11 @@ function GroupNotes(props: {
           </button>
         )}
 
+        <TemplatePicker
+          className="rounded border border-gray-300 bg-white px-2 py-1.5"
+          onPick={(template) => void newNote(props.groupFilter, template)}
+        />
+
         <button type="button" className={primary} onClick={() => void newNote(props.groupFilter)}>
           + {t("manager.newNote")}
         </button>
@@ -364,6 +372,8 @@ function NoteGrid({
 
   const lang = useSettings((s) => s.prefs.language);
 
+  const dark = useSettings((s) => s.dark);
+
   if (notes.length === 0) {
     return <p className="text-gray-500">{empty}</p>;
   }
@@ -375,7 +385,7 @@ function NoteGrid({
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
       {notes.map((note) => {
-        const background = colorHex(note.color);
+        const background = colorHex(note.color, dark);
 
         return (
           <li

@@ -143,7 +143,7 @@ Payloads, each validated with Zod:
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.
-- **settings**: synced user preferences (defaults for new notes, palette, language, theme).
+- **settings**: synced user preferences (defaults for new notes, palette, language, theme, note templates).
 
 On the client, entities are also expanded into queryable tables (`notes`, `groups`, `tags`, `note_tags`, `reminders`) plus `notes_fts` (FTS5). The envelope is the unit of sync; the expanded tables are for the UI.
 
@@ -223,7 +223,7 @@ There is no server to decide who was first, so merging must give **the same resu
 5. **Organize & find**: tags, pin, archive, sort, Arabic-aware FTS search and filters, export/import backup.
 6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs). Decided: device-local history only, logs clean up as before ([ADR 0011](docs/decisions/0011-version-history.md)).
 7. **E2EE**: random 32-byte master key; wrap it with a key derived from a passphrase (Argon2id) and store the wrapped key as a `keyring` entity; encrypt payloads with XChaCha20-Poly1305 in **Rust** (Tauri commands); keep the master key in OS secure storage (Windows Credential Manager; Android Keystore). Search keeps working because it is local. Write a migration that re-encrypts existing entities. Document what still leaks (entity type, timestamps, sizes). Done: opt-in in Settings; existing data is re-encrypted by re-queuing every entity instead of a SQLite migration ([ADR 0012](docs/decisions/0012-e2ee.md)).
-8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items.
+8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items. Done except the backlog ([ADR 0013](docs/decisions/0013-polish.md)).
 
 ## 10. Arabic search normalization
 Apply the same `normalizeArabic()` to indexed text and to queries (in `db/normalize.ts`): remove tashkeel (U+064B–U+0652, U+0670), remove tatweel (U+0640), map `أ إ آ ٱ → ا`, `ى → ي`, `ؤ → و`, `ئ → ي`, `ة → ه`, and convert Arabic-Indic digits to Latin digits. FTS5 tokenizer: `unicode61 remove_diacritics 2`. Use prefix queries for search-as-you-type. The index also holds each word without a joined prefix (`وال بال كال فال لل ال و`), and query words drop theirs, so حليب / الحليب / والحليب find each other.

@@ -15,13 +15,15 @@ import {
   updateNote,
   type Note,
 } from "../../features/notes/notes";
+import { TemplatePicker } from "../../features/notes/TemplatePicker";
+import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
 import { NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
-import { useSettings, useT } from "../../features/settings/settings";
+import { useSettings, useT, type Template } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
 import { TagChips } from "../../features/tags/TagEditor";
@@ -203,7 +205,7 @@ export default function MobileApp() {
               ? t("manager.ungrouped")
               : (groups.find((g) => g.id === screen.group)?.name ?? "");
 
-  async function addNote() {
+  async function addNote(template?: Template) {
     const { prefs } = useSettings.getState();
 
     const id = await createNote({
@@ -211,6 +213,7 @@ export default function MobileApp() {
       font_family: prefs.noteFontFamily,
       font_size: prefs.noteFontSize,
       group_id: screen.kind === "notes" ? (screen.group ?? null) : null,
+      ...(template && fromTemplate(template)),
     });
 
     setEditing(id);
@@ -232,6 +235,13 @@ export default function MobileApp() {
         <h1 dir="auto" className="flex-1 truncate text-lg font-semibold">
           {title}
         </h1>
+
+        {screen.kind === "notes" && (
+          <TemplatePicker
+            className="max-w-36 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm"
+            onPick={(template) => void addNote(template)}
+          />
+        )}
 
         {screen.kind === "trash" && trashed.length > 0 && (
           <ConfirmButton
@@ -394,6 +404,8 @@ function Drawer(props: {
 }) {
   const t = useT();
 
+  const dark = useSettings((s) => s.dark);
+
   const [newGroup, setNewGroup] = useState<string | null>(null);
 
   const { screen } = props;
@@ -439,7 +451,7 @@ function Drawer(props: {
           >
             <span
               className="size-3 shrink-0 rounded-full border border-black/20"
-              style={{ backgroundColor: colorHex(g.color) }}
+              style={{ backgroundColor: colorHex(g.color, dark) }}
             />
 
             <span dir="auto" className="flex-1 truncate">
@@ -533,6 +545,8 @@ function Cards({
   trash?: boolean;
   onOpen: (id: string) => void;
 }) {
+  const dark = useSettings((s) => s.dark);
+
   const t = useT();
 
   if (notes.length === 0) {
@@ -542,7 +556,7 @@ function Cards({
   return (
     <ul className="columns-2 gap-3 pb-20">
       {notes.map((note) => {
-        const background = colorHex(note.color);
+        const background = colorHex(note.color, dark);
 
         return (
           <li
@@ -609,6 +623,8 @@ function Cards({
 function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
   const t = useT();
 
+  const dark = useSettings((s) => s.dark);
+
   const { editor, save } = useNoteEditor(note);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -649,7 +665,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
     };
   }, [note.id]);
 
-  const background = colorHex(note.color);
+  const background = colorHex(note.color, dark);
 
   return (
     <div
