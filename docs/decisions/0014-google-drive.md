@@ -36,7 +36,9 @@ with Google, which is free and simple, and chose to replace OneDrive rather than
 ## Consequences
 
 - The app must be **published** on Google's side (status *In production*). While it's in
-  *Testing*, refresh tokens expire after 7 days.
+  *Testing*, refresh tokens expire after 7 days. Publishing needs a public home page and privacy
+  policy URL on the Branding page; until there is one, the app stays in Testing with the owner as
+  a test user and signs in again weekly.
 - Listing a "folder" lists the whole app folder and filters by prefix (a `shortcut:` in
   `gdrive.ts`). That's fine while clean-up keeps the folder to a few hundred files.
 - Users can't browse the synced files (`appDataFolder` is hidden). They can delete them in Drive

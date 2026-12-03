@@ -22,13 +22,13 @@ use tauri_plugin_opener::OpenerExt;
 // Windows and an "Android" client for the phone. None of this is secret: Google says an installed
 // app's client secret can't be kept secret, and the desktop client still has to send it.
 #[cfg(desktop)]
-const CLIENT_ID: &str = "";
+const CLIENT_ID: &str = "758547091145-7ur8bo4g1mamelbt86fgl9s4kfa9aa0v.apps.googleusercontent.com";
 
 #[cfg(desktop)]
-const CLIENT_SECRET: &str = "";
+const CLIENT_SECRET: &str = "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";
 
 #[cfg(mobile)]
-const CLIENT_ID: &str = "";
+const CLIENT_ID: &str = "758547091145-c1ic32a4k7u5hg0mr5asokh7qj8cit8h.apps.googleusercontent.com";
 
 const AUTHORIZE: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 

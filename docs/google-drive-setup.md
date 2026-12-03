@@ -29,29 +29,36 @@ Takes about 15 minutes.
 
    **Update**, then **Save**. All three are *non-sensitive*, so Google doesn't need to review
    the app.
-4. **Audience** → **Publish app** → confirm, so the status says **In production**. While it's in
-   *Testing*, sign-ins stop working after 7 days and you'd have to sign in again every week.
+4. **Audience** → **Test users** → **Add users** → your Google address → **Save**. While the
+   app is in *Testing*, only test users can sign in, and a sign-in lasts 7 days: after that
+   Waraqa says you were signed out and you sign in again.
+5. To end the weekly sign-in, the app has to be **published** (Audience → **Publish app**, status
+   *In production*). Google only allows that once the **Branding** page has an **Application home
+   page** and an **Application privacy policy link**: two public web pages about the app.
 
 ## 3. The Windows client
 
 1. **Clients** → **Create client** → **Application type:** *Desktop app* → name
    `Waraqa Windows` → **Create**.
 2. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the **Client secret**
-   (starts with `GOCSPX-`). You can see them again later by opening the client.
+   (starts with `GOCSPX-`) **before closing the box**: Google shows the secret only once. (If it's
+   lost, open the client and add a new secret.)
 
 ## 4. The Android client
 
-1. You need the **SHA-1 fingerprint** of the key the APK is signed with: the upload key from
-   [install-android.md](install-android.md). In PowerShell:
+1. You need the **SHA-1 fingerprint** of the key the APK is signed with. Debug builds (`pnpm
+   tauri android dev`, and the APKs used so far) are signed with Android's debug key:
 
    ```powershell
-   & "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\waraqa-upload.jks" -alias upload
+   & "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android
    ```
 
-   Type the keystore password and copy the line that starts with `SHA1:`.
-2. **Clients** → **Create client** → **Application type:** *Android* → name `Waraqa Android`,
-   **Package name** `com.waraqa.app`, paste the **SHA-1** → **Create**.
-3. Open the new client → **Advanced settings** → tick **Enable custom URI scheme** → **Save**.
+   Release builds use your upload key from [install-android.md](install-android.md) (same
+   command with `-keystore "$env:USERPROFILE\waraqa-upload.jks" -alias upload`, and type its
+   password). Copy the line that starts with `SHA1:`.
+2. **Clients** → **Create client** → **Application type:** *Android* → name e.g.
+   `Waraqa Android (debug)`, **Package name** `com.waraqa.app`, paste the **SHA-1**.
+3. **Show advanced settings** → tick **Enable custom URI scheme** → **Yes** → **Create**.
    (After signing in, the browser sends the phone back to the app through
    `com.waraqa.app:/oauth2redirect`. Google switches this off by default for new Android
    clients and prefers its own Android library; Waraqa uses the browser instead, see ADR 0014.)
