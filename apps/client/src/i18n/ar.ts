@@ -29,6 +29,10 @@ export const ar: Record<keyof typeof en, string> = {
   "note.unarchive": "إخراج من الأرشيف",
   "note.tags": "الوسوم",
   "note.addTag": "أضف وسمًا…",
+  "history.title": "سجل النسخ",
+  "history.empty":
+    "لا توجد نسخ سابقة بعد. تُحفظ نسخة عندما تبدأ التعديل بعد توقف (مرة كل 10 دقائق على الأكثر)، وقبل كل استرجاع.",
+  "history.restore": "استرجاع",
   "manager.archive": "الأرشيف",
   "manager.archiveEmpty": "لا توجد ملاحظات مؤرشفة.",
   "search.placeholder": "ابحث في الملاحظات",

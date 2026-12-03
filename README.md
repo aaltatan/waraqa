@@ -3,7 +3,7 @@
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
 OneDrive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 5 (tags, pin, archive, search, backup) is built. Sync on both is not yet tried against a real
+> **Status:** Phase 6 (version history) is built. Sync on both is not yet tried against a real
 > Microsoft account: the app first has to be registered ([OneDrive setup](docs/onedrive-setup.md)).
 > See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
 
@@ -31,6 +31,10 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   **Archive** in the manager. Rename or delete tags in Settings → Tags.
 - **Backup:** Settings → Backup → **Export backup…** saves everything to one `.json` file;
   **Import backup…** brings notes back from one (it adds and updates, never deletes).
+- **Version history:** note menu → **Version history** lists earlier versions of the text (one
+  is kept when you start editing after a pause, at most every 10 minutes, and for edits that
+  arrive from your other devices). **Restore** brings one back; the text it replaces is kept
+  too, so a restore can be undone. Each device keeps the last 30 versions per note.
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner (Snooze 10
   min / Done) and Windows shows a notification. Repeating reminders move to the next date when
   you press Done.
@@ -48,7 +52,7 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Microsoft there to sync).
 - In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
-  checklist and trash.
+  checklist, trash and version history.
 - Search, filters and sort sit above the cards, like on Windows. **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the

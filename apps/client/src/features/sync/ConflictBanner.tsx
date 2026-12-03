@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
+import { keepVersion } from "../history/history";
 import { titleFromText, updateNote } from "../notes/notes";
 import { useT } from "../settings/settings";
 
@@ -24,7 +25,7 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
   useEffect(() => {
     void select(
       Revision,
-      "SELECT content, content_text FROM local_revisions WHERE note_id = $1 ORDER BY created_at DESC LIMIT 1",
+      "SELECT content, content_text FROM local_revisions WHERE note_id = $1 AND kind = 'conflict' ORDER BY created_at DESC LIMIT 1",
       [noteId],
     ).then(([row]) => setOther(row ?? null));
   }, [noteId]);
@@ -34,7 +35,9 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
       return;
     }
 
-    // shortcut: the replaced body isn't kept locally; it is still in the OneDrive log until phase 6 adds history.
+    // The replaced body goes into the note's version history.
+    await keepVersion(noteId, other.content, true);
+
     await updateNote(noteId, {
       content: other.content,
       content_text: other.content_text,

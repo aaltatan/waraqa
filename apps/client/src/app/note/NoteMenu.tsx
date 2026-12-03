@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
 import { colorHex, FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
 import { updateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { HistoryList } from "../../features/history/HistoryList";
 import { ReminderEditor } from "../../features/reminders/ReminderEditor";
 import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
@@ -204,6 +205,8 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
           {t("note.trash")}
         </button>
       </div>
+
+      <HistoryList noteId={note.id} onRestored={onBack} />
     </div>
   );
 }

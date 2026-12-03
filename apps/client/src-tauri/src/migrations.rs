@@ -147,5 +147,15 @@ pub fn all() -> Vec<Migration> {
             );
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 4,
+        description: "phase 6 version history",
+        sql: "
+            -- local_revisions now also keeps earlier bodies for version history (device-local).
+            -- 'conflict': lost a concurrent edit (the conflict banner); 'history': an earlier version.
+            ALTER TABLE local_revisions ADD COLUMN kind TEXT NOT NULL DEFAULT 'conflict';
+        ",
+        kind: MigrationKind::Up,
     }]
 }

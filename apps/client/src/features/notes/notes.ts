@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { execute, select, update } from "../../db";
 import { notifyChange } from "../../lib/events";
+import { keepVersion } from "../history/history";
 import { uuidv7 } from "../../lib/ids";
 
 export const NoteRow = z.object({
@@ -74,6 +75,9 @@ export async function createNote(init: Pick<Note, "color" | "font_family" | "fon
 }
 
 export async function updateNote(id: string, patch: NotePatch) {
+  if (patch.content !== undefined) {
+    await keepVersion(id, patch.content);
+  }
   await update("notes", "id", id, { ...patch, updated_at: Date.now() }, [...EDITABLE, "updated_at"]);
 
   await notifyChange({ type: "note", id });
@@ -86,6 +90,8 @@ export async function deleteNoteForever(id: string) {
   await execute("DELETE FROM note_windows WHERE note_id = $1", [id]);
 
   await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
+
+  await execute("DELETE FROM local_revisions WHERE note_id = $1", [id]);
 
   await execute("DELETE FROM notes WHERE id = $1", [id]);
 
@@ -100,6 +106,8 @@ export async function emptyTrash() {
   await execute(`DELETE FROM note_windows WHERE note_id IN (${trashed})`);
 
   await execute(`DELETE FROM note_tags WHERE note_id IN (${trashed})`);
+
+  await execute(`DELETE FROM local_revisions WHERE note_id IN (${trashed})`);
 
   await execute("DELETE FROM notes WHERE trashed_at IS NOT NULL");
 

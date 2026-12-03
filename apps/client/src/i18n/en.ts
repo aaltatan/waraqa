@@ -26,6 +26,10 @@ export const en = {
   "note.unarchive": "Move out of archive",
   "note.tags": "Tags",
   "note.addTag": "Add a tag…",
+  "history.title": "Version history",
+  "history.empty":
+    "No earlier versions yet. One is kept when you start editing after a pause (at most every 10 minutes), and before every restore.",
+  "history.restore": "Restore",
   "manager.archive": "Archive",
   "manager.archiveEmpty": "No archived notes.",
   "search.placeholder": "Search notes",

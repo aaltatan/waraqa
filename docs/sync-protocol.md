@@ -116,6 +116,8 @@ in any order** changes arrive, applied once or many times.
   active device has read past.)
 - A device that comes back after more than 90 days restarts from a snapshot (§5) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
+- Version history doesn't depend on old log batches: each device keeps its own copies of
+  earlier note bodies (ADR 0011), so logs are cleaned up exactly as above.
 
 ## 8. Clock skew
 

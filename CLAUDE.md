@@ -152,7 +152,7 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 - `outbox`: pending changes, one row per entity (`entity_id`, `hlc`, `envelope`, `created_at`).
 - `sync_entities`: the last synced version of every entity (merge input and the base for spotting local changes).
 - `sync_state` (key/value): `device_id`, and `state` = `started`, `nextSeq` (own log number), `read` (JSON map other device → last seq applied), `lastStatusAt`, `lastSnapshotAt`.
-- `local_revisions`: earlier versions of note bodies (conflict losers, later the version-history cache).
+- `local_revisions`: earlier versions of note bodies: `kind = 'conflict'` (conflict losers) and `kind = 'history'` (version history, last 30 per note, see [ADR 0011](docs/decisions/0011-version-history.md)).
 
 ### 5.3 Cloud storage layout (OneDrive app folder `Apps/Waraqa`)
 Every file has exactly **one writer**: the device it belongs to. Details in `docs/sync-protocol.md`.
@@ -220,7 +220,7 @@ There is no server to decide who was first, so merging must give **the same resu
 3. **Android client** + Microsoft sign-in through a deep link.
 4. **Android reminders** + cross-device reminder dedup.
 5. **Organize & find**: tags, pin, archive, sort, Arabic-aware FTS search and filters, export/import backup.
-6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs).
+6. **Version history** (restore UI over earlier versions kept in log batches, snapshots and the local revision cache; decide how many versions to keep when cleaning up logs). Decided: device-local history only, logs clean up as before ([ADR 0011](docs/decisions/0011-version-history.md)).
 7. **E2EE**: random 32-byte master key; wrap it with a key derived from a passphrase (Argon2id) and store the wrapped key as a `keyring` entity; encrypt payloads with XChaCha20-Poly1305 in **Rust** (Tauri commands); keep the master key in OS secure storage (Windows Credential Manager; Android Keystore). Search keeps working because it is local. Write a migration that re-encrypts existing entities. Document what still leaks (entity type, timestamps, sizes).
 8. **Polish**: dark mode, templates, snapping, print, Markdown export, then backlog items.
 

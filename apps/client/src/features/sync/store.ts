@@ -2,6 +2,7 @@ import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { uuidv7 } from "../../lib/ids";
+import { keepVersion } from "../history/history";
 import type { Entry, Row, Store, SyncState } from "../../sync/engine";
 import { Envelope, TAG_FIELD, toEnvelope } from "../../sync/files";
 import type { EntityType } from "../../sync/merge";
@@ -225,8 +226,14 @@ export const sqliteStore: Store = {
 
         if (type === "note") {
           await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
+
+          await execute("DELETE FROM local_revisions WHERE note_id = $1", [id]);
         }
       } else {
+        if (type === "note" && typeof fields.content === "string") {
+          await keepVersion(id, fields.content);
+        }
+
         await writeRow(type, id, fields);
       }
 
