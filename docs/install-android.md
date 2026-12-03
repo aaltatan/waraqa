@@ -1,7 +1,7 @@
 # Install the Android app
 
-> **Status:** usable from **phase 3**. Part A (tool setup) can be done any time. Parts B–D work
-> once the Android project exists (`apps/client/src-tauri/gen/android/`).
+> **Status:** phase 4. The app runs on **Android 7.0 or newer** (almost every phone still in
+> use), reminders included.
 
 The app isn't on Google Play. You build an `.apk` file on your PC and install it on your phone
 directly ("sideloading"). That's normal for a personal app and is safe because you built it.
@@ -63,6 +63,12 @@ All three should show real paths.
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 ```
 
+### A5. Turn on Windows Developer Mode
+
+The build links the compiled app into the Android project with a *symbolic link*, which Windows
+only allows when Developer Mode is on. **Settings → System → Advanced** (on older Windows:
+**For developers**) → **Developer Mode: on**.
+
 ## Part B: create your signing key (once, keep it forever)
 
 Android only installs apps that are **signed**. The key also proves updates come from you:
@@ -94,8 +100,8 @@ storeFile=C:\\Users\\<you>\\waraqa-upload.jks
 ```
 
 (Double backslashes are required in this file.) This file is git-ignored; the build reads it to
-sign the app. The Gradle signing setup that uses it is part of the codebase (added in phase 3,
-following the [Tauri signing guide](https://v2.tauri.app/distribute/sign/android/)).
+sign the app (`gen/android/app/build.gradle.kts`, following the
+[Tauri signing guide](https://v2.tauri.app/distribute/sign/android/)).
 
 ## Part C: build the APK
 
@@ -144,9 +150,12 @@ Pick one way.
 
 ### First run
 
-- Allow notifications when asked (needed for reminders).
-- Pair with your desktop: in the desktop app open **Settings → Devices → Pair a phone**, then
-  scan the QR code with the phone app.
+- Tap **☰** (top corner) → **Settings** → **Sign in with Microsoft**, and sign in with the same
+  account as on your PC. The browser opens, then sends you back to the app; your notes sync in.
+- Using the app: tap a card to edit it, **+** makes a new note, **☰** shows groups, Trash and
+  Settings. The phone's back button closes the note, the menu or the current page.
+- The first time a note has a reminder, the app explains why it wants to show notifications,
+  then Android asks. Say **Allow**, or reminders stay silent.
 
 ## Updating
 
@@ -155,8 +164,8 @@ key**, it updates in place and keeps your notes.
 
 ## Trying it during development
 
-With the phone connected by USB (Option 2 steps 1–2), this runs the app on the phone with live
-reload:
+With the phone connected by USB (Option 2 steps 1–2), or an emulator running (Android Studio →
+**More Actions → Virtual Device Manager** → ▶ on a device), this runs the app with live reload:
 
 ```powershell
 pnpm tauri android dev
@@ -169,4 +178,6 @@ pnpm tauri android dev
 | `JAVA_HOME` / `ANDROID_HOME` / `NDK_HOME` not set | Redo A3, then reopen PowerShell. |
 | "App not installed" on the phone | APK is unsigned (see Part B3), or an older copy was signed with a different key: uninstall the old one first. |
 | `adb` shows no devices | Accept the USB debugging prompt on the phone; try another cable or USB port; set the USB mode to "File transfer". |
+| "Failed to create a symbolic link" | Turn on Developer Mode (A5). |
+| Reminders don't ring | Android Settings → Apps → Waraqa → Notifications: turn them on. Some phones (Xiaomi, Huawei, Samsung) also stop alarms of "unused" apps: set Waraqa's battery use to **Unrestricted**. |
 | Build fails with an NDK error | In SDK Manager, check NDK (Side by side) is installed, then redo the `NDK_HOME` line in A3. |

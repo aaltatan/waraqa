@@ -3,9 +3,9 @@
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
 OneDrive (no server to run). Works offline and handles Arabic and English.
 
-> **Status:** Phase 2 (OneDrive sync on Windows) is built but not yet tried against a real
+> **Status:** Phase 4 (reminders on the phone) is built. Sync on both is not yet tried against a real
 > Microsoft account: the app first has to be registered ([OneDrive setup](docs/onedrive-setup.md)).
-> Android comes in phase 3. See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
+> See the phase list in [CLAUDE.md §9](CLAUDE.md#9-build-phases-work-strictly-in-order-finish-test-then-move-on).
 
 ## Using the app (Windows)
 
@@ -33,6 +33,18 @@ OneDrive (no server to run). Works offline and handles Arabic and English.
   **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
   time, it shows a banner: look at the other version and pick one.
+
+## Using the app (Android 7.0 or newer)
+
+- Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
+- **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
+  and Settings (sign in with Microsoft there to sync).
+- In a note, **☰** at the top has color, text color, font, group, reminder, checklist and trash.
+- **Reminders** ring as a phone notification even when the app is closed; tap it to open the
+  note, then **Snooze 10 min** or **Done**. The first reminder asks you to allow notifications.
+  Done (or Snooze) on one device also clears the reminder on your other devices once they sync.
+- The phone's back button closes the note, the menu or the page you're on.
+- Build and install it with [Install the Android app](docs/install-android.md).
 
 ## Documentation
 

@@ -2,13 +2,14 @@ import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { createClock } from "../../lib/hlc";
+import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { oneDriveTransport } from "../../sync/transport/onedrive";
 import { RetryLater } from "../../sync/transport/transport";
 import { accessToken, isSignedIn } from "./account";
 import { deviceId, newestHlc, sqliteStore } from "./store";
 
-// The one sync loop on this device. It runs in the manager window, like the rest of the desktop controller.
+// The one sync loop on this device: in the manager window on Windows, in the app's only window on Android.
 
 export type SyncStatus = {
   state: "off" | "idle" | "syncing" | "error";
@@ -133,8 +134,8 @@ export async function startSync() {
     store: sqliteStore,
     clock,
     deviceId: id,
-    deviceName: "Windows",
-    platform: "windows",
+    deviceName: isMobile ? "Android" : "Windows",
+    platform: isMobile ? "android" : "windows",
   });
 
   schedule(0);

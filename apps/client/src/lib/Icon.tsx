@@ -4,6 +4,8 @@ const PATHS = {
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   close: "M6 6l12 12M18 6L6 18",
+  back: "M15 6l-6 6 6 6",
+  plus: "M12 5v14M5 12h14",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4",
 };
 

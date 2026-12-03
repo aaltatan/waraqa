@@ -35,7 +35,7 @@
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, window-state **not used** (own geometry table), os, log |
 | Cloud storage | **OneDrive app folder** via Microsoft Graph REST (`Files.ReadWrite.AppFolder`), see §6 and [ADR 0005](docs/decisions/0005-onedrive-storage.md). No server of our own. Google Drive (`appDataFolder`) later, behind the same `Transport` interface |
-| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener` and `keyring-core` + `windows-native-keyring-store` (Credential Manager). Android (phase 3) needs `tauri-plugin-deep-link` and an Android store: confirm with the owner before adding |
+| Sign-in | Microsoft identity platform, auth code + **PKCE**, public client (no secret). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`waraqa://auth`) + `android-native-keyring-store` (Keystore) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
 ## 3. Repository layout

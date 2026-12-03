@@ -100,6 +100,8 @@ syncs**: each device keeps its own layout.
 | **E2EE** | End-to-end encryption: notes are encrypted on your device, so OneDrive only sees scrambled bytes. |
 | **Conflict** | The same note's text was changed on two devices before they synced. Both versions are kept; the note shows a banner so you can pick. |
 | **Credential Manager** | Windows' built-in safe for passwords and tokens (Control Panel → Credential Manager). Waraqa's sign-in is stored there as "Waraqa OneDrive". |
+| **Deep link** | An address like `waraqa://auth` that opens an app instead of a web page. The phone's sign-in uses it to come back to Waraqa. |
+| **Developer Mode** | A Windows setting that, among other things, lets programs make symbolic links. The Android build needs it. |
 | **Envelope** | The wrapper every synced record travels in: id, type, clock, deleted flag, payload. |
 | **HLC** | Hybrid logical clock: a timestamp that still orders changes correctly when device clocks disagree. |
 | **Keystore** | The file holding the key that signs your Android app. Lose it and you can't update the installed app. |

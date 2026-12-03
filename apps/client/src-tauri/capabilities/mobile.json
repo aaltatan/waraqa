@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android only: reminder notifications scheduled from the page",
+  "platforms": ["android", "iOS"],
+  "windows": ["main"],
+  "permissions": ["notification:default"]
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main (manager) window: runs the desktop controller (tray, hotkeys, autostart, reminders)",
+  "description": "Main window (the manager on Windows, the whole app on Android): database, log, OneDrive",
   "windows": [
     "main"
   ],
@@ -16,18 +16,21 @@
     "sql:default",
     "sql:allow-execute",
     "log:default",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister-all",
-    "autostart:allow-enable",
-    "autostart:allow-disable",
-    "autostart:allow-is-enabled",
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://graph.microsoft.com/*" },
-        { "url": "https://*.1drv.com/*" },
-        { "url": "https://*.sharepoint.com/*" },
-        { "url": "https://*.livefilestore.com/*" }
+        {
+          "url": "https://graph.microsoft.com/*"
+        },
+        {
+          "url": "https://*.1drv.com/*"
+        },
+        {
+          "url": "https://*.sharepoint.com/*"
+        },
+        {
+          "url": "https://*.livefilestore.com/*"
+        }
       ]
     }
   ]

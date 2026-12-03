@@ -1,6 +1,6 @@
 # 0004 — Android build with tauri-plugin-sql (spike 0b)
 
-Status: **pending**: blocked on toolchain · 2026-11-29
+Status: **superseded** by [0008](0008-android-client.md) (tools installed 2026-12-03) · 2026-11-29
 
 This machine has no Android SDK/NDK, no JDK (`java` not found, `JAVA_HOME` unset) and no
 Android Rust targets. Before this spike can run:

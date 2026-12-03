@@ -1,9 +1,12 @@
 //! Microsoft sign-in (authorization code + PKCE, public client) for OneDrive sync.
 //!
-//! Rust owns the tokens: the refresh token lives in Windows Credential Manager, access tokens only in
-//! memory. The UI gets a short-lived access token through `auth_token` and never sees the refresh token.
+//! Rust owns the tokens: the refresh token lives in Windows Credential Manager (Android: the Keystore),
+//! access tokens only in memory. Windows catches the browser's reply on a loopback address, Android
+//! through the `waraqa://auth` deep link. The UI gets a short-lived access token through `auth_token` and never sees the refresh token.
 
+#[cfg(desktop)]
 use std::io::{Read, Write};
+#[cfg(desktop)]
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
@@ -36,6 +39,19 @@ const SIGNED_OUT: &str = "signed_out";
 pub struct Auth {
     /// Also serializes refreshes, so two callers never redeem the same refresh token at once.
     access: Mutex<Option<(String, Instant)>>,
+    /// Android: where the next `waraqa://auth` deep link goes while a sign-in is waiting for it.
+    #[cfg(mobile)]
+    reply: std::sync::Mutex<Option<std::sync::mpsc::Sender<Url>>>,
+}
+
+/// Android: hands a `waraqa://auth?...` link to the sign-in that is waiting for it.
+#[cfg(mobile)]
+pub fn deep_link(auth: &Auth, url: Url) {
+    if url.scheme() == "waraqa"
+        && let Some(reply) = auth.reply.lock().ok().and_then(|mut r| r.take())
+    {
+        let _ = reply.send(url);
+    }
 }
 
 #[derive(Deserialize)]
@@ -57,6 +73,12 @@ pub fn init_store() {
     match windows_native_keyring_store::Store::new() {
         Ok(store) => keyring_core::set_default_store(store),
         Err(e) => log::error!("Credential Manager unavailable: {e}"),
+    }
+
+    #[cfg(target_os = "android")]
+    match android_native_keyring_store::Store::new() {
+        Ok(store) => keyring_core::set_default_store(store),
+        Err(e) => log::error!("Android Keystore unavailable: {e}"),
     }
 }
 
@@ -156,6 +178,7 @@ fn keep(slot: &mut Option<(String, Instant)>, reply: &TokenReply) -> Result<(), 
 }
 
 /// Waits for the browser to come back to the loopback address; returns the reply's query parameters.
+#[cfg(desktop)]
 fn wait_for_redirect(listener: TcpListener) -> Result<Vec<(String, String)>, String> {
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
 
@@ -212,6 +235,7 @@ fn wait_for_redirect(listener: TcpListener) -> Result<Vec<(String, String)>, Str
     Err("timeout".into())
 }
 
+#[cfg(desktop)]
 const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Waraqa</title>\
 <body style=\"font-family:'Segoe UI',Tahoma,sans-serif;text-align:center;margin-top:4em\">\
 <p>You can close this tab and go back to Waraqa.</p>\
@@ -229,11 +253,26 @@ pub async fn auth_sign_in(
 ) -> Result<String, String> {
     configured()?;
 
+    #[cfg(desktop)]
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
 
-    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    #[cfg(desktop)]
+    let redirect = format!(
+        "http://localhost:{}",
+        listener.local_addr().map_err(|e| e.to_string())?.port()
+    );
 
-    let redirect = format!("http://localhost:{port}");
+    #[cfg(mobile)]
+    let redirect = String::from("waraqa://auth");
+
+    #[cfg(mobile)]
+    let replies = {
+        let (send, receive) = std::sync::mpsc::channel();
+
+        *auth.reply.lock().map_err(|e| e.to_string())? = Some(send);
+
+        receive
+    };
 
     let mut url = Url::parse(&format!("{AUTHORITY}/authorize")).map_err(|e| e.to_string())?;
 
@@ -252,7 +291,18 @@ pub async fn auth_sign_in(
         .open_url(url.as_str(), None::<&str>)
         .map_err(|e| e.to_string())?;
 
-    let params = tauri::async_runtime::spawn_blocking(move || wait_for_redirect(listener))
+    #[cfg(desktop)]
+    let wait = move || wait_for_redirect(listener);
+
+    #[cfg(mobile)]
+    let wait = move || {
+        replies
+            .recv_timeout(SIGN_IN_TIMEOUT)
+            .map(|url| url.query_pairs().into_owned().collect::<Vec<_>>())
+            .map_err(|_| String::from("timeout"))
+    };
+
+    let params = tauri::async_runtime::spawn_blocking(wait)
         .await
         .map_err(|e| e.to_string())??;
 

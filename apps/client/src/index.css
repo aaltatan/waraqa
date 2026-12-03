@@ -11,6 +11,12 @@ body {
   font-family: "Segoe UI", Tahoma, sans-serif;
 }
 
+/* Android draws the app under the status and navigation bars: keep content clear of them. */
+html.mobile #root {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 /* Note windows are transparent: the note itself paints the background. */
 html.note,
 html.note body {

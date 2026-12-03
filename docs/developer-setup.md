@@ -16,7 +16,7 @@ picks up the new `PATH`.
 | Node.js 22 | UI build | ✅ installed |
 | pnpm 12 | JS packages | ✅ installed |
 | Git 2.52 | Version control | ✅ installed |
-| Android Studio + Java | Android app only | ❌ not installed, see [Install the Android app](install-android.md) |
+| Android Studio + Java | Android app only | ✅ installed (SDK 37, NDK 30, Java 25 from Android Studio), see [Install the Android app](install-android.md) |
 
 So the desktop side is ready. On a new PC, follow the steps below.
 

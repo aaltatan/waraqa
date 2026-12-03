@@ -26,7 +26,10 @@ Takes about 10 minutes.
    `http://localhost` (no port: Windows sign-in picks a free port each time, and Microsoft
    accepts any port for `localhost`).
 5. Click **Register**.
-6. On the overview page, copy the **Application (client) ID** (looks like
+6. For the Android app: open **Authentication** → under *Mobile and desktop applications* click
+   **Add URI**, enter `waraqa://auth` and **Save**. (After signing in, the browser sends the
+   phone back to the app through this address.)
+7. On the overview page, copy the **Application (client) ID** (looks like
    `1a2b3c4d-....`).
 
 ## 3. Permissions

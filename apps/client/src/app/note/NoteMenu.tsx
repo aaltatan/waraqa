@@ -11,9 +11,11 @@ import { onChange } from "../../lib/events";
 type Props = {
   note: Note;
   editor: Editor;
-  opacity: number;
-  onOpacity: (value: number) => void;
-  reminder: Reminder | null;
+  /** Desktop only: opacity is per window. */
+  opacity?: number;
+  onOpacity?: (value: number) => void;
+  /** Left out where reminders aren't supported yet (Android, until phase 4). */
+  reminder?: Reminder | null;
   onBack: () => void;
   onTrash: () => void;
 };
@@ -131,18 +133,20 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
         </select>
       </Row>
 
-      <Row label={t("note.opacity")}>
-        <input
-          type="range"
-          min={0.2}
-          max={1}
-          step={0.05}
-          value={opacity}
-          onChange={(e) => onOpacity(Number(e.target.value))}
-          aria-label={t("note.opacity")}
-          className="min-w-0 flex-1"
-        />
-      </Row>
+      {onOpacity && (
+        <Row label={t("note.opacity")}>
+          <input
+            type="range"
+            min={0.2}
+            max={1}
+            step={0.05}
+            value={opacity ?? 1}
+            onChange={(e) => onOpacity(Number(e.target.value))}
+            aria-label={t("note.opacity")}
+            className="min-w-0 flex-1"
+          />
+        </Row>
+      )}
 
       <Row label={t("note.group")}>
         <select
@@ -161,7 +165,9 @@ export function NoteMenu({ note, editor, opacity, onOpacity, reminder, onBack, o
       </Row>
 
       {/* key: start the form over when the saved reminder changes */}
-      <ReminderEditor key={reminder?.updated_at ?? "new"} noteId={note.id} reminder={reminder} />
+      {reminder !== undefined && (
+        <ReminderEditor key={reminder?.updated_at ?? "new"} noteId={note.id} reminder={reminder} />
+      )}
 
       <div className="flex flex-wrap gap-1 pt-1">
         <button

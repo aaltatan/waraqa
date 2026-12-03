@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import { deleteNoteForever, emptyTrash, listNotes, updateNote, type Note } from "../../features/notes/notes";
+import {
+  deleteNoteForever,
+  emptyTrash,
+  listNotes,
+  previewLines,
+  updateNote,
+  type Note,
+} from "../../features/notes/notes";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT } from "../../features/settings/settings";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
@@ -288,15 +295,6 @@ function GroupNotes(props: {
       <NoteGrid notes={props.notes} empty={t("manager.empty")} groups={props.groups} />
     </>
   );
-}
-
-/** Up to five body lines under the title (the title is the first non-empty line). */
-function previewLines(text: string) {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(1, 6);
 }
 
 function NoteGrid({

@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent } from "@tiptap/react";
 import { Toolbar } from "../../editor/Toolbar";
-import { noteExtensions } from "../../editor/extensions";
+import { useNoteEditor } from "../../editor/useNoteEditor";
 import { trashNote } from "../../features/desktop/desktop";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import { getNote, titleFromText, updateNote, type Note } from "../../features/notes/notes";
+import { getNote, type Note } from "../../features/notes/notes";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
-import { translate } from "../../i18n";
-import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
 import { NoteMenu } from "./NoteMenu";
@@ -54,14 +52,6 @@ export default function NoteWindow({ id }: { id: string }) {
   return note ? <NoteView note={note} /> : null;
 }
 
-function parseContent(json: string): object | undefined {
-  try {
-    return JSON.parse(json) as object;
-  } catch {
-    return undefined;
-  }
-}
-
 function NoteView({ note }: { note: Note }) {
   const { id } = note;
 
@@ -92,46 +82,7 @@ function NoteView({ note }: { note: Note }) {
   // Set on load; the Rust scheduler's `reminder:due` event triggers the reload at the due time.
   const [isDue, setIsDue] = useState(false);
 
-  // The body this window last loaded or saved; any other body in the row came from elsewhere (sync).
-  const shownContent = useRef(note.content);
-
-  const save = useMemo(
-    () =>
-      // eslint-disable-next-line react-hooks/refs -- the ref is written when the debounced save runs, never during render
-      debounce((editor: Editor) => {
-        const text = editor.getText({ blockSeparator: "\n" });
-
-        const content = JSON.stringify(editor.getJSON());
-
-        shownContent.current = content;
-
-        void updateNote(id, {
-          content,
-          content_text: text,
-          title: titleFromText(text),
-        });
-      }, 400),
-    [id],
-  );
-
-  const editor = useEditor({
-    extensions: noteExtensions(() => translate(useSettings.getState().prefs.language, "note.placeholder")),
-    content: parseContent(note.content),
-    textDirection: "auto",
-    // A new (empty) note should take typing right away, e.g. straight after the new-note hotkey.
-    autofocus: note.content_text === "" ? "end" : false,
-    onUpdate: ({ editor: e }) => save(e),
-  });
-
-  useEffect(() => {
-    if (!editor || note.content === shownContent.current) {
-      return;
-    }
-
-    shownContent.current = note.content;
-
-    editor.commands.setContent(parseContent(note.content) ?? "", { emitUpdate: false });
-  }, [editor, note.content]);
+  const { editor, save } = useNoteEditor(note);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;

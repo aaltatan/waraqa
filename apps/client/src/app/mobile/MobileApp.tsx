@@ -1,0 +1,672 @@
+import { useEffect, useRef, useState } from "react";
+import { EditorContent } from "@tiptap/react";
+import { isPermissionGranted, onAction, requestPermission } from "@tauri-apps/plugin-notification";
+import { z } from "zod";
+import { Toolbar } from "../../editor/Toolbar";
+import { useNoteEditor } from "../../editor/useNoteEditor";
+import { createGroup, listGroups, type Group } from "../../features/groups/groups";
+import { colorHex, readableTextColor } from "../../features/notes/colors";
+import {
+  createNote,
+  deleteNoteForever,
+  emptyTrash,
+  listNotes,
+  previewLines,
+  updateNote,
+  type Note,
+} from "../../features/notes/notes";
+import { ReminderBanner } from "../../features/reminders/ReminderEditor";
+import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
+import { SettingsView } from "../../features/settings/SettingsView";
+import { useSettings, useT } from "../../features/settings/settings";
+import { ConflictBanner } from "../../features/sync/ConflictBanner";
+import { SyncStatusLine } from "../../features/sync/SyncSection";
+import { ConfirmButton } from "../../lib/ConfirmButton";
+import { debounce } from "../../lib/debounce";
+import { onChange } from "../../lib/events";
+import { Icon } from "../../lib/Icon";
+import { NoteMenu } from "../note/NoteMenu";
+
+/** undefined = all notes, null = notes without a group. */
+type Screen = { kind: "notes"; group?: string | null } | { kind: "trash" } | { kind: "settings" };
+
+const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-full active:bg-black/10";
+
+function useData() {
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  const [groups, setGroups] = useState<Group[]>([]);
+
+  useEffect(() => {
+    const load = debounce(() => {
+      void listNotes().then(setNotes);
+
+      void listGroups().then(setGroups);
+    }, 150);
+
+    load();
+
+    const unlisten = onChange((c) => (c.type === "note" || c.type === "group") && load());
+
+    return () => {
+      load.cancel();
+
+      void unlisten.then((f) => f());
+    };
+  }, []);
+
+  return { notes, groups };
+}
+
+/**
+ * Android's back button walks back through the browser history. While anything is open (a note, the
+ * drawer, trash or settings) one extra history entry is kept, so back closes the top thing instead of
+ * leaving the app.
+ */
+function useBackButton(depth: number, closeTop: () => void) {
+  const guarded = useRef(false);
+
+  const skipNext = useRef(false);
+
+  const latest = useRef({ depth, closeTop });
+
+  useEffect(() => {
+    latest.current = { depth, closeTop };
+
+    if (depth > 0 && !guarded.current) {
+      history.pushState(null, "");
+
+      guarded.current = true;
+    }
+
+    // Everything was closed on screen: drop the guard so the next back press leaves the app.
+    if (depth === 0 && guarded.current) {
+      skipNext.current = true;
+
+      guarded.current = false;
+
+      history.back();
+    }
+  }, [depth, closeTop]);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (skipNext.current) {
+        skipNext.current = false;
+
+        return;
+      }
+
+      guarded.current = false;
+
+      const { depth: open, closeTop: close } = latest.current;
+
+      if (open === 0) {
+        return;
+      }
+
+      close();
+
+      if (open > 1) {
+        history.pushState(null, "");
+
+        guarded.current = true;
+      }
+    };
+
+    window.addEventListener("popstate", onPop);
+
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+}
+
+export default function MobileApp() {
+  const t = useT();
+
+  const { notes, groups } = useData();
+
+  const [screen, setScreen] = useState<Screen>({ kind: "notes" });
+
+  const [drawer, setDrawer] = useState(false);
+
+  const [editing, setEditing] = useState<string | null>(null);
+
+  useEffect(() => {
+    const listener = onAction((event) => {
+      const extra = TapExtra.safeParse(event.notification?.extra);
+
+      if (extra.success) {
+        setEditing(extra.data.noteId);
+      }
+    });
+
+    return () => void listener.then((l) => l.unregister());
+  }, []);
+
+  const atHome = screen.kind === "notes" && screen.group === undefined;
+
+  const depth = Number(editing !== null) + Number(drawer) + Number(!atHome);
+
+  useBackButton(depth, () => {
+    if (editing !== null) {
+      setEditing(null);
+    } else if (drawer) {
+      setDrawer(false);
+    } else {
+      setScreen({ kind: "notes" });
+    }
+  });
+
+  const active = notes.filter((n) => n.trashed_at === null);
+
+  const trashed = notes.filter((n) => n.trashed_at !== null);
+
+  const editingNote = active.find((n) => n.id === editing);
+
+  if (editingNote) {
+    return (
+      <>
+        <MobileEditor key={editingNote.id} note={editingNote} onClose={() => setEditing(null)} />
+
+        <NotificationPrompt />
+      </>
+    );
+  }
+
+  const shown =
+    screen.kind === "notes" && screen.group !== undefined ? active.filter((n) => n.group_id === screen.group) : active;
+
+  const title =
+    screen.kind === "trash"
+      ? t("manager.trash")
+      : screen.kind === "settings"
+        ? t("manager.settings")
+        : screen.group === undefined
+          ? t("manager.allNotes")
+          : screen.group === null
+            ? t("manager.ungrouped")
+            : (groups.find((g) => g.id === screen.group)?.name ?? "");
+
+  async function addNote() {
+    const { prefs } = useSettings.getState();
+
+    const id = await createNote({
+      color: prefs.noteColor,
+      font_family: prefs.noteFontFamily,
+      font_size: prefs.noteFontSize,
+      group_id: screen.kind === "notes" ? (screen.group ?? null) : null,
+    });
+
+    setEditing(id);
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-gray-50 font-sans text-gray-900">
+      <header className="flex shrink-0 items-center gap-1 border-b border-gray-200 px-2 py-1">
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t("mobile.menu")}
+          aria-expanded={drawer}
+          onClick={() => setDrawer(true)}
+        >
+          <Icon name="menu" className="size-5" />
+        </button>
+
+        <h1 dir="auto" className="flex-1 truncate text-lg font-semibold">
+          {title}
+        </h1>
+
+        {screen.kind === "trash" && trashed.length > 0 && (
+          <ConfirmButton
+            className="rounded px-3 py-2 text-sm active:bg-gray-200"
+            confirmLabel={t("manager.confirm")}
+            onConfirm={() => void emptyTrash()}
+          >
+            {t("manager.emptyTrash")}
+          </ConfirmButton>
+        )}
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-auto p-3">
+        {screen.kind === "settings" && <SettingsView />}
+
+        {screen.kind === "trash" && <Cards notes={trashed} empty={t("manager.trashEmpty")} trash />}
+
+        {screen.kind === "notes" && <Cards notes={shown} empty={t("manager.empty")} onOpen={setEditing} />}
+      </main>
+
+      {screen.kind === "notes" && (
+        <button
+          type="button"
+          aria-label={t("manager.newNote")}
+          onClick={() => void addNote()}
+          style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
+          className="fixed end-5 flex size-14 items-center justify-center rounded-full bg-gray-900 text-white shadow-lg active:bg-gray-700"
+        >
+          <Icon name="plus" className="size-6" />
+        </button>
+      )}
+
+      {drawer && (
+        <Drawer
+          groups={groups}
+          notes={active}
+          trashCount={trashed.length}
+          screen={screen}
+          onPick={(next) => {
+            setScreen(next);
+
+            setDrawer(false);
+          }}
+          onClose={() => setDrawer(false)}
+        />
+      )}
+
+      <NotificationPrompt />
+    </div>
+  );
+}
+
+const TapExtra = z.object({ noteId: z.string() });
+
+/** Answered (or put off) once per app start, so it doesn't come back on every change. */
+let promptDone = false;
+
+/** Explains why the app wants notifications, once there is a reminder that needs them. */
+function NotificationPrompt() {
+  const t = useT();
+
+  const [state, setState] = useState<"hidden" | "ask" | "denied">("hidden");
+
+  useEffect(() => {
+    const check = async () => {
+      if (promptDone || (await listPending()).length === 0 || (await isPermissionGranted())) {
+        return;
+      }
+
+      setState("ask");
+    };
+
+    void check();
+
+    const off = onChange((c) => c.type === "reminder" && void check());
+
+    return () => void off.then((unlisten) => unlisten());
+  }, []);
+
+  if (state === "hidden") {
+    return null;
+  }
+
+  const close = () => {
+    promptDone = true;
+
+    setState("hidden");
+  };
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-6">
+      <div
+        role="dialog"
+        aria-labelledby="notify-title"
+        className="max-w-sm space-y-3 rounded-xl bg-white p-5 text-gray-900 shadow-xl"
+      >
+        <Icon name="bell" className="size-8" />
+
+        <h2 id="notify-title" className="text-lg font-semibold">
+          {t("notify.title")}
+        </h2>
+
+        <p>{state === "ask" ? t("notify.body") : t("notify.denied")}</p>
+
+        <div className="flex justify-end gap-2">
+          {state === "ask" ? (
+            <>
+              <button type="button" className="rounded px-3 py-2 active:bg-gray-200" onClick={close}>
+                {t("notify.later")}
+              </button>
+
+              <button
+                type="button"
+                className="rounded bg-gray-900 px-3 py-2 text-white active:bg-gray-700"
+                onClick={() =>
+                  void requestPermission().then((answer) => {
+                    if (answer === "granted") {
+                      close();
+                    } else {
+                      setState("denied");
+                    }
+                  })
+                }
+              >
+                {t("notify.allow")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="rounded bg-gray-900 px-3 py-2 text-white active:bg-gray-700"
+              onClick={close}
+            >
+              {t("notify.close")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Drawer(props: {
+  groups: Group[];
+  notes: Note[];
+  trashCount: number;
+  screen: Screen;
+  onPick: (screen: Screen) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+
+  const [newGroup, setNewGroup] = useState<string | null>(null);
+
+  const { screen } = props;
+
+  const item = (selected: boolean) =>
+    `flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start active:bg-gray-200 ${selected ? "bg-gray-200 font-semibold" : ""}`;
+
+  const isGroup = (group: string | null | undefined) => screen.kind === "notes" && screen.group === group;
+
+  return (
+    <div className="fixed inset-0 z-10 flex">
+      <nav
+        className="flex w-72 max-w-[85%] flex-col gap-0.5 overflow-auto bg-white p-3 shadow-xl"
+        style={{
+          paddingTop: "calc(0.75rem + env(safe-area-inset-top))",
+          paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+        }}
+      >
+        <button type="button" className={item(isGroup(undefined))} onClick={() => props.onPick({ kind: "notes" })}>
+          <span className="flex-1">{t("manager.allNotes")}</span>
+
+          <span className="text-gray-500">{props.notes.length}</span>
+        </button>
+
+        <button
+          type="button"
+          className={item(isGroup(null))}
+          onClick={() => props.onPick({ kind: "notes", group: null })}
+        >
+          <span className="flex-1">{t("manager.ungrouped")}</span>
+
+          <span className="text-gray-500">{props.notes.filter((n) => n.group_id === null).length}</span>
+        </button>
+
+        <h2 className="mt-4 mb-1 px-3 text-xs font-semibold text-gray-500">{t("manager.groups")}</h2>
+
+        {props.groups.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={item(isGroup(g.id))}
+            onClick={() => props.onPick({ kind: "notes", group: g.id })}
+          >
+            <span
+              className="size-3 shrink-0 rounded-full border border-black/20"
+              style={{ backgroundColor: colorHex(g.color) }}
+            />
+
+            <span dir="auto" className="flex-1 truncate">
+              {g.name}
+            </span>
+
+            <span className="text-gray-500">{props.notes.filter((n) => n.group_id === g.id).length}</span>
+          </button>
+        ))}
+
+        {newGroup === null ? (
+          <button type="button" className={`${item(false)} text-gray-600`} onClick={() => setNewGroup("")}>
+            + {t("manager.newGroup")}
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              if (newGroup.trim()) {
+                void createGroup(newGroup.trim()).then((id) => props.onPick({ kind: "notes", group: id }));
+              }
+
+              setNewGroup(null);
+            }}
+          >
+            <input
+              autoFocus
+              dir="auto"
+              enterKeyHint="done"
+              value={newGroup}
+              placeholder={t("manager.groupName")}
+              onChange={(e) => setNewGroup(e.target.value)}
+              onBlur={() => setNewGroup(null)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+            />
+          </form>
+        )}
+
+        <div className="mt-auto space-y-0.5 pt-4">
+          <button
+            type="button"
+            className={item(screen.kind === "trash")}
+            onClick={() => props.onPick({ kind: "trash" })}
+          >
+            <span className="flex-1">{t("manager.trash")}</span>
+
+            <span className="text-gray-500">{props.trashCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={item(screen.kind === "settings")}
+            onClick={() => props.onPick({ kind: "settings" })}
+          >
+            {t("manager.settings")}
+          </button>
+
+          <SyncStatusLine className="px-3 pt-2" />
+        </div>
+      </nav>
+
+      <button type="button" aria-label={t("mobile.back")} className="flex-1 bg-black/30" onClick={props.onClose} />
+    </div>
+  );
+}
+
+/** Masonry of colored cards: tap opens the note; in the trash, restore or delete instead. */
+function Cards({
+  notes,
+  empty,
+  trash = false,
+  onOpen,
+}: {
+  notes: Note[];
+  empty: string;
+  trash?: boolean;
+  onOpen?: (id: string) => void;
+}) {
+  const t = useT();
+
+  if (notes.length === 0) {
+    return <p className="p-2 text-gray-500">{empty}</p>;
+  }
+
+  return (
+    <ul className="columns-2 gap-3 pb-20">
+      {notes.map((note) => {
+        const background = colorHex(note.color);
+
+        return (
+          <li
+            key={note.id}
+            className="mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10"
+            style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
+          >
+            <button
+              type="button"
+              disabled={trash}
+              onClick={() => onOpen?.(note.id)}
+              className="block w-full p-3 text-start enabled:active:bg-black/5"
+            >
+              <span dir="auto" className="block truncate font-semibold">
+                {note.title || t("note.untitled")}
+              </span>
+
+              {previewLines(note.content_text).map((line, i) => (
+                <span key={i} dir="auto" className="mt-0.5 block truncate text-sm opacity-80">
+                  {line}
+                </span>
+              ))}
+            </button>
+
+            {trash && (
+              <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 active:bg-black/10"
+                  onClick={() => void updateNote(note.id, { trashed_at: null })}
+                >
+                  {t("manager.restore")}
+                </button>
+
+                <ConfirmButton
+                  className="rounded px-2 py-1 active:bg-black/10"
+                  confirmLabel={t("manager.confirm")}
+                  onConfirm={() => void deleteNoteForever(note.id)}
+                >
+                  {t("manager.deleteForever")}
+                </ConfirmButton>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Full-screen editor for one note. */
+function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
+  const t = useT();
+
+  const { editor, save } = useNoteEditor(note);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const [reminder, setReminder] = useState<Reminder | null>(null);
+
+  const [isDue, setIsDue] = useState(false);
+
+  useEffect(() => () => save.flush(), [save]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const load = () =>
+      void getActiveReminder(note.id).then((r) => {
+        clearTimeout(timer);
+
+        setReminder(r);
+
+        const wait = r === null ? Infinity : dueAt(r) - Date.now();
+
+        setIsDue(wait <= 0);
+
+        // Shows the banner when it comes due while the note is open (timers cap at ~24 days).
+        if (wait > 0 && wait < 2 ** 31) {
+          timer = setTimeout(load, wait);
+        }
+      });
+
+    load();
+
+    const off = onChange((c) => c.type === "reminder" && load());
+
+    return () => {
+      clearTimeout(timer);
+
+      void off.then((unlisten) => unlisten());
+    };
+  }, [note.id]);
+
+  const background = colorHex(note.color);
+
+  return (
+    <div
+      className="flex h-full flex-col"
+      style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
+    >
+      <header className="flex shrink-0 items-center gap-1 bg-black/10 px-1 py-1">
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t("mobile.back")}
+          onClick={() => {
+            save.flush();
+
+            onClose();
+          }}
+        >
+          <Icon name="back" className="size-5 rtl:-scale-x-100" />
+        </button>
+
+        <span dir="auto" className="flex-1 truncate font-semibold">
+          {note.title || t("note.untitled")}
+        </span>
+
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t("note.menu")}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <Icon name="menu" className="size-5" />
+        </button>
+      </header>
+
+      {isDue && reminder && <ReminderBanner reminder={reminder} />}
+
+      {note.has_conflict === 1 && <ConflictBanner noteId={note.id} />}
+
+      {editor && menuOpen && (
+        <div className="flex min-h-0 flex-1 text-base">
+          <NoteMenu
+            note={note}
+            editor={editor}
+            reminder={reminder}
+            onBack={() => setMenuOpen(false)}
+            onTrash={() => {
+              save.flush();
+
+              void updateNote(note.id, { trashed_at: Date.now() });
+
+              onClose();
+            }}
+          />
+        </div>
+      )}
+
+      {/* Kept mounted (just hidden) while the menu is open, so menu commands still reach the editor. */}
+      <EditorContent
+        editor={editor}
+        className={`min-h-0 flex-1 overflow-auto px-4 py-3 ${menuOpen ? "hidden" : ""}`}
+        style={{ fontFamily: `"${note.font_family}", "Segoe UI", sans-serif`, fontSize: note.font_size + 2 }}
+      />
+
+      {editor && !menuOpen && (
+        <div className="shrink-0 border-t border-black/10 px-2 py-1">
+          <Toolbar editor={editor} />
+        </div>
+      )}
+    </div>
+  );
+}

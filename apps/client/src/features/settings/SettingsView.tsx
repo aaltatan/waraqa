@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { isMobile } from "../../lib/platform";
 import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
 import { SyncSection } from "../sync/SyncSection";
 import { FONT_SIZES, FONTS, PALETTE, PALETTE_NAMES } from "../notes/colors";
@@ -19,7 +20,9 @@ export function SettingsView() {
   const [autostart, setAutostart] = useState<boolean | null>(null);
 
   useEffect(() => {
-    void isEnabled().then(setAutostart);
+    if (!isMobile) {
+      void isEnabled().then(setAutostart);
+    }
   }, []);
 
   async function toggleAutostart(on: boolean) {
@@ -94,70 +97,76 @@ export function SettingsView() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">{t("settings.thisComputer")}</h2>
+      {/* Autostart and fading apply to desktop notes. */}
+      {!isMobile && (
+        <section className="space-y-3">
+          <h2 className="font-semibold">{t("settings.thisComputer")}</h2>
 
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={autostart ?? false}
-            disabled={autostart === null}
-            onChange={(e) => void toggleAutostart(e.target.checked)}
-          />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={autostart ?? false}
+              disabled={autostart === null}
+              onChange={(e) => void toggleAutostart(e.target.checked)}
+            />
 
-          {t("settings.autostart")}
-        </label>
+            {t("settings.autostart")}
+          </label>
 
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={device.fadeUnfocused}
-            onChange={(e) => void saveDevice({ fadeUnfocused: e.target.checked })}
-          />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={device.fadeUnfocused}
+              onChange={(e) => void saveDevice({ fadeUnfocused: e.target.checked })}
+            />
 
-          {t("settings.fade")}
-        </label>
-      </section>
+            {t("settings.fade")}
+          </label>
+        </section>
+      )}
 
       <SyncSection />
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">{t("settings.hotkeys")}</h2>
+      {/* Global hotkeys exist on Windows only. */}
+      {!isMobile && (
+        <section className="space-y-3">
+          <h2 className="font-semibold">{t("settings.hotkeys")}</h2>
 
-        <p className="text-sm text-gray-500">{t("settings.hotkeyHint")}</p>
+          <p className="text-sm text-gray-500">{t("settings.hotkeyHint")}</p>
 
-        {HOTKEY_ACTIONS.map((action) => (
-          <label key={action} className="flex items-center gap-3">
-            <span className="w-48">{t(`hotkey.${action}`)}</span>
+          {HOTKEY_ACTIONS.map((action) => (
+            <label key={action} className="flex items-center gap-3">
+              <span className="w-48">{t(`hotkey.${action}`)}</span>
 
-            <input
-              readOnly
-              dir="ltr"
-              value={device.hotkeys[action]}
-              onKeyDown={(e) => {
-                if (e.key === "Tab") {
-                  return;
-                }
+              <input
+                readOnly
+                dir="ltr"
+                value={device.hotkeys[action]}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab") {
+                    return;
+                  }
 
-                e.preventDefault();
+                  e.preventDefault();
 
-                const accelerator = e.key === "Backspace" ? "" : acceleratorFromEvent(e);
+                  const accelerator = e.key === "Backspace" ? "" : acceleratorFromEvent(e);
 
-                if (accelerator !== null) {
-                  void saveDevice({ hotkeys: { ...device.hotkeys, [action]: accelerator } });
-                }
-              }}
-              className={`${field} w-44 text-center`}
-            />
-          </label>
-        ))}
+                  if (accelerator !== null) {
+                    void saveDevice({ hotkeys: { ...device.hotkeys, [action]: accelerator } });
+                  }
+                }}
+                className={`${field} w-44 text-center`}
+              />
+            </label>
+          ))}
 
-        {failed.map((keys) => (
-          <p key={keys} role="alert" className="text-sm text-red-700">
-            {t("settings.hotkeyFailed", { keys })}
-          </p>
-        ))}
-      </section>
+          {failed.map((keys) => (
+            <p key={keys} role="alert" className="text-sm text-red-700">
+              {t("settings.hotkeyFailed", { keys })}
+            </p>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

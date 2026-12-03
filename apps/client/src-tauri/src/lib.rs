@@ -1,4 +1,3 @@
-#[cfg(desktop)]
 mod auth;
 mod migrations;
 mod reminders;
@@ -26,13 +25,16 @@ pub fn run() {
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
                 windows::show_manager(app)
             }))
-            .plugin(tauri_plugin_opener::init())
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             .plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
                 Some(vec![AUTOSTART_ARG]),
-            ))
-            .manage(auth::Auth::default());
+            ));
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(tauri_plugin_deep_link::init());
     }
 
     builder
@@ -43,6 +45,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(auth::Auth::default())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations(migrations::DB_URL, migrations::all())
@@ -64,20 +68,29 @@ pub fn run() {
             windows::bring_notes_to_front,
             #[cfg(desktop)]
             windows::cascade_notes,
-            #[cfg(desktop)]
             auth::auth_sign_in,
-            #[cfg(desktop)]
             auth::auth_token,
-            #[cfg(desktop)]
             auth::auth_sign_out,
-            #[cfg(desktop)]
             auth::auth_signed_in,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
 
-            #[cfg(desktop)]
             auth::init_store();
+
+            #[cfg(target_os = "android")]
+            {
+                use tauri::Manager;
+                use tauri_plugin_deep_link::DeepLinkExt;
+
+                let handle = app.handle().clone();
+
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        auth::deep_link(&handle.state::<auth::Auth>(), url);
+                    }
+                });
+            }
 
             #[cfg(desktop)]
             if !std::env::args().any(|a| a == AUTOSTART_ARG) {
