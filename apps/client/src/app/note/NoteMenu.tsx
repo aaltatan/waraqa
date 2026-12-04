@@ -12,6 +12,7 @@ import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
 import { useSettings, useT } from "../../features/settings/settings";
 import { onChange } from "../../lib/events";
+import { Icon, type IconName } from "../../lib/Icon";
 
 type Props = {
   note: Note;
@@ -29,10 +30,14 @@ type Props = {
   onDuplicated?: (id: string) => void;
 };
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, icon, children }: { label: string; icon: IconName; children: ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <div className="opacity-70">{label}</div>
+      <div className="flex items-center gap-1 opacity-70">
+        <Icon name={icon} className="size-3" />
+
+        {label}
+      </div>
 
       <div className="flex flex-wrap items-center gap-1">{children}</div>
     </div>
@@ -74,6 +79,8 @@ export function NoteMenu(props: Props) {
 
   const field = "min-w-0 max-w-full rounded bg-white/60 px-1 py-0.5 text-black";
 
+  const action = "inline-flex items-center gap-1 rounded bg-black/10 px-2 py-0.5 hover:bg-black/20";
+
   const swatch = "size-5 rounded-full border border-black/25 aria-pressed:ring-2 aria-pressed:ring-black/60";
 
   return (
@@ -81,12 +88,14 @@ export function NoteMenu(props: Props) {
       <button
         type="button"
         onClick={onBack}
-        className="rounded bg-black/15 px-2 py-0.5 font-semibold hover:bg-black/25"
+        className="inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 font-semibold hover:bg-black/25"
       >
+        <Icon name="back" />
+
         {t("note.back")}
       </button>
 
-      <Row label={t("note.color")}>
+      <Row label={t("note.color")} icon="color">
         {PALETTE_NAMES.map((name) => (
           <button
             key={name}
@@ -115,7 +124,7 @@ export function NoteMenu(props: Props) {
         </label>
       </Row>
 
-      <Row label={t("note.textColor")}>
+      <Row label={t("note.textColor")} icon="color">
         <button
           type="button"
           aria-pressed={note.text_color === null}
@@ -134,7 +143,7 @@ export function NoteMenu(props: Props) {
         />
       </Row>
 
-      <Row label={t("note.font")}>
+      <Row label={t("note.font")} icon="font">
         <select value={note.font_family} onChange={(e) => set({ font_family: e.target.value })} className={field}>
           {FONTS.map((f) => (
             <option key={f} value={f}>
@@ -158,7 +167,7 @@ export function NoteMenu(props: Props) {
       </Row>
 
       {onOpacity && (
-        <Row label={t("note.opacity")}>
+        <Row label={t("note.opacity")} icon="eye">
           <input
             type="range"
             min={0.2}
@@ -172,7 +181,7 @@ export function NoteMenu(props: Props) {
         </Row>
       )}
 
-      <Row label={t("note.group")}>
+      <Row label={t("note.group")} icon="folder">
         <select
           value={note.group_id ?? ""}
           onChange={(e) => set({ group_id: e.target.value || null })}
@@ -203,8 +212,10 @@ export function NoteMenu(props: Props) {
 
             onBack();
           }}
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="checklist" />
+
           {t("note.toChecklist")}
         </button>
 
@@ -212,12 +223,16 @@ export function NoteMenu(props: Props) {
           type="button"
           aria-pressed={note.pinned === 1}
           onClick={() => set({ pinned: note.pinned === 1 ? 0 : 1 })}
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="pin" />
+
           {note.pinned === 1 ? t("note.unpin") : t("note.pin")}
         </button>
 
-        <button type="button" onClick={onArchive} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">
+        <button type="button" onClick={onArchive} className={action}>
+          <Icon name={note.archived_at === null ? "archive" : "restore"} />
+
           {note.archived_at === null ? t("note.archive") : t("note.unarchive")}
         </button>
 
@@ -230,8 +245,10 @@ export function NoteMenu(props: Props) {
               onDuplicated?.(id);
             })
           }
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="copy" />
+
           {t("note.duplicate")}
         </button>
 
@@ -240,24 +257,30 @@ export function NoteMenu(props: Props) {
           onClick={() =>
             void saveAsTemplate(note, note.title || t("note.untitled")).then(() => setDone("templateSaved"))
           }
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="template" />
+
           {t("template.save")}
         </button>
 
         <button
           type="button"
           onClick={() => exportAs("md")}
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="download" />
+
           {t("note.exportMarkdown")}
         </button>
 
         <button
           type="button"
           onClick={() => exportAs("txt")}
-          className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+          className={action}
         >
+          <Icon name="download" />
+
           {t("note.exportText")}
         </button>
 
@@ -271,13 +294,17 @@ export function NoteMenu(props: Props) {
               // After the menu closes, so the page shows the note.
               setTimeout(() => window.print(), 50);
             }}
-            className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+            className={action}
           >
+            <Icon name="print" />
+
             {t("note.print")}
           </button>
         )}
 
-        <button type="button" onClick={onTrash} className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20">
+        <button type="button" onClick={onTrash} className={action}>
+          <Icon name="trash" />
+
           {t("note.trash")}
         </button>
       </div>

@@ -1,3 +1,4 @@
+// Stroke icons on a 24×24 grid (drawn in the style of Lucide, ISC license), one path each.
 const PATHS = {
   menu: "M4 6h16M4 12h16M4 18h16",
   pin: "M12 17v5M9 3h6l-1 7 4 3H6l4-3z",
@@ -7,14 +8,50 @@ const PATHS = {
   back: "M15 6l-6 6 6 6",
   plus: "M12 5v14M5 12h14",
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4",
+  trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6",
+  restore: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
+  edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  eyeOff:
+    "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6",
+  settings: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  search: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6",
+  sync: "M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M3 21v-5h5",
+  logIn: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
+  logOut: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+  unlock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.9-1",
+  download: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  upload: "M12 21V9M7 14l5-5 5 5M5 3h14",
+  print: "M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  template: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 12v6M9 15h6",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
+  tag: "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01",
+  folder: "M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7z",
+  check: "M5 12l5 5L20 7",
+  checklist: "M3 6l2 2 3-3M3 13l2 2 3-3M11 7h10M11 14h10M11 20h10",
+  color: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+  font: "M4 7V4h16v3M9 20h6M12 4v16",
+  note: "M4 4h16v10l-6 6H4zM14 20v-6h6",
+  layers: "M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5",
+  open: "M14 3h7v7M10 14L21 3M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5",
+  warning: "M12 3l10 18H2zM12 10v4M12 17h.01",
 };
 
+export type IconName = keyof typeof PATHS;
+
+/** Icons that point a direction, mirrored in right-to-left layouts. */
+const DIRECTIONAL = new Set<IconName>(["back", "logIn", "logOut"]);
+
 /** Small stroke icon; decorative, so the surrounding button carries the label. */
-export function Icon({ name, className = "size-3.5" }: { name: keyof typeof PATHS; className?: string }) {
+export function Icon({ name, className = "size-3.5" }: { name: IconName; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={className}
+      className={`shrink-0 ${DIRECTIONAL.has(name) ? "rtl:-scale-x-100" : ""} ${className}`}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

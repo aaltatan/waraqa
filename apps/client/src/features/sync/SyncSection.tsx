@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
+import { Icon } from "../../lib/Icon";
 import { saveDevice, useSettings, useT } from "../settings/settings";
 import { signIn, signOut } from "./account";
 import { EncryptionSection } from "./EncryptionSection";
 import { startSync, stop, syncNow, useSyncStatus } from "./sync";
 
-const button = "rounded px-3 py-1.5 hover:bg-gray-200";
+const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
-const primary = "rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
 
 /** One line saying how sync is doing; empty when this device isn't syncing at all. */
 export function SyncStatusLine({ className = "" }: { className?: string }) {
@@ -98,10 +99,20 @@ export function SyncSection() {
 
           <div className="flex gap-2">
             <button type="button" className={primary} onClick={syncNow}>
+              <Icon name="sync" />
+
               {t("sync.now")}
             </button>
 
-            <ConfirmButton className={button} confirmLabel={t("manager.confirm")} onConfirm={() => void disconnect()}>
+            <ConfirmButton
+              className={button}
+              title={t("confirm.signOut.title")}
+              message={t("confirm.signOut.message")}
+              action={t("sync.signOut")}
+              onConfirm={() => void disconnect()}
+            >
+              <Icon name="logOut" />
+
               {t("sync.signOut")}
             </ConfirmButton>
           </div>
@@ -110,6 +121,8 @@ export function SyncSection() {
         </>
       ) : (
         <button type="button" className={primary} disabled={busy} onClick={() => void connect()}>
+          <Icon name="logIn" />
+
           {busy ? t("sync.signingIn") : t("sync.signIn")}
         </button>
       )}

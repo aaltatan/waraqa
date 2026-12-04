@@ -25,9 +25,9 @@ import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
 import { setView, useManagerView } from "./view";
 
-const button = "rounded px-3 py-1.5 hover:bg-gray-200";
+const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
-const primary = "rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
+const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
 
 function useData() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -91,6 +91,8 @@ export default function Manager() {
     <div className="flex h-full bg-gray-50 font-sans text-sm text-gray-900">
       <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3">
         <button type="button" className={navItem(isNotes(undefined))} onClick={() => setView({ kind: "notes" })}>
+          <Icon name="note" />
+
           <span className="flex-1">{t("manager.allNotes")}</span>
 
           <span className="text-gray-500">{active.length}</span>
@@ -101,6 +103,8 @@ export default function Manager() {
           className={navItem(isNotes(null))}
           onClick={() => setView({ kind: "notes", group: null })}
         >
+          <Icon name="inbox" />
+
           <span className="flex-1">{t("manager.ungrouped")}</span>
 
           <span className="text-gray-500">{active.filter((n) => n.group_id === null).length}</span>
@@ -115,15 +119,16 @@ export default function Manager() {
             className={navItem(isNotes(g.id))}
             onClick={() => setView({ kind: "notes", group: g.id })}
           >
-            <span
-              className="size-2.5 shrink-0 rounded-full border border-black/20"
-              style={{ backgroundColor: colorHex(g.color, dark) }}
-            />
+            <span style={{ color: colorHex(g.color, dark) }}>
+              <Icon name="folder" />
+            </span>
 
             <span className="flex-1 truncate">{g.name}</span>
 
             {visibleGroup === g.id && (
-              <span title={t("manager.shownOnDesktop")} className="size-1.5 rounded-full bg-gray-900" />
+              <span title={t("manager.shownOnDesktop")} aria-label={t("manager.shownOnDesktop")}>
+                <Icon name="eye" />
+              </span>
             )}
 
             <span className="text-gray-500">{active.filter((n) => n.group_id === g.id).length}</span>
@@ -132,7 +137,9 @@ export default function Manager() {
 
         {newGroupName === null ? (
           <button type="button" className={`${navItem(false)} text-gray-600`} onClick={() => setNewGroupName("")}>
-            + {t("manager.newGroup")}
+            <Icon name="plus" />
+
+            {t("manager.newGroup")}
           </button>
         ) : (
           <form
@@ -165,12 +172,16 @@ export default function Manager() {
             className={navItem(view.kind === "archive")}
             onClick={() => setView({ kind: "archive" })}
           >
+            <Icon name="archive" />
+
             <span className="flex-1">{t("manager.archive")}</span>
 
             <span className="text-gray-500">{archived.length}</span>
           </button>
 
           <button type="button" className={navItem(view.kind === "trash")} onClick={() => setView({ kind: "trash" })}>
+            <Icon name="trash" />
+
             <span className="flex-1">{t("manager.trash")}</span>
 
             <span className="text-gray-500">{trashed.length}</span>
@@ -181,6 +192,8 @@ export default function Manager() {
             className={navItem(view.kind === "settings")}
             onClick={() => setView({ kind: "settings" })}
           >
+            <Icon name="settings" />
+
             {t("manager.settings")}
           </button>
 
@@ -204,10 +217,14 @@ export default function Manager() {
 
               {trashed.length > 0 && (
                 <ConfirmButton
-                  className={button}
-                  confirmLabel={t("manager.confirm")}
+                  className={`${button} text-red-700`}
+                  title={t("confirm.emptyTrash.title")}
+                  message={t("confirm.emptyTrash.message", { count: trashed.length })}
+                  action={t("manager.emptyTrash")}
                   onConfirm={() => void emptyTrash()}
                 >
+                  <Icon name="trash" />
+
                   {t("manager.emptyTrash")}
                 </ConfirmButton>
               )}
@@ -301,21 +318,29 @@ function GroupNotes(props: {
           <>
             {props.shownOnDesktop === group.id ? (
               <button type="button" className={button} onClick={() => void showGroup(null)}>
+                <Icon name="layers" />
+
                 {t("manager.showAllGroups")}
               </button>
             ) : (
               <button type="button" className={button} onClick={() => void showGroup(group.id)}>
+                <Icon name="eye" />
+
                 {t("manager.showGroup")}
               </button>
             )}
 
             <button type="button" className={button} onClick={() => setRenaming(group.name)}>
+              <Icon name="edit" />
+
               {t("manager.rename")}
             </button>
 
             <ConfirmButton
-              className={button}
-              confirmLabel={t("manager.confirm")}
+              className={`${button} text-red-700`}
+              title={t("confirm.deleteGroup.title", { name: group.name })}
+              message={t("confirm.deleteGroup.message")}
+              action={t("manager.deleteGroup")}
               onConfirm={() => {
                 if (props.shownOnDesktop === group.id) {
                   void showGroup(null);
@@ -324,6 +349,8 @@ function GroupNotes(props: {
                 void deleteGroup(group.id).then(() => setView({ kind: "notes" }));
               }}
             >
+              <Icon name="trash" />
+
               {t("manager.deleteGroup")}
             </ConfirmButton>
           </>
@@ -331,6 +358,8 @@ function GroupNotes(props: {
 
         {!group && props.groupFilter === undefined && props.shownOnDesktop !== null && (
           <button type="button" className={button} onClick={() => void showGroup(null)}>
+            <Icon name="layers" />
+
             {t("manager.showAllGroups")}
           </button>
         )}
@@ -341,7 +370,9 @@ function GroupNotes(props: {
         />
 
         <button type="button" className={primary} onClick={() => void newNote(props.groupFilter)}>
-          + {t("manager.newNote")}
+          <Icon name="plus" />
+
+          {t("manager.newNote")}
         </button>
       </header>
 
@@ -380,7 +411,7 @@ function NoteGrid({
 
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
 
-  const cardButton = "rounded px-1.5 py-0.5 text-xs hover:bg-black/10";
+  const cardButton = "rounded p-1 hover:bg-black/10";
 
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
@@ -434,26 +465,33 @@ function NoteGrid({
                   <button
                     type="button"
                     className={cardButton}
+                    title={t("manager.restore")}
+                    aria-label={t("manager.restore")}
                     onClick={() => void updateNote(note.id, { trashed_at: null })}
                   >
-                    {t("manager.restore")}
+                    <Icon name="restore" className="size-4" />
                   </button>
 
                   <ConfirmButton
                     className={cardButton}
-                    confirmLabel={t("manager.confirm")}
+                    label={t("manager.deleteForever")}
+                    title={t("confirm.deleteNote.title")}
+                    message={t("confirm.deleteNote.message")}
+                    action={t("manager.deleteForever")}
                     onConfirm={() => void deleteNoteForever(note.id)}
                   >
-                    {t("manager.deleteForever")}
+                    <Icon name="trash" className="size-4" />
                   </ConfirmButton>
                 </>
               ) : mode === "archive" ? (
                 <button
                   type="button"
                   className={cardButton}
+                  title={t("note.unarchive")}
+                  aria-label={t("note.unarchive")}
                   onClick={() => void updateNote(note.id, { archived_at: null })}
                 >
-                  {t("note.unarchive")}
+                  <Icon name="restore" className="size-4" />
                 </button>
               ) : (
                 <>
@@ -477,9 +515,10 @@ function NoteGrid({
                     type="button"
                     className={cardButton}
                     title={t("note.trash")}
+                    aria-label={t("note.trash")}
                     onClick={() => void trashNote(note.id)}
                   >
-                    {t("manager.trash")}
+                    <Icon name="trash" className="size-4" />
                   </button>
                 </>
               )}

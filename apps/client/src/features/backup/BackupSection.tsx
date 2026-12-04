@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useT } from "../settings/settings";
 import { exportBackup, importBackup } from "./backup";
+import { Icon } from "../../lib/Icon";
 
 /** Settings: save everything to one JSON file, or bring a file back. */
 export function BackupSection() {
@@ -21,7 +22,7 @@ export function BackupSection() {
     );
   };
 
-  const button = "rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-100";
+  const button = "inline-flex items-center gap-1.5 rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-100";
 
   return (
     <section className="space-y-3">
@@ -31,10 +32,14 @@ export function BackupSection() {
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} onClick={() => run(exportBackup, "backup.exported")}>
+          <Icon name="download" />
+
           {t("backup.export")}
         </button>
 
         <button type="button" className={button} onClick={() => run(importBackup, "backup.imported")}>
+          <Icon name="upload" />
+
           {t("backup.import")}
         </button>
       </div>

@@ -5,6 +5,7 @@ import { notifyChange } from "../../lib/events";
 import { keepVersion } from "../history/history";
 import { titleFromText, updateNote } from "../notes/notes";
 import { useT } from "../settings/settings";
+import { Icon } from "../../lib/Icon";
 
 const Revision = z.object({ content: z.string(), content_text: z.string() });
 
@@ -47,7 +48,7 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
     await clearConflict(noteId);
   }
 
-  const link = "underline hover:no-underline";
+  const link = "inline-flex items-center gap-1 underline hover:no-underline";
 
   return (
     <div className="shrink-0 space-y-1 bg-black/10 px-3 py-1.5 text-sm">
@@ -56,17 +57,23 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
       <div className="flex flex-wrap gap-x-3">
         {other && (
           <button type="button" className={link} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name="eye" />
+
             {t("conflict.show")}
           </button>
         )}
 
         {other && open && (
           <button type="button" className={link} onClick={() => void takeOther()}>
+            <Icon name="check" />
+
             {t("conflict.use")}
           </button>
         )}
 
         <button type="button" className={link} onClick={() => void clearConflict(noteId)}>
+          <Icon name="close" />
+
           {t("conflict.keep")}
         </button>
       </div>

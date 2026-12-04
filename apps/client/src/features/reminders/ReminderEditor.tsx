@@ -99,7 +99,9 @@ export function ReminderEditor({ noteId, reminder }: { noteId: string; reminder:
       </label>
 
       <div className="flex gap-1">
-        <button type="button" onClick={save} className="rounded bg-black/15 px-2 py-0.5 hover:bg-black/25">
+        <button type="button" onClick={save} className="inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 hover:bg-black/25">
+          <Icon name="check" />
+
           {t("reminder.save")}
         </button>
 
@@ -107,8 +109,10 @@ export function ReminderEditor({ noteId, reminder }: { noteId: string; reminder:
           <button
             type="button"
             onClick={() => void removeReminder(reminder)}
-            className="rounded px-2 py-0.5 hover:bg-black/10"
+            className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-black/10"
           >
+            <Icon name="close" />
+
             {t("reminder.remove")}
           </button>
         )}
@@ -130,16 +134,20 @@ export function ReminderBanner({ reminder }: { reminder: Reminder }) {
       <button
         type="button"
         onClick={() => void snoozeReminder(reminder, 10)}
-        className="rounded px-1 hover:bg-black/15"
+        className="inline-flex items-center gap-1 rounded px-1 hover:bg-black/15"
       >
+        <Icon name="bell" />
+
         {t("reminder.snooze")}
       </button>
 
       <button
         type="button"
         onClick={() => void completeReminder(reminder)}
-        className="rounded bg-black/15 px-1 hover:bg-black/25"
+        className="inline-flex items-center gap-1 rounded bg-black/15 px-1 hover:bg-black/25"
       >
+        <Icon name="check" />
+
         {t("reminder.dismiss")}
       </button>
     </div>

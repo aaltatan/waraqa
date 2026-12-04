@@ -3,6 +3,7 @@ import { rustCipher, setPassphrase, unlock } from "../../crypto/cipher";
 import { onChange } from "../../lib/events";
 import { useT } from "../settings/settings";
 import { encryptionChanged, useSyncStatus } from "./sync";
+import { Icon } from "../../lib/Icon";
 
 const MIN_LENGTH = 8;
 
@@ -109,7 +110,9 @@ export function EncryptionSection() {
             className={field}
           />
 
-          <button type="submit" className={`block ${primary}`} disabled={busy}>
+          <button type="submit" className={`flex items-center gap-1.5 ${primary}`} disabled={busy}>
+            <Icon name="lock" />
+
             {busy ? t("crypto.working") : t("crypto.turnOn")}
           </button>
         </form>
@@ -136,7 +139,9 @@ export function EncryptionSection() {
             className={field}
           />
 
-          <button type="submit" className={`block ${primary}`} disabled={busy || first === ""}>
+          <button type="submit" className={`flex items-center gap-1.5 ${primary}`} disabled={busy || first === ""}>
+            <Icon name="unlock" />
+
             {busy ? t("crypto.working") : t("crypto.unlock")}
           </button>
         </form>

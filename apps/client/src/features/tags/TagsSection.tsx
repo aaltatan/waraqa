@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
+import { Icon } from "../../lib/Icon";
 import { onChange } from "../../lib/events";
 import { useT } from "../settings/settings";
 import { deleteTag, listTags, renameTag, type Tag } from "./tags";
@@ -47,11 +48,14 @@ export function TagsSection() {
             />
 
             <ConfirmButton
-              className="rounded px-2 py-1 hover:bg-gray-200"
-              confirmLabel={t("manager.confirm")}
+              className="rounded p-1.5 hover:bg-gray-200"
+              label={t("settings.deleteTag")}
+              title={t("confirm.deleteTag.title", { name: tag.name })}
+              message={t("confirm.deleteTag.message")}
+              action={t("confirm.delete")}
               onConfirm={() => void deleteTag(tag.id)}
             >
-              {t("settings.deleteTag")}
+              <Icon name="trash" className="size-4" />
             </ConfirmButton>
           </li>
         ))}

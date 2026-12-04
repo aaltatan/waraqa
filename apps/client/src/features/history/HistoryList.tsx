@@ -3,6 +3,7 @@ import { onChange } from "../../lib/events";
 import { previewLines, titleFromText, updateNote } from "../notes/notes";
 import { useSettings, useT } from "../settings/settings";
 import { keepVersion, listVersions, type Version } from "./history";
+import { Icon } from "../../lib/Icon";
 
 /** In the note menu: earlier versions of the body, newest first, each with Restore. */
 export function HistoryList({ noteId, onRestored }: { noteId: string; onRestored: () => void }) {
@@ -49,8 +50,10 @@ export function HistoryList({ noteId, onRestored }: { noteId: string; onRestored
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+        className="inline-flex items-center gap-1 rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
       >
+        <Icon name="history" />
+
         {t("history.title")}
       </button>
 
@@ -66,8 +69,10 @@ export function HistoryList({ noteId, onRestored }: { noteId: string; onRestored
                 <button
                   type="button"
                   onClick={() => void restore(v)}
-                  className="rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
+                  className="inline-flex items-center gap-1 rounded bg-black/10 px-2 py-0.5 hover:bg-black/20"
                 >
+                  <Icon name="restore" />
+
                   {t("history.restore")}
                 </button>
               </div>

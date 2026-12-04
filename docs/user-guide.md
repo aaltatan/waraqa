@@ -23,7 +23,15 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   heading, highlight, text color, lists, checklist and link.
 - **Groups:** create them in the manager, put notes in them, and use **Show only this group on
   desktop** (or tray → Show group) to see one group at a time.
-- **Trash:** trashed notes can be restored or deleted forever from **Trash** in the manager.
+- **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop, and pressing it again brings
+  them back. If no notes are on the desktop, it opens the Notes Manager instead, so you can pick
+  one (click a card to put it on the desktop).
+- **Trash and deleting:** **Move to trash** (the trash icon on a card or in the note menu) is
+  always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
+  undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
+  first opens a box that says exactly what will happen; nothing is deleted until you press its
+  red button. Esc or **Cancel** backs out.
+- Buttons on note cards are icons; hold the mouse over one to see what it does.
 - **Find notes:** the box above the cards searches titles and text as you type (Arabic too:
   أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or "with reminder", and
   the sort order (last edited, created, title, color). Pinned notes always come first.

@@ -1,4 +1,5 @@
 import { ConfirmButton } from "../../lib/ConfirmButton";
+import { Icon } from "../../lib/Icon";
 import { useSettings, useT, type Template } from "../settings/settings";
 import { deleteTemplate } from "./templates";
 
@@ -58,11 +59,14 @@ export function TemplatesSection() {
             </span>
 
             <ConfirmButton
-              className="rounded px-2 py-1 hover:bg-gray-200"
-              confirmLabel={t("manager.confirm")}
+              className="rounded p-1.5 hover:bg-gray-200"
+              label={t("template.delete")}
+              title={t("confirm.deleteTemplate.title", { name: x.name })}
+              message={t("confirm.deleteTemplate.message")}
+              action={t("confirm.delete")}
               onConfirm={() => void deleteTemplate(x.id)}
             >
-              {t("template.delete")}
+              <Icon name="trash" className="size-4" />
             </ConfirmButton>
           </li>
         ))}

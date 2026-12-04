@@ -245,10 +245,14 @@ export default function MobileApp() {
 
         {screen.kind === "trash" && trashed.length > 0 && (
           <ConfirmButton
-            className="rounded px-3 py-2 text-sm active:bg-gray-200"
-            confirmLabel={t("manager.confirm")}
+            className="inline-flex items-center gap-1.5 rounded px-3 py-2 text-sm text-red-700 active:bg-gray-200"
+            title={t("confirm.emptyTrash.title")}
+            message={t("confirm.emptyTrash.message", { count: trashed.length })}
+            action={t("manager.emptyTrash")}
             onConfirm={() => void emptyTrash()}
           >
+            <Icon name="trash" className="size-4" />
+
             {t("manager.emptyTrash")}
           </ConfirmButton>
         )}
@@ -425,6 +429,8 @@ function Drawer(props: {
         }}
       >
         <button type="button" className={item(isGroup(undefined))} onClick={() => props.onPick({ kind: "notes" })}>
+          <Icon name="note" className="size-4" />
+
           <span className="flex-1">{t("manager.allNotes")}</span>
 
           <span className="text-gray-500">{props.notes.length}</span>
@@ -435,6 +441,8 @@ function Drawer(props: {
           className={item(isGroup(null))}
           onClick={() => props.onPick({ kind: "notes", group: null })}
         >
+          <Icon name="inbox" className="size-4" />
+
           <span className="flex-1">{t("manager.ungrouped")}</span>
 
           <span className="text-gray-500">{props.notes.filter((n) => n.group_id === null).length}</span>
@@ -449,10 +457,9 @@ function Drawer(props: {
             className={item(isGroup(g.id))}
             onClick={() => props.onPick({ kind: "notes", group: g.id })}
           >
-            <span
-              className="size-3 shrink-0 rounded-full border border-black/20"
-              style={{ backgroundColor: colorHex(g.color, dark) }}
-            />
+            <span style={{ color: colorHex(g.color, dark) }}>
+              <Icon name="folder" className="size-4" />
+            </span>
 
             <span dir="auto" className="flex-1 truncate">
               {g.name}
@@ -464,7 +471,9 @@ function Drawer(props: {
 
         {newGroup === null ? (
           <button type="button" className={`${item(false)} text-gray-600`} onClick={() => setNewGroup("")}>
-            + {t("manager.newGroup")}
+            <Icon name="plus" className="size-4" />
+
+            {t("manager.newGroup")}
           </button>
         ) : (
           <form
@@ -497,6 +506,8 @@ function Drawer(props: {
             className={item(screen.kind === "archive")}
             onClick={() => props.onPick({ kind: "archive" })}
           >
+            <Icon name="archive" className="size-4" />
+
             <span className="flex-1">{t("manager.archive")}</span>
 
             <span className="text-gray-500">{props.archiveCount}</span>
@@ -507,6 +518,8 @@ function Drawer(props: {
             className={item(screen.kind === "trash")}
             onClick={() => props.onPick({ kind: "trash" })}
           >
+            <Icon name="trash" className="size-4" />
+
             <span className="flex-1">{t("manager.trash")}</span>
 
             <span className="text-gray-500">{props.trashCount}</span>
@@ -517,6 +530,8 @@ function Drawer(props: {
             className={item(screen.kind === "settings")}
             onClick={() => props.onPick({ kind: "settings" })}
           >
+            <Icon name="settings" className="size-4" />
+
             {t("manager.settings")}
           </button>
 
@@ -597,17 +612,23 @@ function Cards({
               <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
                 <button
                   type="button"
-                  className="rounded px-2 py-1 active:bg-black/10"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 active:bg-black/10"
                   onClick={() => void updateNote(note.id, { trashed_at: null })}
                 >
+                  <Icon name="restore" className="size-4" />
+
                   {t("manager.restore")}
                 </button>
 
                 <ConfirmButton
-                  className="rounded px-2 py-1 active:bg-black/10"
-                  confirmLabel={t("manager.confirm")}
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 active:bg-black/10"
+                  title={t("confirm.deleteNote.title")}
+                  message={t("confirm.deleteNote.message")}
+                  action={t("manager.deleteForever")}
                   onConfirm={() => void deleteNoteForever(note.id)}
                 >
+                  <Icon name="trash" className="size-4" />
+
                   {t("manager.deleteForever")}
                 </ConfirmButton>
               </div>
@@ -683,7 +704,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
             onClose();
           }}
         >
-          <Icon name="back" className="size-5 rtl:-scale-x-100" />
+          <Icon name="back" className="size-5" />
         </button>
 
         <span dir="auto" className="flex-1 truncate font-semibold">
