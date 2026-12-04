@@ -4,15 +4,8 @@ import { titleFromText, updateNote, type Note } from "../features/notes/notes";
 import { useSettings } from "../features/settings/settings";
 import { translate } from "../i18n";
 import { debounce } from "../lib/debounce";
+import { parseContent } from "./content";
 import { noteExtensions } from "./extensions";
-
-function parseContent(json: string): object | undefined {
-  try {
-    return JSON.parse(json) as object;
-  } catch {
-    return undefined;
-  }
-}
 
 /** The TipTap editor for one note: saves edits (debounced) and shows bodies that arrive from sync. */
 export function useNoteEditor(note: Note) {
