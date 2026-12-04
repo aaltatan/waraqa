@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import {
-  currentMonitor,
-  getAllWindows,
-  getCurrentWindow,
-  LogicalSize,
-  PhysicalPosition,
-  PhysicalSize,
-} from "@tauri-apps/api/window";
+import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent } from "@tiptap/react";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import { archiveNote, openNote, trashNote } from "../../features/desktop/desktop";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
-import { snap } from "../../features/desktop/snap";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { getNote, type Note } from "../../features/notes/notes";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
@@ -26,40 +18,6 @@ import { NoteMenu } from "./NoteMenu";
 
 /** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
 const TITLE_H = 32;
-
-/** How close (logical px) a note has to be dropped to an edge to snap to it. */
-const SNAP_GAP = 12;
-
-/** Moves the window onto a nearby screen edge or another open note's edge. */
-async function snapWindow() {
-  const win = getCurrentWindow();
-
-  const monitor = await currentMonitor();
-
-  if (!monitor) {
-    return;
-  }
-
-  const rect = async (w: typeof win) => ({ ...(await w.outerPosition()), ...(await w.outerSize()) });
-
-  const others = [];
-
-  for (const w of await getAllWindows()) {
-    if (w.label !== win.label && w.label.startsWith("note-") && (await w.isVisible())) {
-      others.push(await rect(w));
-    }
-  }
-
-  const r = await rect(win);
-
-  const area = { ...monitor.workArea.position, ...monitor.workArea.size };
-
-  const to = snap(r, area, others, SNAP_GAP * monitor.scaleFactor);
-
-  if (to.x !== r.x || to.y !== r.y) {
-    await win.setPosition(new PhysicalPosition(to.x, to.y));
-  }
-}
 
 /** Loads the note, then renders it; closes the window if the note is gone or trashed. */
 export default function NoteWindow({ id }: { id: string }) {
@@ -132,24 +90,13 @@ function NoteView({ note }: { note: Note }) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    let moved = false;
-
     // Debounced geometry save; size is skipped while rolled so the row keeps the expanded size.
-    // shortcut: snapping runs once the window has been still for 300 ms (not live while dragging);
-    // hooking WM_MOVING in Rust would snap during the drag if that feels better.
-    const saveGeometry = (move: boolean) => {
-      moved ||= move;
-
+    // Snapping to edges happens in Rust while the note is dragged (src-tauri/src/snap.rs).
+    const saveGeometry = () => {
       clearTimeout(timer);
 
       timer = setTimeout(() => {
         void (async () => {
-          if (moved) {
-            moved = false;
-
-            await snapWindow();
-          }
-
           const pos = await win.outerPosition();
 
           const size = await win.innerSize();
@@ -170,8 +117,8 @@ function NoteView({ note }: { note: Note }) {
       });
 
     const unlisten = Promise.all([
-      win.onMoved(() => saveGeometry(true)),
-      win.onResized(() => saveGeometry(false)),
+      win.onMoved(saveGeometry),
+      win.onResized(saveGeometry),
       win.onFocusChanged(({ payload }) => {
         setFocused(payload);
 

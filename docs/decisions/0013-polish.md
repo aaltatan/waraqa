@@ -20,16 +20,17 @@ note windows to screen edges and to each other, printing, and Markdown export.
   new entity type. Downside: if two devices add a template at the same time, one device's list
   wins (noted as a `shortcut:` in `settings.ts`).
 - **Duplicate** (note menu) copies the body, look, group and tags. It is a normal new note.
-- **Snapping** (Windows): about 300 ms after a note stops moving, it jumps to a screen edge
-  (the work area, so not under the taskbar) or against another open note's side, when it's within
-  12 px (`features/desktop/snap.ts`, a pure function with tests). It doesn't snap while you're
-  still dragging, because that would need native window-message handling in Rust.
+- **Snapping** (Windows): while a note is dragged, it sticks to a screen edge (the work area, so
+  not under the taskbar) or against another open note's side, when it's within 12 px. Updated
+  after release 0.1.2: the first version snapped 300 ms after the drop and asked every window for
+  its position over IPC, which took seconds with hundreds of notes open. Now `src-tauri/src/snap.rs`
+  subclasses each note window and adjusts the rectangle in Windows' `WM_MOVING` message, like
+  Simple Sticky Notes. The few Win32 functions are declared by hand rather than adding a crate.
 - **Print** (Windows, note menu) prints the note window's own page; the title bar and
   formatting bar are hidden for print. Android's WebView can't print, so the button isn't there.
 - **Export** (note menu): **Markdown** (`features/notes/markdown.ts`: headings, bold, italic,
   strike, code, links, lists, checklists, quotes) or **plain text**, saved where you pick.
-  Note windows got `dialog:allow-save`, `fs:allow-write-text-file` and
-  `core:window:allow-set-position` (for snapping).
+  Note windows got `dialog:allow-save` and `fs:allow-write-text-file`.
 
 ## Consequences
 

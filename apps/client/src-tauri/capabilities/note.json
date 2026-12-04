@@ -16,7 +16,6 @@
     "sql:default",
     "sql:allow-execute",
     "core:window:allow-set-focus",
-    "core:window:allow-set-position",
     "dialog:allow-save",
     "fs:allow-write-text-file",
     "log:default"

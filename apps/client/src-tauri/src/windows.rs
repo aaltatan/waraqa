@@ -80,6 +80,14 @@ pub async fn open_note(
         .build()
         .map_err(|e| e.to_string())?;
 
+    // Subclassing has to happen on the thread that owns the window (the event loop).
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        let hwnd = hwnd.0 as isize;
+
+        let _ = window.run_on_main_thread(move || crate::snap::attach(hwnd));
+    }
+
     if let Some(g) = geometry {
         let (x, y) = clamp_to_monitors(&app, g.x, g.y, g.width);
 

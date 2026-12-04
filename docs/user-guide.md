@@ -13,8 +13,9 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
-- **Move** a note by dragging its title bar, **resize** from its edges. Drop it near a screen
-  edge or another note and it snaps into line. **Double-click** the title bar to roll it up to
+- **Move** a note by dragging its title bar, **resize** from its edges. While you drag, it sticks to a
+  screen edge or lines up beside, above or below another note once it comes within a few pixels
+  (keep dragging to pull it free). **Double-click** the title bar to roll it up to
   just the title, and again to unroll.
 - Title bar buttons: **☰** note menu (color, text color, font, size, opacity, group, reminder,
   checklist, duplicate, save as template, export as Markdown or text, print, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only

@@ -3,6 +3,8 @@ mod crypto;
 mod migrations;
 mod reminders;
 #[cfg(desktop)]
+mod snap;
+#[cfg(desktop)]
 mod windows;
 
 /// Passed by the autostart entry, so a login start stays in the tray instead of opening the manager.
