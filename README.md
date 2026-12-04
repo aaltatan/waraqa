@@ -51,6 +51,14 @@ Get both files from the **[latest release](https://github.com/aaltatan/waraqa/re
 "Windows protected your PC", because the installer isn't signed with a paid certificate: click
 **More info → Run anyway**. To update, run a newer installer; your notes stay.
 
+Or install with winget, which skips that warning (once the listing is approved):
+
+```powershell
+winget install aaltatan.Waraqa
+```
+
+Signing the installer is in progress: [code signing policy](docs/code-signing.md).
+
 **Android 7.0 or newer:** download `Waraqa_<version>.apk` on your phone and open it. Android asks
 once to allow installing apps from your browser or file manager; allow it, then tap **Install**.
 
@@ -85,6 +93,7 @@ new to the stack, read them in this order:
 | [Build the Android app](docs/install-android.md) | Set up Android tooling, build a signed APK and install it on your phone. |
 | [Development workflow](docs/development-workflow.md) | How work is done here: phases, branches, commits, checks, reviews, releases. |
 | [Google Drive setup](docs/google-drive-setup.md) | One-time registration of the app with Google, needed before sign-in works. |
+| [Code signing policy](docs/code-signing.md) | How releases get signed (SignPath), and the privacy statement. |
 | [Sync protocol](docs/sync-protocol.md) | How devices swap notes through Google Drive (technical). |
 | [Decisions (ADRs)](docs/decisions/README.md) | Why things are built the way they are. |
 | [CLAUDE.md](CLAUDE.md) | The full product spec and rules. Claude Code reads it automatically. |

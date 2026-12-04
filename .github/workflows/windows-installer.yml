@@ -1,0 +1,61 @@
+# Builds the Windows installer on GitHub's machines, so SignPath can sign it (it only signs
+# what an automated build made from this repository). See docs/code-signing.md.
+name: Windows installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/client/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/client/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/client
+
+      - run: pnpm tauri build --bundles nsis
+        working-directory: apps/client
+        env:
+          # The Google sign-in values that live in src-tauri/.env on a developer's PC.
+          WARAQA_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.WARAQA_GOOGLE_DESKTOP_CLIENT_ID }}
+          WARAQA_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.WARAQA_GOOGLE_DESKTOP_CLIENT_SECRET }}
+
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: windows-installer
+          path: apps/client/src-tauri/target/release/bundle/nsis/*.exe
+
+      # Once SignPath approves the project, add their signing step here (it takes the artifact
+      # above and returns the signed installer). Their setup page gives the exact values:
+      # - uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+      #     organization-id: <from SignPath>
+      #     project-slug: waraqa
+      #     signing-policy-slug: release-signing
+      #     github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      #     wait-for-completion: true
+      #     output-artifact-directory: signed

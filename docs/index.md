@@ -17,7 +17,8 @@ Both files are on the [latest release](https://github.com/aaltatan/waraqa/releas
 
 - **Windows 10 or 11:** download `Waraqa_<version>_x64-setup.exe` and run it. Windows may show
   "Windows protected your PC" because the installer isn't signed with a paid certificate: click
-  **More info → Run anyway**.
+  **More info → Run anyway**. Or run `winget install aaltatan.Waraqa` in PowerShell, which skips
+  the warning (once the winget listing is approved). See the [code signing policy](code-signing.md).
 - **Android 7.0 or newer:** download `Waraqa_<version>.apk` on the phone and open it. Android asks
   once to allow installing apps from your browser or file manager; allow it, then tap **Install**.
 

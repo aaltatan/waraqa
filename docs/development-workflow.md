@@ -127,3 +127,15 @@ Remove-Item "Waraqa_$v.apk"
 
 `--generate-notes` lists the commits since the last release; edit the text on GitHub afterwards
 if you like. The documentation site updates by itself whenever `docs/` changes on `main`.
+
+5. Update the winget listing, so `winget upgrade` finds the new version. Microsoft's
+   `wingetcreate` tool does it in one command (install it once with
+   `winget install Microsoft.WingetCreate`), and it opens the pull request for you:
+
+```powershell
+wingetcreate update aaltatan.Waraqa --version $v --urls "https://github.com/aaltatan/waraqa/releases/download/v$v/Waraqa_${v}_x64-setup.exe" --submit
+```
+
+Pushing a `v*` tag also starts the **Windows installer** workflow on GitHub (Actions tab), which
+builds the installer on GitHub's machines. Once SignPath has approved the project, that build is
+the one that gets signed ([code signing policy](code-signing.md)).
