@@ -65,15 +65,20 @@ export function hideAll() {
   return invoke("hide_notes");
 }
 
-/** The show/hide-all hotkey. Returns false when there was nothing on the desktop to show or hide. */
-export async function toggleAll(): Promise<boolean> {
+/**
+ * The show/hide-all hotkey: hides the notes on the desktop, or brings them back. When no note was
+ * on the desktop, it shows every note (in the shown group).
+ */
+export async function toggleAll() {
   if (await invoke<boolean>("any_note_shown")) {
     await hideAll();
 
-    return true;
+    return;
   }
 
-  return (await restoreVisible()) > 0;
+  if ((await restoreVisible()) === 0) {
+    await showAll();
+  }
 }
 
 export function bringToFront() {

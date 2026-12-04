@@ -24,8 +24,9 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Groups:** create them in the manager, put notes in them, and use **Show only this group on
   desktop** (or tray → Show group) to see one group at a time.
 - **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop, and pressing it again brings
-  them back. If no notes are on the desktop, it opens the Notes Manager instead, so you can pick
-  one (click a card to put it on the desktop).
+  them back. If no notes are on the desktop, it puts every note on the desktop (only the shown
+  group's notes, if you chose one with **Show only this group on desktop**). With hundreds of
+  notes that's hundreds of windows, so showing one group at a time is lighter.
 - **Trash and deleting:** **Move to trash** (the trash icon on a card or in the note menu) is
   always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
