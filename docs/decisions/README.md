@@ -1,6 +1,7 @@
 ---
 title: Decisions (ADRs)
 nav_order: 10
+nav_exclude: false
 ---
 
 # Architecture Decision Records

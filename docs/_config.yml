@@ -14,3 +14,9 @@ aux_links:
   "Download": "https://github.com/aaltatan/waraqa/releases/latest"
   "GitHub": "https://github.com/aaltatan/waraqa"
 footer_content: "Waraqa (ورقة) · <a href=\"https://github.com/aaltatan/waraqa\">source on GitHub</a>"
+# Individual ADRs are listed on the Decisions page, not in the sidebar.
+defaults:
+  - scope:
+      path: "decisions"
+    values:
+      nav_exclude: true
