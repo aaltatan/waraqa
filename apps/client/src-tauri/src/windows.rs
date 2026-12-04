@@ -21,7 +21,8 @@ const TITLE_H: f64 = 32.0;
 const PREFIX: &str = "note-";
 
 /// Serializes open_note: concurrent calls would both miss the existing-window check and open duplicates.
-static OPEN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+// Async lock: many notes open at once on startup, and waiting callers must not block runtime threads.
+static OPEN_LOCK: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
 
 pub fn show_manager(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
@@ -55,7 +56,7 @@ pub async fn open_note(
 ) -> Result<(), String> {
     let label = format!("{PREFIX}{id}");
 
-    let _guard = OPEN_LOCK.lock().map_err(|e| e.to_string())?;
+    let _guard = OPEN_LOCK.lock().await;
 
     if let Some(window) = app.get_webview_window(&label) {
         window.show().map_err(|e| e.to_string())?;

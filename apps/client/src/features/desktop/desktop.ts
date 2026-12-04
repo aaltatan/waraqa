@@ -1,47 +1,45 @@
 import { invoke } from "@tauri-apps/api/core";
-import { z } from "zod";
 import { execute, select } from "../../db";
 import { createNote, listNotes, updateNote } from "../notes/notes";
 import { saveDevice, useSettings, type Template } from "../settings/settings";
 import { fromTemplate } from "../notes/templates";
-import { getWindow, setWindow } from "./noteWindows";
+import { getWindow, setWindow, WindowRow } from "./noteWindows";
 
 /** Shows the note on this desktop (creating its window if needed) and remembers it as visible. */
 export async function openNote(id: string) {
   await setWindow(id, { visible: true });
 
-  const w = await getWindow(id);
+  await openWindow(id, await getWindow(id));
+}
 
+function openWindow(id: string, w: WindowRow | null) {
   const geometry =
     w && w.x !== null && w.y !== null && w.width !== null && w.height !== null
       ? { x: w.x, y: w.y, width: w.width, height: w.height, always_on_top: w.always_on_top, rolled_up: w.rolled_up }
       : null;
 
-  await invoke("open_note", { id, geometry });
+  return invoke("open_note", { id, geometry });
 }
 
 function visibleGroup() {
   return useSettings.getState().device.visibleGroup;
 }
 
-const IdRow = z.object({ id: z.string() });
-
 /**
  * Opens every note marked visible on this device, limited to the group shown on the desktop.
  * Returns how many there were.
  */
 export async function restoreVisible(): Promise<number> {
+  // One query for all windows (already marked visible), then request them all at once instead of one by one.
   const rows = await select(
-    IdRow,
-    `SELECT n.id FROM notes n JOIN note_windows w ON w.note_id = n.id
+    WindowRow,
+    `SELECT w.* FROM notes n JOIN note_windows w ON w.note_id = n.id
      WHERE w.visible = 1 AND n.trashed_at IS NULL AND n.archived_at IS NULL AND ($1 IS NULL OR n.group_id = $1)
      ORDER BY n.created_at`,
     [visibleGroup()],
   );
 
-  for (const row of rows) {
-    await openNote(row.id);
-  }
+  await Promise.all(rows.map((w) => openWindow(w.note_id, w)));
 
   return rows.length;
 }
