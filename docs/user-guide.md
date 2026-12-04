@@ -22,17 +22,26 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   takes it off the desktop; the note stays in the manager.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link.
-- **Groups:** create them in the manager and put notes in them. Clicking a group in the manager's
+- **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
+  with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
+  at the end.
+- **Fonts:** besides the Windows fonts, the font list has **JetBrains Mono** and **MesloLGM Nerd
+  Font**, which come with the app, so they look the same on Android. JetBrains Mono is the
+  default for new notes; updating to this version also switched every existing note and
+  template to it (pick another font per note in **☰**, or the default in Settings).
+- Each note has a thin border, so notes of the same color stay apart side by side.
+- **Groups:** right-click the manager's sidebar and pick **New group** to create one; right-click a
+  group to **Rename** or **Delete** it. Put notes in them. Clicking a group in the manager's
   sidebar also makes it the group on the desktop (marked with an eye): its notes show, other
-  groups' notes leave the desktop. **All notes** brings every group back. Tray → Show group does
-  the same. To move a note to another group, drag its card onto that group (or onto **No group**)
-  in the sidebar.
+  groups' notes leave the desktop. **All notes** in the sidebar only lists every note; it doesn't
+  open any on the desktop. To put every group back on the desktop, use Tray → Show group → All
+  notes. To move a note to another group, drag its card onto that group (or onto **No group**)
+  in the sidebar, or pick it in the note menu. A card shows its group as a small label at the top.
 - **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop, and pressing it again brings
   them back. If no notes are on the desktop, it puts all the notes of the
-  group you picked in the sidebar on the desktop (every note, under **All notes**). With hundreds
+  group shown on the desktop there (every note, if that's **All notes**). With hundreds
   of notes that's hundreds of windows, so working one group at a time is lighter.
-- **Trash and deleting:** **Move to trash** (the trash icon on a card or in the note menu) is
-  always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
+- **Trash and deleting:** **Move to trash** (right-click a card, or the note menu) is always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
   first opens a box that says exactly what will happen; nothing is deleted until you press its
   red button. Esc or **Cancel** backs out.

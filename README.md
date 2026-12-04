@@ -25,7 +25,8 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Reminders ring as phone notifications even when the app is closed.
 
 **Everywhere**
-- Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links.
+- Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links,
+  tables (type `+---+---+` and Enter), and bundled JetBrains Mono and MesloLGM Nerd Font.
 - Checklists, and "turn this note into a checklist" and back.
 - Arabic and English side by side: each paragraph takes its own direction, and the whole app
   is available in English or العربية.

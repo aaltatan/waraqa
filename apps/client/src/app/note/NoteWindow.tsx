@@ -234,8 +234,13 @@ function NoteView({ note }: { note: Note }) {
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden rounded-md print:h-auto print:overflow-visible"
-      style={{ backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`, color: textColor }}
+      className="flex h-full flex-col overflow-hidden rounded-md print:h-auto print:overflow-visible print:border-0"
+      style={{
+        backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`,
+        color: textColor,
+        // Keeps notes of the same color apart when they sit side by side.
+        border: `1px solid color-mix(in srgb, ${textColor} 25%, transparent)`,
+      }}
     >
       <div
         className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none print:hidden"

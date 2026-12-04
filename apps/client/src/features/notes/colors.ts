@@ -59,6 +59,17 @@ export function readableTextColor(background: string): string {
   return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? DARK : LIGHT;
 }
 
-export const FONTS = ["Segoe UI", "Tahoma", "Arial", "Times New Roman", "Courier New", "Segoe Print", "Comic Sans MS"];
+// The last two are bundled with the app (index.css), so they also work on Android.
+export const FONTS = [
+  "Segoe UI",
+  "Tahoma",
+  "Arial",
+  "Times New Roman",
+  "Courier New",
+  "Segoe Print",
+  "Comic Sans MS",
+  "JetBrains Mono",
+  "MesloLGM Nerd Font",
+];
 
 export const FONT_SIZES = [11, 12, 13, 14, 16, 18, 20, 24, 28];

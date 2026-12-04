@@ -26,7 +26,7 @@ export const Prefs = z.object({
   language: z.enum(["en", "ar"]).catch("en"),
   theme: z.enum(["system", "light", "dark"]).catch("system"),
   noteColor: z.string().catch("yellow"),
-  noteFontFamily: z.string().catch("Segoe UI"),
+  noteFontFamily: z.string().catch("JetBrains Mono"),
   noteFontSize: z.number().catch(14),
   // shortcut: one synced field for the whole list, so templates added on two devices at the same
   // time keep only one device's list; give templates their own entity if that starts to matter.

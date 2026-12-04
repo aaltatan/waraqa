@@ -19,7 +19,8 @@ import { useSettings, useT } from "../../features/settings/settings";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
 import { TagChips } from "../../features/tags/TagEditor";
 import type { Tag } from "../../features/tags/tags";
-import { ConfirmButton } from "../../lib/ConfirmButton";
+import { ConfirmButton, useConfirm } from "../../lib/ConfirmButton";
+import { useContextMenu, type MenuItem } from "../../lib/ContextMenu";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
@@ -71,6 +72,37 @@ export default function Manager() {
 
   const [newGroupName, setNewGroupName] = useState<string | null>(null);
 
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+
+  const menu = useContextMenu();
+
+  const confirm = useConfirm();
+
+  const newGroupItem: MenuItem = { label: t("manager.newGroup"), icon: "plus", onSelect: () => setNewGroupName("") };
+
+  const groupMenu = (g: Group): MenuItem[] => [
+    newGroupItem,
+    { label: t("manager.rename"), icon: "edit", onSelect: () => setRenaming({ id: g.id, name: g.name }) },
+    {
+      label: t("manager.deleteGroup"),
+      icon: "trash",
+      danger: true,
+      onSelect: () =>
+        confirm.ask({
+          title: t("confirm.deleteGroup.title", { name: g.name }),
+          message: t("confirm.deleteGroup.message"),
+          action: t("manager.deleteGroup"),
+          onConfirm: () => {
+            if (visibleGroup === g.id) {
+              void showGroup(null);
+            }
+
+            void deleteGroup(g.id).then(() => isNotes(g.id) && setView({ kind: "notes" }));
+          },
+        }),
+    },
+  ];
+
   const list = useNoteList();
 
   const active = notes.filter((n) => n.trashed_at === null && n.archived_at === null);
@@ -116,19 +148,23 @@ export default function Manager() {
 
   const dropRing = (groupId: string | null) => (dropTarget === (groupId ?? "") ? "ring-2 ring-gray-900" : "");
 
-  // Like Simple Sticky Notes: picking a group (or All notes) also puts that group on the desktop.
-  const pickGroup = (group: string | undefined) => {
+  // Like Simple Sticky Notes: picking a group also puts that group on the desktop.
+  // All notes only filters the list; the tray's Show group ▸ All notes widens the desktop.
+  const pickGroup = (group: string) => {
     setView({ kind: "notes", group });
 
-    if ((group ?? null) !== visibleGroup) {
-      void showGroup(group ?? null);
+    if (group !== visibleGroup) {
+      void showGroup(group);
     }
   };
 
   return (
     <div className="flex h-full bg-gray-50 font-sans text-sm text-gray-900">
-      <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3">
-        <button type="button" className={navItem(isNotes(undefined))} onClick={() => pickGroup(undefined)}>
+      <nav
+        className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3"
+        onContextMenu={(e) => menu.open(e, [newGroupItem])}
+      >
+        <button type="button" className={navItem(isNotes(undefined))} onClick={() => setView({ kind: "notes" })}>
           <Icon name="note" />
 
           <span className="flex-1">{t("manager.allNotes")}</span>
@@ -151,37 +187,57 @@ export default function Manager() {
 
         <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-gray-500">{t("manager.groups")}</h2>
 
-        {groups.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            className={`${navItem(isNotes(g.id))} ${dropRing(g.id)}`}
-            onClick={() => pickGroup(g.id)}
-            {...dropInto(g.id)}
-          >
-            <span style={{ color: colorHex(g.color, dark) }}>
-              <Icon name="folder" />
-            </span>
+        {groups.map((g) =>
+          renaming?.id === g.id ? (
+            <form
+              key={g.id}
+              onSubmit={(e) => {
+                e.preventDefault();
 
-            <span className="flex-1 truncate">{g.name}</span>
+                if (renaming.name.trim()) {
+                  void renameGroup(g.id, renaming.name.trim());
+                }
 
-            {visibleGroup === g.id && (
-              <span title={t("manager.shownOnDesktop")} aria-label={t("manager.shownOnDesktop")}>
-                <Icon name="eye" />
+                setRenaming(null);
+              }}
+            >
+              <input
+                autoFocus
+                dir="auto"
+                value={renaming.name}
+                onChange={(e) => setRenaming({ id: g.id, name: e.target.value })}
+                onBlur={() => setRenaming(null)}
+                onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                className="w-full rounded border border-gray-300 bg-white px-2 py-1"
+              />
+            </form>
+          ) : (
+            <button
+              key={g.id}
+              type="button"
+              className={`${navItem(isNotes(g.id))} ${dropRing(g.id)}`}
+              onClick={() => pickGroup(g.id)}
+              onContextMenu={(e) => menu.open(e, groupMenu(g))}
+              {...dropInto(g.id)}
+            >
+              <span style={{ color: colorHex(g.color, dark) }}>
+                <Icon name="folder" />
               </span>
-            )}
 
-            <span className="text-gray-500">{active.filter((n) => n.group_id === g.id).length}</span>
-          </button>
-        ))}
+              <span className="flex-1 truncate">{g.name}</span>
 
-        {newGroupName === null ? (
-          <button type="button" className={`${navItem(false)} text-gray-600`} onClick={() => setNewGroupName("")}>
-            <Icon name="plus" />
+              {visibleGroup === g.id && (
+                <span title={t("manager.shownOnDesktop")} aria-label={t("manager.shownOnDesktop")}>
+                  <Icon name="eye" />
+                </span>
+              )}
 
-            {t("manager.newGroup")}
-          </button>
-        ) : (
+              <span className="text-gray-500">{active.filter((n) => n.group_id === g.id).length}</span>
+            </button>
+          ),
+        )}
+
+        {newGroupName !== null && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -297,10 +353,13 @@ export default function Manager() {
             empty={filtered ? t("search.none") : t("manager.empty")}
             filterBar={filterBar}
             cards={cards}
-            shownOnDesktop={visibleGroup}
           />
         )}
       </main>
+
+      {menu.element}
+
+      {confirm.element}
     </div>
   );
 }
@@ -312,75 +371,19 @@ function GroupNotes(props: {
   empty: string;
   filterBar: ReactNode;
   cards: CardContext;
-  shownOnDesktop: string | null;
 }) {
   const t = useT();
 
   const { group } = props;
-
-  const [renaming, setRenaming] = useState<string | null>(null);
 
   const title = group ? group.name : props.groupFilter === null ? t("manager.ungrouped") : t("manager.allNotes");
 
   return (
     <>
       <header className="mb-4 flex flex-wrap items-center gap-2">
-        {renaming !== null && group ? (
-          <form
-            className="flex-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-
-              if (renaming.trim()) {
-                void renameGroup(group.id, renaming.trim());
-              }
-
-              setRenaming(null);
-            }}
-          >
-            <input
-              autoFocus
-              dir="auto"
-              value={renaming}
-              onChange={(e) => setRenaming(e.target.value)}
-              onBlur={() => setRenaming(null)}
-              onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
-              className="rounded border border-gray-300 bg-white px-2 py-1 text-xl font-semibold"
-            />
-          </form>
-        ) : (
-          <h1 dir="auto" className="flex-1 truncate text-xl font-semibold">
-            {title}
-          </h1>
-        )}
-
-        {group && (
-          <>
-            <button type="button" className={button} onClick={() => setRenaming(group.name)}>
-              <Icon name="edit" />
-
-              {t("manager.rename")}
-            </button>
-
-            <ConfirmButton
-              className={`${button} text-red-700`}
-              title={t("confirm.deleteGroup.title", { name: group.name })}
-              message={t("confirm.deleteGroup.message")}
-              action={t("manager.deleteGroup")}
-              onConfirm={() => {
-                if (props.shownOnDesktop === group.id) {
-                  void showGroup(null);
-                }
-
-                void deleteGroup(group.id).then(() => setView({ kind: "notes" }));
-              }}
-            >
-              <Icon name="trash" />
-
-              {t("manager.deleteGroup")}
-            </ConfirmButton>
-          </>
-        )}
+        <h1 dir="auto" className="flex-1 truncate text-xl font-semibold">
+          {title}
+        </h1>
 
         <TemplatePicker
           className="rounded border border-gray-300 bg-white px-2 py-1.5"
@@ -423,6 +426,37 @@ function NoteGrid({
 
   const dark = useSettings((s) => s.dark);
 
+  const menu = useContextMenu();
+
+  const confirm = useConfirm();
+
+  const deleteItem = (note: Note): MenuItem =>
+    trash
+      ? {
+          label: t("manager.deleteForever"),
+          icon: "trash",
+          danger: true,
+          onSelect: () =>
+            confirm.ask({
+              title: t("confirm.deleteNote.title"),
+              message: t("confirm.deleteNote.message"),
+              action: t("manager.deleteForever"),
+              onConfirm: () => void deleteNoteForever(note.id),
+            }),
+        }
+      : {
+          label: t("note.trash"),
+          icon: "trash",
+          danger: true,
+          onSelect: () =>
+            confirm.ask({
+              title: t("confirm.trashNote.title"),
+              message: t("confirm.trashNote.message"),
+              action: t("note.trash"),
+              onConfirm: () => void trashNote(note.id),
+            }),
+        };
+
   if (notes.length === 0) {
     return <p className="text-gray-500">{empty}</p>;
   }
@@ -432,61 +466,74 @@ function NoteGrid({
   const cardButton = "rounded p-1 hover:bg-black/10";
 
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
-      {notes.map((note) => {
-        const background = colorHex(note.color, dark);
+    <>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+        {notes.map((note) => {
+          const background = colorHex(note.color, dark);
 
-        return (
-          <li
-            key={note.id}
-            // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
-            draggable={mode === "notes"}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(NOTE_DRAG, note.id);
+          const groupName = groups.find((g) => g.id === note.group_id)?.name;
 
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10"
-            style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
-          >
-            <button
-              type="button"
-              // Archived and trashed notes can't go on the desktop until they're taken out.
-              disabled={mode !== "notes"}
-              title={mode === "notes" ? t("manager.open") : undefined}
-              onClick={() => void openNote(note.id)}
-              className="flex min-h-0 flex-1 flex-col p-3 text-start enabled:hover:bg-black/5"
+          return (
+            <li
+              key={note.id}
+              // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
+              draggable={mode === "notes"}
+              onContextMenu={(e) => menu.open(e, [deleteItem(note)])}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(NOTE_DRAG, note.id);
+
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10"
+              style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
-              <span className="flex w-full items-center gap-1">
-                {note.pinned === 1 && (
-                  <span title={t("note.pinned")} aria-label={t("note.pinned")}>
-                    <Icon name="pin" className="size-3.5 shrink-0" />
-                  </span>
-                )}
+              <button
+                type="button"
+                // Archived and trashed notes can't go on the desktop until they're taken out.
+                disabled={mode !== "notes"}
+                title={mode === "notes" ? t("manager.open") : undefined}
+                onClick={() => void openNote(note.id)}
+                className="flex min-h-0 flex-1 flex-col p-3 text-start enabled:hover:bg-black/5"
+              >
+                <span className="flex w-full items-center gap-1">
+                  {note.pinned === 1 && (
+                    <span title={t("note.pinned")} aria-label={t("note.pinned")}>
+                      <Icon name="pin" className="size-3.5 shrink-0" />
+                    </span>
+                  )}
 
-                <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
-                  {note.title || t("note.untitled")}
+                  <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
+                    {note.title || t("note.untitled")}
+                  </span>
+
+                  {groupName && (
+                    <span
+                      dir="auto"
+                      title={t("note.group")}
+                      className="max-w-20 shrink-0 truncate rounded bg-black/10 px-1 text-[0.7rem]"
+                    >
+                      {groupName}
+                    </span>
+                  )}
                 </span>
-              </span>
 
-              <span className="mt-1 w-full text-xs opacity-80">
-                {previewLines(note.content_text).map((line, i) => (
-                  <span key={i} dir="auto" className="block truncate">
-                    {line}
-                  </span>
-                ))}
-              </span>
+                <span className="mt-1 w-full text-xs opacity-80">
+                  {previewLines(note.content_text).map((line, i) => (
+                    <span key={i} dir="auto" className="block truncate">
+                      {line}
+                    </span>
+                  ))}
+                </span>
 
-              <span className="mt-auto pt-1">
-                <TagChips ids={noteTags.get(note.id)} tags={tags} />
-              </span>
-            </button>
+                <span className="mt-auto pt-1">
+                  <TagChips ids={noteTags.get(note.id)} tags={tags} />
+                </span>
+              </button>
 
-            <div className="flex items-center gap-1 px-2 pb-2 text-xs">
-              <span className="flex-1 truncate opacity-60">{date.format(note.updated_at)}</span>
+              <div className="flex items-center gap-1 px-2 pb-2 text-xs">
+                <span className="flex-1 truncate opacity-60">{date.format(note.updated_at)}</span>
 
-              {trash ? (
-                <>
+                {trash ? (
                   <button
                     type="button"
                     className={cardButton}
@@ -496,61 +543,28 @@ function NoteGrid({
                   >
                     <Icon name="restore" className="size-4" />
                   </button>
+                ) : (
+                  mode === "archive" && (
+                    <button
+                      type="button"
+                      className={cardButton}
+                      title={t("note.unarchive")}
+                      aria-label={t("note.unarchive")}
+                      onClick={() => void updateNote(note.id, { archived_at: null })}
+                    >
+                      <Icon name="restore" className="size-4" />
+                    </button>
+                  )
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
 
-                  <ConfirmButton
-                    className={cardButton}
-                    label={t("manager.deleteForever")}
-                    title={t("confirm.deleteNote.title")}
-                    message={t("confirm.deleteNote.message")}
-                    action={t("manager.deleteForever")}
-                    onConfirm={() => void deleteNoteForever(note.id)}
-                  >
-                    <Icon name="trash" className="size-4" />
-                  </ConfirmButton>
-                </>
-              ) : mode === "archive" ? (
-                <button
-                  type="button"
-                  className={cardButton}
-                  title={t("note.unarchive")}
-                  aria-label={t("note.unarchive")}
-                  onClick={() => void updateNote(note.id, { archived_at: null })}
-                >
-                  <Icon name="restore" className="size-4" />
-                </button>
-              ) : (
-                <>
-                  <select
-                    aria-label={t("manager.moveTo")}
-                    title={t("manager.moveTo")}
-                    value={note.group_id ?? ""}
-                    onChange={(e) => void updateNote(note.id, { group_id: e.target.value || null })}
-                    className="max-w-20 rounded bg-white/50 text-xs text-black"
-                  >
-                    <option value="">{t("note.noGroup")}</option>
+      {menu.element}
 
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    className={cardButton}
-                    title={t("note.trash")}
-                    aria-label={t("note.trash")}
-                    onClick={() => void trashNote(note.id)}
-                  >
-                    <Icon name="trash" className="size-4" />
-                  </button>
-                </>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+      {confirm.element}
+    </>
   );
 }

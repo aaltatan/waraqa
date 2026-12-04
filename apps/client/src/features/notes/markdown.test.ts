@@ -41,6 +41,17 @@ describe("toMarkdown", () => {
     ).toBe("- [x] milk\n- [ ] bread\n\n1. one\n   - inner\n2. two\n");
   });
 
+  it("writes tables", () => {
+    const row = (cell: string, ...cells: string[]) => ({
+      type: "tableRow",
+      content: cells.map((c) => ({ type: cell, content: [p(text(c))] })),
+    });
+
+    expect(
+      toMarkdown(doc({ type: "table", content: [row("tableHeader", "a", "b"), row("tableCell", "1", "2")] })),
+    ).toBe("| a | b |\n| --- | --- |\n| 1 | 2 |\n");
+  });
+
   it("handles an empty note", () => {
     expect(toMarkdown(doc(p()))).toBe("\n");
   });

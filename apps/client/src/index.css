@@ -11,6 +11,48 @@ body {
   font-family: "Segoe UI", Tahoma, sans-serif;
 }
 
+/* Bundled note fonts (see assets/fonts/README.md). */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-Regular.ttf");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-Bold.ttf");
+  font-weight: bold;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-Italic.ttf");
+  font-style: italic;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/fonts/JetBrainsMono-BoldItalic.ttf");
+  font-weight: bold;
+  font-style: italic;
+}
+@font-face {
+  font-family: "MesloLGM Nerd Font";
+  src: url("./assets/fonts/MesloLGMNerdFont-Regular.ttf");
+}
+@font-face {
+  font-family: "MesloLGM Nerd Font";
+  src: url("./assets/fonts/MesloLGMNerdFont-Bold.ttf");
+  font-weight: bold;
+}
+@font-face {
+  font-family: "MesloLGM Nerd Font";
+  src: url("./assets/fonts/MesloLGMNerdFont-Italic.ttf");
+  font-style: italic;
+}
+@font-face {
+  font-family: "MesloLGM Nerd Font";
+  src: url("./assets/fonts/MesloLGMNerdFont-BoldItalic.ttf");
+  font-weight: bold;
+  font-style: italic;
+}
+
 /* Dark mode: the UI only uses white, black and the gray scale, so swapping those theme colors
    turns every screen dark without a dark: variant on each element. Note colors come from
    colorHex(color, dark). */
@@ -112,6 +154,28 @@ html.note body {
   font-size: 1.3em;
   font-weight: 700;
   margin: 0.3em 0 0.15em;
+}
+
+/* Tables (typed as +----+----+ then Enter). currentColor keeps the lines readable on any note color. */
+.ProseMirror table {
+  border-collapse: collapse;
+  margin: 0.3em 0;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  padding: 0.1em 0.4em;
+  vertical-align: top;
+  min-width: 2em;
+}
+
+.ProseMirror th {
+  font-weight: 700;
+}
+
+.ProseMirror .selectedCell {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .ProseMirror a {

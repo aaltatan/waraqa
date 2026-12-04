@@ -157,5 +157,25 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE local_revisions ADD COLUMN kind TEXT NOT NULL DEFAULT 'conflict';
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 5,
+        description: "JetBrains Mono as the note font",
+        sql: "
+            -- Plain table changes: the next sync round spots them and sends them to the other devices.
+            -- updated_at stays, so note lists keep their order.
+            UPDATE notes SET font_family = 'JetBrains Mono';
+
+            UPDATE settings SET value = json_set(
+                value,
+                '$.noteFontFamily', 'JetBrains Mono',
+                '$.templates', (
+                    SELECT json_group_array(json_set(t.value, '$.fontFamily', 'JetBrains Mono'))
+                    FROM json_each(settings.value, '$.templates') AS t
+                )
+            )
+            WHERE key = 'all';
+        ",
+        kind: MigrationKind::Up,
     }]
 }

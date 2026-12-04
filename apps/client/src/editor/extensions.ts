@@ -1,8 +1,10 @@
 import Highlight from "@tiptap/extension-highlight";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { TableKit } from "@tiptap/extension-table";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
+import { GridTable } from "./gridTable";
 
 /** Editor setup shared by every note. Paragraph direction comes from the editor's `textDirection: "auto"`. */
 export function noteExtensions(placeholder: () => string) {
@@ -15,5 +17,7 @@ export function noteExtensions(placeholder: () => string) {
     Color,
     Highlight.configure({ multicolor: true }),
     Placeholder.configure({ placeholder }),
+    TableKit.configure({ table: { resizable: false } }),
+    GridTable,
   ];
 }

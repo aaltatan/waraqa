@@ -33,7 +33,7 @@ same Google account. See the [user guide](user-guide.md) for everything else.
 
 - Notes as their own windows on the desktop: colors, fonts, transparency, always on top, roll up
   to the title bar, snap to screen edges and to each other.
-- Rich text and checklists, with each paragraph taking its own direction (Arabic or English).
+- Rich text, tables and checklists, with each paragraph taking its own direction (Arabic or English).
 - Groups (show one group on the desktop at a time), tags, pin, archive, trash.
 - Search that understands Arabic spelling variants (أحمد finds احمد, حليب finds والحليب).
 - Reminders, one-time or repeating, with snooze, on Windows and Android.

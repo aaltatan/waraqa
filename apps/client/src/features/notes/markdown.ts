@@ -89,6 +89,18 @@ function block(node: Node): string[] {
     case "horizontalRule":
       return ["---"];
 
+    case "table": {
+      // A cell's paragraphs join with <br>, since a Markdown table row is one line.
+      const rows = children.map(
+        (row) =>
+          "| " + (row.content ?? []).map((cell) => (cell.content ?? []).flatMap(block).join("<br>")).join(" | ") + " |",
+      );
+
+      const cols = children[0]?.content?.length ?? 0;
+
+      return [rows[0] ?? "", "|" + " --- |".repeat(cols), ...rows.slice(1)];
+    }
+
     default:
       return children.flatMap(block);
   }
