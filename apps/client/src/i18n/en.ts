@@ -116,8 +116,6 @@ export const en = {
   "manager.restore": "Restore",
   "manager.deleteForever": "Delete forever",
   "manager.emptyTrash": "Empty trash",
-  "manager.showGroup": "Show only this group on desktop",
-  "manager.showAllGroups": "Show all groups on desktop",
   "manager.shownOnDesktop": "Shown on desktop",
   "manager.rename": "Rename",
   "manager.deleteGroup": "Delete group",

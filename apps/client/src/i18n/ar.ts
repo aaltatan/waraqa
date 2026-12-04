@@ -118,8 +118,6 @@ export const ar: Record<keyof typeof en, string> = {
   "manager.restore": "استعادة",
   "manager.deleteForever": "حذف نهائي",
   "manager.emptyTrash": "إفراغ السلة",
-  "manager.showGroup": "إظهار هذه المجموعة فقط على سطح المكتب",
-  "manager.showAllGroups": "إظهار كل المجموعات على سطح المكتب",
   "manager.shownOnDesktop": "معروضة على سطح المكتب",
   "manager.rename": "إعادة تسمية",
   "manager.deleteGroup": "حذف المجموعة",

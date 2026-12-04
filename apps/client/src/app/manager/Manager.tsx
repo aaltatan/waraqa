@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
@@ -26,6 +26,9 @@ import { Icon } from "../../lib/Icon";
 import { setView, useManagerView } from "./view";
 
 const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
+
+/** Drag-and-drop type for a note card being dragged onto a group. */
+const NOTE_DRAG = "application/x-waraqa-note";
 
 const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
 
@@ -87,10 +90,45 @@ export default function Manager() {
 
   const isNotes = (group: string | null | undefined) => view.kind === "notes" && view.group === group;
 
+  // The group a note card is being dragged over: an id, or "" for No group.
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  /** Lets a sidebar entry take a dragged note card, moving the note into `groupId`. */
+  const dropInto = (groupId: string | null) => ({
+    onDragOver: (e: DragEvent) => {
+      if (e.dataTransfer.types.includes(NOTE_DRAG)) {
+        e.preventDefault();
+
+        setDropTarget(groupId ?? "");
+      }
+    },
+    onDragLeave: () => setDropTarget(null),
+    onDrop: (e: DragEvent) => {
+      setDropTarget(null);
+
+      const id = e.dataTransfer.getData(NOTE_DRAG);
+
+      if (id) {
+        void updateNote(id, { group_id: groupId });
+      }
+    },
+  });
+
+  const dropRing = (groupId: string | null) => (dropTarget === (groupId ?? "") ? "ring-2 ring-gray-900" : "");
+
+  // Like Simple Sticky Notes: picking a group (or All notes) also puts that group on the desktop.
+  const pickGroup = (group: string | undefined) => {
+    setView({ kind: "notes", group });
+
+    if ((group ?? null) !== visibleGroup) {
+      void showGroup(group ?? null);
+    }
+  };
+
   return (
     <div className="flex h-full bg-gray-50 font-sans text-sm text-gray-900">
       <nav className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3">
-        <button type="button" className={navItem(isNotes(undefined))} onClick={() => setView({ kind: "notes" })}>
+        <button type="button" className={navItem(isNotes(undefined))} onClick={() => pickGroup(undefined)}>
           <Icon name="note" />
 
           <span className="flex-1">{t("manager.allNotes")}</span>
@@ -100,8 +138,9 @@ export default function Manager() {
 
         <button
           type="button"
-          className={navItem(isNotes(null))}
+          className={`${navItem(isNotes(null))} ${dropRing(null)}`}
           onClick={() => setView({ kind: "notes", group: null })}
+          {...dropInto(null)}
         >
           <Icon name="inbox" />
 
@@ -116,8 +155,9 @@ export default function Manager() {
           <button
             key={g.id}
             type="button"
-            className={navItem(isNotes(g.id))}
-            onClick={() => setView({ kind: "notes", group: g.id })}
+            className={`${navItem(isNotes(g.id))} ${dropRing(g.id)}`}
+            onClick={() => pickGroup(g.id)}
+            {...dropInto(g.id)}
           >
             <span style={{ color: colorHex(g.color, dark) }}>
               <Icon name="folder" />
@@ -316,20 +356,6 @@ function GroupNotes(props: {
 
         {group && (
           <>
-            {props.shownOnDesktop === group.id ? (
-              <button type="button" className={button} onClick={() => void showGroup(null)}>
-                <Icon name="layers" />
-
-                {t("manager.showAllGroups")}
-              </button>
-            ) : (
-              <button type="button" className={button} onClick={() => void showGroup(group.id)}>
-                <Icon name="eye" />
-
-                {t("manager.showGroup")}
-              </button>
-            )}
-
             <button type="button" className={button} onClick={() => setRenaming(group.name)}>
               <Icon name="edit" />
 
@@ -354,14 +380,6 @@ function GroupNotes(props: {
               {t("manager.deleteGroup")}
             </ConfirmButton>
           </>
-        )}
-
-        {!group && props.groupFilter === undefined && props.shownOnDesktop !== null && (
-          <button type="button" className={button} onClick={() => void showGroup(null)}>
-            <Icon name="layers" />
-
-            {t("manager.showAllGroups")}
-          </button>
         )}
 
         <TemplatePicker
@@ -421,6 +439,13 @@ function NoteGrid({
         return (
           <li
             key={note.id}
+            // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
+            draggable={mode === "notes"}
+            onDragStart={(e) => {
+              e.dataTransfer.setData(NOTE_DRAG, note.id);
+
+              e.dataTransfer.effectAllowed = "move";
+            }}
             className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10"
             style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
           >

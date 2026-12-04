@@ -21,12 +21,15 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   takes it off the desktop; the note stays in the manager.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link.
-- **Groups:** create them in the manager, put notes in them, and use **Show only this group on
-  desktop** (or tray → Show group) to see one group at a time.
+- **Groups:** create them in the manager and put notes in them. Clicking a group in the manager's
+  sidebar also makes it the group on the desktop (marked with an eye): its notes show, other
+  groups' notes leave the desktop. **All notes** brings every group back. Tray → Show group does
+  the same. To move a note to another group, drag its card onto that group (or onto **No group**)
+  in the sidebar.
 - **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop, and pressing it again brings
-  them back. If no notes are on the desktop, it puts every note on the desktop (only the shown
-  group's notes, if you chose one with **Show only this group on desktop**). With hundreds of
-  notes that's hundreds of windows, so showing one group at a time is lighter.
+  them back. If no notes are on the desktop, it puts all the notes of the
+  group you picked in the sidebar on the desktop (every note, under **All notes**). With hundreds
+  of notes that's hundreds of windows, so working one group at a time is lighter.
 - **Trash and deleting:** **Move to trash** (the trash icon on a card or in the note menu) is
   always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
