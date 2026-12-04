@@ -17,7 +17,7 @@ Finish [Developer setup](developer-setup.md) (everything is already on this PC).
 ## 1. Build the installer
 
 ```powershell
-cd C:\Users\aaltt\dev\private\simple-sticky-notes\apps\client
+cd C:\Users\aaltt\dev\published\mobile\waraqa\apps\client
 ```
 
 ```powershell

@@ -111,7 +111,7 @@ sign the app (`gen/android/app/build.gradle.kts`, following the
 ## Part C: build the APK
 
 ```powershell
-cd C:\Users\aaltt\dev\private\simple-sticky-notes\apps\client
+cd C:\Users\aaltt\dev\published\mobile\waraqa\apps\client
 ```
 
 ```powershell

@@ -75,7 +75,7 @@ install.
 ## 7. Get the code and run it
 
 ```powershell
-cd C:\Users\aaltt\dev\private\simple-sticky-notes\apps\client
+cd C:\Users\aaltt\dev\published\mobile\waraqa\apps\client
 ```
 
 ```powershell
