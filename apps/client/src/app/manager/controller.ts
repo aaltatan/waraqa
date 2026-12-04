@@ -69,7 +69,12 @@ function applyLanguage() {
 function applyDeviceHotkeys() {
   return applyHotkeys(useSettings.getState().device.hotkeys, {
     newNote: desktop.newNote,
-    toggleAll: desktop.toggleAll,
+    // With no notes on the desktop, open the manager so the hotkey visibly does something.
+    toggleAll: async () => {
+      if (!(await desktop.toggleAll())) {
+        await actions.manager();
+      }
+    },
     bringToFront: desktop.bringToFront,
     manager: actions.manager,
   });

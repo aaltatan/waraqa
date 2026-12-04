@@ -26,8 +26,11 @@ function visibleGroup() {
 
 const IdRow = z.object({ id: z.string() });
 
-/** Opens every note marked visible on this device, limited to the group shown on the desktop. */
-export async function restoreVisible() {
+/**
+ * Opens every note marked visible on this device, limited to the group shown on the desktop.
+ * Returns how many there were.
+ */
+export async function restoreVisible(): Promise<number> {
   const rows = await select(
     IdRow,
     `SELECT n.id FROM notes n JOIN note_windows w ON w.note_id = n.id
@@ -39,6 +42,8 @@ export async function restoreVisible() {
   for (const row of rows) {
     await openNote(row.id);
   }
+
+  return rows.length;
 }
 
 /** Marks every note (in the shown group) visible and opens them all. */
@@ -60,15 +65,15 @@ export function hideAll() {
   return invoke("hide_notes");
 }
 
-/** The show/hide-all hotkey. */
-export async function toggleAll() {
+/** The show/hide-all hotkey. Returns false when there was nothing on the desktop to show or hide. */
+export async function toggleAll(): Promise<boolean> {
   if (await invoke<boolean>("any_note_shown")) {
     await hideAll();
 
-    return;
+    return true;
   }
 
-  await restoreVisible();
+  return (await restoreVisible()) > 0;
 }
 
 export function bringToFront() {
