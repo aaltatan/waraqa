@@ -1,3 +1,5 @@
+<img src="apps/client/src-tauri/icons/128x128.png" alt="" width="64" align="right">
+
 # Waraqa (ورقة)
 
 Sticky notes that float on your Windows desktop and sync to an Android phone through your own
