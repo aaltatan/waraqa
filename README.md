@@ -130,3 +130,8 @@ pnpm test; pnpm lint; pnpm typecheck
 Installers: [Build the Windows app](docs/install-desktop.md) and
 [Build the Android app](docs/install-android.md). Publishing a new version:
 [Development workflow → Releases](docs/development-workflow.md#releases).
+
+## License
+
+[MIT](LICENSE): free to use, change and share, including in other projects, as long as the
+copyright notice stays with it. No warranty.
