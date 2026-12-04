@@ -1,0 +1,29 @@
+# When a release is published, opens the pull request that adds its installer to winget, so
+# `winget upgrade` finds it. Needs the WINGET_TOKEN secret (see docs/development-workflow.md).
+# Only works once the first listing of aaltatan.Waraqa has been approved.
+name: winget
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: windows-latest
+    steps:
+      - name: Submit the new version to winget
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $v = $env:TAG.TrimStart('v')
+
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+
+          .\wingetcreate.exe update aaltatan.Waraqa --version $v `
+            --urls "https://github.com/aaltatan/waraqa/releases/download/v$v/Waraqa_${v}_x64-setup.exe" `
+            --submit --token $env:WINGET_TOKEN

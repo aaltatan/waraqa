@@ -128,9 +128,21 @@ Remove-Item "Waraqa_$v.apk"
 `--generate-notes` lists the commits since the last release; edit the text on GitHub afterwards
 if you like. The documentation site updates by itself whenever `docs/` changes on `main`.
 
-5. Update the winget listing, so `winget upgrade` finds the new version. Microsoft's
-   `wingetcreate` tool does it in one command (install it once with
-   `winget install Microsoft.WingetCreate`), and it opens the pull request for you:
+5. Nothing to do for winget: publishing the release starts the **winget** workflow on GitHub
+   (Actions tab), which opens the pull request that adds the new version to winget, so
+   `winget upgrade` finds it. Microsoft reviews it, usually within a few days.
+
+The winget workflow needs a GitHub token saved once as a repository secret, because it opens the
+pull request in your name:
+
+1. On GitHub: your picture → **Settings → Developer settings → Personal access tokens → Tokens
+   (classic) → Generate new token (classic)**. Tick only **public_repo**, pick an expiry, and copy
+   the token.
+2. In this repository: **Settings → Secrets and variables → Actions → New repository secret**.
+   Name it `WINGET_TOKEN` and paste the token.
+
+When the token expires, the workflow fails (you get an email): make a new one the same way. If
+the workflow ever fails, you can do the same step by hand with Microsoft's `wingetcreate` tool:
 
 ```powershell
 wingetcreate update aaltatan.Waraqa --version $v --urls "https://github.com/aaltatan/waraqa/releases/download/v$v/Waraqa_${v}_x64-setup.exe" --submit
