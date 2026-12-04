@@ -23,7 +23,8 @@ with Google, which is free and simple, and chose to replace OneDrive rather than
 - **Sign-in:** authorization code + PKCE, like before. Windows uses a Google *Desktop app*
   client with a `http://127.0.0.1:<port>` loopback redirect. Google requires that client's
   "client secret" in the token request, and documents that it can't be secret in an installed
-  app, so it lives in `auth.rs` next to the client IDs. Android uses a Google *Android* client
+  app. It and the client IDs are read at build time from a git-ignored `src-tauri/.env`, so
+  GitHub's secret scanning has nothing to flag and the secret can be changed without a commit. Android uses a Google *Android* client
   with the custom-scheme redirect `com.waraqa.app:/oauth2redirect` (deep link), which has to be
   switched on in the client's advanced settings. Google prefers its native Android sign-in
   library, but that needs a Kotlin plugin and Google Play services. The browser redirect reuses

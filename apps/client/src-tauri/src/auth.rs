@@ -19,16 +19,26 @@ use tauri_plugin_http::reqwest::{Client, Url};
 use tauri_plugin_opener::OpenerExt;
 
 // The OAuth clients from Google Cloud (docs/google-drive-setup.md): a "Desktop app" client for
-// Windows and an "Android" client for the phone. None of this is secret: Google says an installed
-// app's client secret can't be kept secret, and the desktop client still has to send it.
+// Windows and an "Android" client for the phone. build.rs reads them from the git-ignored
+// src-tauri/.env at compile time, so they stay out of the repository. Missing values build fine;
+// sign-in then reports "not_configured".
 #[cfg(desktop)]
-const CLIENT_ID: &str = "758547091145-7ur8bo4g1mamelbt86fgl9s4kfa9aa0v.apps.googleusercontent.com";
+const CLIENT_ID: &str = match option_env!("WARAQA_GOOGLE_DESKTOP_CLIENT_ID") {
+    Some(v) => v,
+    None => "",
+};
 
 #[cfg(desktop)]
-const CLIENT_SECRET: &str = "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";
+const CLIENT_SECRET: &str = match option_env!("WARAQA_GOOGLE_DESKTOP_CLIENT_SECRET") {
+    Some(v) => v,
+    None => "",
+};
 
 #[cfg(mobile)]
-const CLIENT_ID: &str = "758547091145-c1ic32a4k7u5hg0mr5asokh7qj8cit8h.apps.googleusercontent.com";
+const CLIENT_ID: &str = match option_env!("WARAQA_GOOGLE_ANDROID_CLIENT_ID") {
+    Some(v) => v,
+    None => "",
+};
 
 const AUTHORIZE: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 

@@ -18,7 +18,7 @@ them. So two devices can never overwrite each other, and no locking or server is
 
 - Google OAuth, **authorization code flow with PKCE**. Windows uses a *Desktop app* client
   (Google requires its "client secret", which can't be secret in an installed app); Android an
-  *Android* client. The IDs live in `auth.rs` (setup: `docs/google-drive-setup.md`).
+  *Android* client. The IDs are read at build time from the git-ignored `src-tauri/.env` (setup: `docs/google-drive-setup.md`).
 - Permissions: `drive.appdata` (plus `openid email` to show who is signed in), with
   `access_type=offline` so Google returns a refresh token. The app can see only its own hidden
   folder, never the user's other files.

@@ -71,24 +71,32 @@ Takes about 15 minutes.
 
 ## 5. Put them in the app
 
-Open `apps/client/src-tauri/src/auth.rs` and fill in the three empty strings near the top:
+The values go in a file that stays on your computer and never goes into Git. Copy the template
+and fill it in:
 
-```rust
-#[cfg(desktop)]
-const CLIENT_ID: &str = "<Windows client ID>";
+```powershell
+Copy-Item apps/client/src-tauri/.env.example apps/client/src-tauri/.env
+```
 
-#[cfg(desktop)]
-const CLIENT_SECRET: &str = "<Windows client secret>";
-
-#[cfg(mobile)]
-const CLIENT_ID: &str = "<Android client ID>";
+```
+WARAQA_GOOGLE_DESKTOP_CLIENT_ID=<Windows client ID>
+WARAQA_GOOGLE_DESKTOP_CLIENT_SECRET=<Windows client secret>
+WARAQA_GOOGLE_ANDROID_CLIENT_ID=<Android client ID>
 ```
 
 Then restart `pnpm tauri dev` (and rebuild the APK for the phone). In the app: **Settings →
-Google Drive sync → Sign in with Google**.
+Google Drive sync → Sign in with Google**. The values are baked into the app when it's built, so
+a build made without `.env` still runs, but its sign-in says sync isn't set up.
 
-If you push the code to GitHub, it may warn that the client secret looks like a secret. For an
-installed app it isn't one (see above), so you can allow it, or keep the repository private.
+Why a separate file: GitHub scans pushed code for anything that looks like a secret and emails
+you about it. For an installed app the client secret isn't truly secret (anyone can read it out
+of the `.exe`), but keeping it out of the repository avoids those alerts and lets you change it
+without a code change. Keep a copy of `.env` somewhere safe (e.g. your password manager).
+
+**Changing the secret** (for example after it was pushed to GitHub): open the Windows client in
+Google Cloud → **Add secret**, put the new one in `.env`, rebuild, check that sign-in works, then
+**Disable** and delete the old secret. Devices that are already signed in keep working after a
+rebuild with the new secret.
 
 ## Signing in
 

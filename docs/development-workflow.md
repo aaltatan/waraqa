@@ -63,7 +63,8 @@ a human and adds the day-to-day routine.
 - **Least privilege.** Each window gets only the Tauri permissions it needs
   (`src-tauri/capabilities/`). Note windows can't make network requests.
 - **No secrets in Git.** Sign-in tokens, the Android keystore and its password and `.env`
-  files stay out of the repo. (Google's client IDs and the desktop "client secret" aren't real secrets: Google says an installed app can't keep one.)
+  files stay out of the repo. The Google client IDs and desktop "client secret" live in
+  `apps/client/src-tauri/.env` (template: `.env.example`), not in the code.
 - **Sign-in tokens live only in the OS's secure storage** (Windows Credential Manager, Android
   Keystore), handled by the Rust side. Never in the database, logs or the UI.
 - **Least access to Google Drive:** the app asks only for its own folder, never your other files.
