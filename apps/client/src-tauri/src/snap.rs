@@ -1,5 +1,6 @@
 //! Magnetic note windows, like Simple Sticky Notes: while a note is dragged, Windows asks where to
-//! put it (WM_MOVING) and we pull it onto a nearby screen edge or another note's edge.
+//! put it (WM_MOVING) and we pull it onto a nearby screen edge or another note's edge. Resizing
+//! (WM_SIZING) does the same for the border being dragged.
 
 /// How close (logical px) a note has to come to an edge to stick to it.
 const GAP: i32 = 12;
@@ -47,13 +48,68 @@ pub fn snap(r: Rect, area: Rect, others: &[Rect], gap: i32) -> (i32, i32) {
     (nearest(r.x, &xs, gap), nearest(r.y, &ys, gap))
 }
 
+/// Which edges of a note the user is dragging while resizing it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Edges {
+    pub left: bool,
+    pub top: bool,
+    pub right: bool,
+    pub bottom: bool,
+}
+
+/// While a note is resized, pulls only the dragged edges onto a nearby screen edge or another
+/// note's edge (touching it, or lining up with it). The other edges stay where they are.
+pub fn snap_edges(r: Rect, area: Rect, others: &[Rect], gap: i32, edges: Edges) -> Rect {
+    let (mut x0, mut y0) = (r.x, r.y);
+
+    let (mut x1, mut y1) = (r.x + r.width, r.y + r.height);
+
+    let mut xs = vec![area.x, area.x + area.width];
+
+    let mut ys = vec![area.y, area.y + area.height];
+
+    for o in others {
+        if overlaps(r.y, r.y + r.height, o.y, o.y + o.height, gap) {
+            xs.extend([o.x, o.x + o.width]);
+        }
+
+        if overlaps(r.x, r.x + r.width, o.x, o.x + o.width, gap) {
+            ys.extend([o.y, o.y + o.height]);
+        }
+    }
+
+    if edges.left {
+        x0 = nearest(x0, &xs, gap);
+    }
+
+    if edges.right {
+        x1 = nearest(x1, &xs, gap);
+    }
+
+    if edges.top {
+        y0 = nearest(y0, &ys, gap);
+    }
+
+    if edges.bottom {
+        y1 = nearest(y1, &ys, gap);
+    }
+
+    // shortcut: a snap may shrink the note up to `gap` px below its minimum size; clamp here if that shows.
+    Rect {
+        x: x0,
+        y: y0,
+        width: x1 - x0,
+        height: y1 - y0,
+    }
+}
+
 #[cfg(windows)]
 pub use win::attach;
 
 /// The Win32 calls, declared by hand: the few functions needed don't justify a new crate.
 #[cfg(windows)]
 mod win {
-    use super::{snap, Rect, GAP};
+    use super::{snap, snap_edges, Edges, Rect, GAP};
     use std::sync::Mutex;
 
     type Hwnd = isize;
@@ -95,6 +151,8 @@ mod win {
 
     const WM_MOVING: u32 = 0x0216;
 
+    const WM_SIZING: u32 = 0x0214;
+
     const WM_NCDESTROY: u32 = 0x0082;
 
     const MONITOR_DEFAULTTONEAREST: u32 = 2;
@@ -125,8 +183,8 @@ mod win {
             notes.retain(|&h| h != hwnd);
         }
 
-        if msg == WM_MOVING && lparam != 0 {
-            // SAFETY: for WM_MOVING, lparam points to the proposed window rectangle (screen px).
+        if (msg == WM_MOVING || msg == WM_SIZING) && lparam != 0 {
+            // SAFETY: for WM_MOVING and WM_SIZING, lparam points to the proposed window rectangle (screen px).
             let proposed = unsafe { &mut *(lparam as *mut WinRect) };
 
             let mut info = MonitorInfo {
@@ -155,13 +213,27 @@ mod win {
 
                 let r = rect(*proposed);
 
-                let (x, y) = snap(r, rect(info.work), &others, gap);
+                let snapped = if msg == WM_SIZING {
+                    // wparam is the WMSZ_* code of the border being dragged.
+                    let edges = Edges {
+                        left: matches!(wparam, 1 | 4 | 7),
+                        right: matches!(wparam, 2 | 5 | 8),
+                        top: matches!(wparam, 3..=5),
+                        bottom: matches!(wparam, 6..=8),
+                    };
+
+                    snap_edges(r, rect(info.work), &others, gap, edges)
+                } else {
+                    let (x, y) = snap(r, rect(info.work), &others, gap);
+
+                    Rect { x, y, ..r }
+                };
 
                 *proposed = WinRect {
-                    left: x,
-                    top: y,
-                    right: x + r.width,
-                    bottom: y + r.height,
+                    left: snapped.x,
+                    top: snapped.y,
+                    right: snapped.x + snapped.width,
+                    bottom: snapped.y + snapped.height,
                 };
 
                 return 1;
@@ -231,5 +303,40 @@ mod tests {
             snap(note(504, 300), SCREEN, &[note(300, 300), note(706, 300)], 12),
             (506, 300)
         );
+    }
+
+    #[test]
+    fn resizing_snaps_only_the_dragged_edges() {
+        let right_and_bottom = Edges {
+            right: true,
+            bottom: true,
+            ..Default::default()
+        };
+
+        // Right edge 8 px short of the neighbour's left side, bottom 5 px past its bottom.
+        let r = Rect {
+            x: 100,
+            y: 200,
+            width: 192,
+            height: 155,
+        };
+
+        assert_eq!(
+            snap_edges(r, SCREEN, &[note(300, 200)], 12, right_and_bottom),
+            Rect {
+                x: 100,
+                y: 200,
+                width: 200,
+                height: 150
+            }
+        );
+
+        // The same rectangle with only the left edge dragged: nothing near it, nothing changes.
+        let left = Edges {
+            left: true,
+            ..Default::default()
+        };
+
+        assert_eq!(snap_edges(r, SCREEN, &[note(300, 200)], 12, left), r);
     }
 }

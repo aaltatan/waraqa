@@ -91,7 +91,7 @@ function NoteView({ note }: { note: Note }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     // Debounced geometry save; size is skipped while rolled so the row keeps the expanded size.
-    // Snapping to edges happens in Rust while the note is dragged (src-tauri/src/snap.rs).
+    // Snapping to edges happens in Rust while the note is dragged or resized (src-tauri/src/snap.rs).
     const saveGeometry = () => {
       clearTimeout(timer);
 

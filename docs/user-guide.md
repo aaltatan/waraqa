@@ -15,7 +15,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   note goes into that group). A new note is ready for typing straight away.
 - **Move** a note by dragging its title bar, **resize** from its edges. While you drag, it sticks to a
   screen edge or lines up beside, above or below another note once it comes within a few pixels
-  (keep dragging to pull it free). **Double-click** the title bar to roll it up to
+  (keep dragging to pull it free). Resizing works the same way: the edge you drag snaps to the
+  screen edge or lines up with another note's edge. **Double-click** the title bar to roll it up to
   just the title, and again to unroll.
 - Title bar buttons: **☰** note menu (color, text color, font, size, opacity, group, reminder,
   checklist, duplicate, save as template, export as Markdown or text, print, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only
