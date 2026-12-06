@@ -183,7 +183,7 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 
 ### 6.4 Merge rules (pure functions in `sync/merge.ts`, heavily unit tested)
 There is no server to decide who was first, so merging must give **the same result on every device in any order, applied once or many times** (test this with shuffled and repeated inputs).
-- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …).
+- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …). Exception: a note deleted for good but edited later elsewhere (any clock newer than `clocks.deleted`) is brought back as a new local change, so the edit isn't lost.
 - **Sets** (tags): one field and one clock per element (`tag:<tagId>`), so elements merge one by one (last writer per element).
 - **Body (`content`)**: if the incoming `contentBase` equals the local `clocks.content`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
 - Merging happens on the client, so it still works after E2EE (storage never reads payloads).

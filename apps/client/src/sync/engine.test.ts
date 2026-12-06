@@ -305,6 +305,85 @@ describe("sync engine", () => {
     expect(b.rows.has("n1")).toBe(false);
   });
 
+  it("brings back a note deleted on one device but edited later on another", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("first"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    // B hasn't heard of the delete yet and keeps writing.
+    w.tick(10);
+
+    b.rows.set("n1", note("written later on B"));
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(a.rows.get("n1")?.fields.content).toBe("written later on B");
+
+    expect(b.rows.get("n1")?.fields.content).toBe("written later on B");
+
+    // Settled: more rounds change nothing.
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(visible(a.rows)).toEqual(visible(b.rows));
+
+    expect(a.rows.has("n1")).toBe(true);
+  });
+
+  it("still deletes a note whose last edit came before the delete", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("first"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    b.rows.set("n1", note("edited on B"));
+
+    // Recorded at once (each round records edits before it goes online), but not uploaded yet.
+    await b.engine.recordLocalChanges();
+
+    w.tick(10);
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    expect(a.rows.has("n1")).toBe(false);
+
+    expect(b.rows.has("n1")).toBe(false);
+  });
+
   it("cleans up read logs, and a new device starts from the snapshot", async () => {
     const w = world();
 

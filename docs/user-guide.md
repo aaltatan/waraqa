@@ -89,7 +89,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Trash and deleting:** **Move to trash** (right-click a card, or the note menu) is always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
   first opens a box that says exactly what will happen; nothing is deleted until you press its
-  red button. Esc or **Cancel** backs out.
+  red button. Esc or **Cancel** backs out. With sync on, a note you deleted forever comes back
+  (in the trash) if another device changed it after you deleted it, so that change isn't lost.
 - **Note cards:** right-click a card for **Show on desktop**, **Pin**, **Duplicate**, **Archive**
   and **Move to trash**, without opening the note. In Archive and Trash the menu has
   **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse

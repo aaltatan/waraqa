@@ -138,7 +138,13 @@ in any order** changes arrive, applied once or many times.
     to `local_revisions` and set the non-synced `hasConflict` flag so the UI shows "Another
     version was edited on <device> — view / restore". Both devices reach the same winner.
 - **Tombstones**: `deleted` is a scalar with its own clock, so a later restore beats an earlier
-  delete and vice versa.
+  delete and vice versa. A tombstone keeps the note's last values.
+- **An edit after a permanent delete wins**: if a merged note is deleted but any of its other
+  clocks is newer than `clocks.deleted` (another device edited it after the delete, not having
+  seen it yet), the device brings it back as a new local change (`deleted: false` with a fresh
+  clock) and uploads that. It's a new change rather than a merge rule, so devices on an older
+  app version, whose merge still says "deleted", take it too. The note comes back where it was
+  (usually the trash).
 - After merging an entity that has a pending outbox entry, the outbox entry is rewritten with
   the merged envelope and a new HLC.
 

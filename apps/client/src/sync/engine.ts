@@ -279,8 +279,31 @@ export function createEngine({
       }
     }
 
+    // A note deleted for good on one device but edited later on another comes back (losing the edit
+    // would be worse). This is a new local change with a fresh clock, not a merge rule, so devices on an
+    // older app version, whose merge still says "deleted", take it as well.
+    const revived: Applied[] = [];
+
+    for (const change of applied.values()) {
+      const { deleted, contentBase, ...fields } = change.doc.fields;
+
+      const deletedAt = change.doc.clocks.deleted ?? "";
+
+      const editedLater = Object.entries(change.doc.clocks).some(([key, c]) => key !== "deleted" && c > deletedAt);
+
+      if (change.type === "note" && deleted === true && editedLater) {
+        change.doc = recordLocal("note", change.doc, { ...fields, deleted: false }, clock.now) ?? change.doc;
+
+        revived.push(change);
+      }
+    }
+
     if (applied.size > 0) {
       await store.applyRemote([...applied.values()]);
+    }
+
+    if (revived.length > 0) {
+      await store.saveLocal(revived.map(({ id, type, doc }) => ({ id, envelope: toEnvelope(id, type, doc), doc })));
     }
 
     return applied.size;
