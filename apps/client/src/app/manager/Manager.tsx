@@ -14,6 +14,7 @@ import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
+import { openPalette, Palette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT } from "../../features/settings/settings";
@@ -66,6 +67,21 @@ export default function Manager() {
   const { view } = useManagerView();
 
   const { notes, groups } = useData();
+
+  // Ctrl+K: the note finder, as in editors and browsers.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+
+        openPalette();
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const visibleGroup = useSettings((s) => s.device.visibleGroup);
 
@@ -165,6 +181,12 @@ export default function Manager() {
         className="flex w-56 shrink-0 flex-col gap-0.5 overflow-auto border-e border-gray-200 p-3"
         onContextMenu={(e) => menu.open(e, [newGroupItem])}
       >
+        <button type="button" className={`${navItem(false)} mb-1 text-gray-600`} onClick={openPalette}>
+          <Icon name="search" />
+
+          <span className="flex-1">{t("palette.open")}</span>
+        </button>
+
         <button type="button" className={navItem(isNotes(undefined))} onClick={() => setView({ kind: "notes" })}>
           <Icon name="note" />
 
@@ -361,6 +383,8 @@ export default function Manager() {
       {menu.element}
 
       {confirm.element}
+
+      <Palette notes={notes} onOpen={(id) => void openNote(id)} />
     </div>
   );
 }

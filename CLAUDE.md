@@ -79,7 +79,6 @@ waraqa/
 │       │   ├── lib.rs        # builder, plugins, setup
 │       │   ├── migrations.rs # SQLite migrations
 │       │   ├── windows.rs    # create/show/hide/roll-up note windows, clamp to monitors
-│       │   ├── shortcuts.rs
 │       │   ├── reminders.rs  # desktop reminder scheduler
 │       │   └── auth.rs       # Google sign-in, token refresh, secure token storage
 │       ├── capabilities/     # least-privilege permissions per window label
@@ -202,7 +201,7 @@ There is no server to decide who was first, so merging must give **the same resu
 - Opacity is done with CSS (background alpha on a transparent window), not a native API.
 - Save geometry on `moved`/`resized` events, debounced 300 ms, into `note_windows`. On startup restore visible notes; if a saved position falls outside every current monitor (monitor unplugged), clamp it onto the primary monitor.
 - Tray menu: New note · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
-- Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager.
+- Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager, `Ctrl+Alt+K` find a note (command palette, [ADR 0015](docs/decisions/0015-command-palette.md)). Hotkeys are registered from TypeScript (`features/desktop/hotkeys.ts`); Settings lists every key of the `Hotkeys` schema.
 - Reminders on desktop: `reminders.rs` keeps the next due times in memory (reloaded when reminders change), fires a notification and shows and focuses the note window.
 - Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `www.googleapis.com`; the token endpoint is called from Rust), global-shortcut and autostart.
 

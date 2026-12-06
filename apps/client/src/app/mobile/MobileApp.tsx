@@ -22,6 +22,7 @@ import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
 import { NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
+import { closePalette, openPalette, Palette, usePalette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT, type Template } from "../../features/settings/settings";
@@ -153,10 +154,14 @@ export default function MobileApp() {
 
   const atHome = screen.kind === "notes" && screen.group === undefined;
 
-  const depth = Number(editing !== null) + Number(drawer) + Number(!atHome);
+  const finding = usePalette((s) => s.open);
+
+  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome);
 
   useBackButton(depth, () => {
-    if (editing !== null) {
+    if (finding) {
+      closePalette();
+    } else if (editing !== null) {
       setEditing(null);
     } else if (drawer) {
       setDrawer(false);
@@ -237,6 +242,10 @@ export default function MobileApp() {
           {title}
         </h1>
 
+        <button type="button" className={iconButton} aria-label={t("palette.title")} onClick={openPalette}>
+          <Icon name="search" className="size-5" />
+        </button>
+
         {screen.kind === "notes" && (
           <TemplatePicker
             className="max-w-36 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm"
@@ -304,6 +313,8 @@ export default function MobileApp() {
       )}
 
       <NotificationPrompt />
+
+      <Palette notes={notes} onOpen={setEditing} />
     </div>
   );
 }

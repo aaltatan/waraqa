@@ -5,6 +5,7 @@ import { execute, select } from "../../db";
 import { applyDocumentLang, translate, type Key, type Vars } from "../../i18n";
 import { notifyChange } from "../../lib/events";
 import { SORTS } from "../search/filter";
+import { SEARCH_METHODS } from "../search/methods";
 
 // `.catch` gives every field a default, so a missing or damaged row still parses.
 
@@ -40,9 +41,13 @@ const Hotkeys = z.object({
   toggleAll: z.string().catch("Ctrl+Alt+S"),
   bringToFront: z.string().catch("Ctrl+Alt+F"),
   manager: z.string().catch("Ctrl+Alt+M"),
+  search: z.string().catch("Ctrl+Alt+K"),
 });
 
 export type HotkeyAction = keyof z.infer<typeof Hotkeys>;
+
+/** Every hotkey, in the order Settings lists them. */
+export const HOTKEY_ACTIONS = Hotkeys.keyof().options;
 
 /** Device-local, never synced. */
 export const DeviceSettings = z.object({
@@ -59,6 +64,8 @@ export const DeviceSettings = z.object({
   /** A daily backup into the app's data folder (features/backup); the last one, epoch ms. */
   autoBackup: z.boolean().catch(true),
   lastBackupAt: z.number().catch(0),
+  /** How the note finder (command palette) matches; see features/search/methods.ts. */
+  searchMethod: z.enum(SEARCH_METHODS).catch("keywords"),
 });
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;

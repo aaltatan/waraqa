@@ -7,9 +7,8 @@ import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
 import { TemplatesSection } from "../notes/TemplatePicker";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES } from "../notes/colors";
-import { saveDevice, savePrefs, useSettings, useT, type HotkeyAction, type Prefs } from "./settings";
+import { HOTKEY_ACTIONS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
-const HOTKEY_ACTIONS: HotkeyAction[] = ["newNote", "toggleAll", "bringToFront", "manager"];
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
 

@@ -13,6 +13,16 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
+- **Find a note:** `Ctrl+Alt+K` from anywhere (or `Ctrl+K` in the manager, or the search button
+  on Android) opens a box: type, use the arrow keys, press Enter to open the note. Write `!word`
+  to leave out notes with that word. The list next to the box picks how words match:
+  - **Keywords:** every word, in any order, even inside a word.
+  - **As typed:** the whole text as one phrase.
+  - **Whole words:** each word only as a whole word (`ali` finds "Ali", not "Alia").
+  - **Close spelling:** also words spelt a little differently (`mohamad` finds "Mohammad").
+  - **Starts with:** a title or line that starts with the text.
+  - **Exact line:** a title or line that is exactly the text.
+  - **Closest first:** similar letters, the closest notes at the top.
 - **Move** a note by dragging its title bar, **resize** from its edges. While you drag, it sticks to a
   screen edge or lines up beside, above or below another note once it comes within a few pixels
   (keep dragging to pull it free). Resizing works the same way: the edge you drag snaps to the

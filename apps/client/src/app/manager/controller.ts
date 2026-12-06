@@ -6,6 +6,7 @@ import * as desktop from "../../features/desktop/desktop";
 import { applyHotkeys } from "../../features/desktop/hotkeys";
 import { refreshTray, type TrayActions } from "../../features/desktop/tray";
 import { autoBackup } from "../../features/backup/backup";
+import { openPalette } from "../../features/search/Palette";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { loadSettings, useSettings } from "../../features/settings/settings";
 import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
@@ -73,6 +74,11 @@ function applyDeviceHotkeys() {
     toggleAll: desktop.toggleAll,
     bringToFront: desktop.bringToFront,
     manager: actions.manager,
+    search: () => {
+      openPalette();
+
+      return showManager();
+    },
   });
 }
 
