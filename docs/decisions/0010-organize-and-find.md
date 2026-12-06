@@ -27,7 +27,9 @@ prefixes; a backup needs a real save/open dialog on Windows and Android.
 - **Backup** is one JSON file (notes, groups, tags, reminders, settings), saved and opened with
   `tauri-plugin-dialog` + `tauri-plugin-fs` (approved). Import adds missing rows and only takes a
   row where the backup's copy is newer (`updated_at`), so it never deletes or overwrites newer
-  edits. Imported rows sync like any local change.
+  edits. Imported rows sync like any local change. Settings have no `updated_at`, so the device's
+  current settings are kept and only the backup's missing templates are added (`mergePrefs`):
+  restoring an old backup for one note must not turn back language, theme or defaults everywhere.
 
 ## Consequences
 

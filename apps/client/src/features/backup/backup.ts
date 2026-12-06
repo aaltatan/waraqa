@@ -63,6 +63,16 @@ async function upsert(table: string, row: Record<string, unknown>) {
   );
 }
 
+/**
+ * The preferences to keep after importing: today's ones, plus the backup's templates this device
+ * doesn't have. Restoring an old backup must not turn back language, theme or defaults (on every device).
+ */
+export function mergePrefs(current: Prefs, fromBackup: Prefs): Prefs {
+  const have = new Set(current.templates.map((t) => t.id));
+
+  return { ...current, templates: [...current.templates, ...fromBackup.templates.filter((t) => !have.has(t.id))] };
+}
+
 /** Adds what's missing and takes newer versions; nothing on this device is deleted. */
 async function applyBackup(backup: Backup) {
   for (const g of backup.groups) {
@@ -85,7 +95,7 @@ async function applyBackup(backup: Backup) {
     await upsert("reminders", r);
   }
 
-  await savePrefs(backup.settings);
+  await savePrefs(mergePrefs(useSettings.getState().prefs, backup.settings));
 
   for (const type of ["group", "tag", "note", "reminder"] as const) {
     await notifyChange({ type });
