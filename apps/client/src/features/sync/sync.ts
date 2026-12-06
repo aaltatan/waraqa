@@ -73,7 +73,11 @@ async function run() {
   let next = POLL_MS;
 
   try {
-    await engine.sync();
+    const { skipped } = await engine.sync();
+
+    if (skipped > 0) {
+      void logError(`Sync skipped ${skipped} damaged or unknown item(s)`);
+    }
 
     failures = 0;
 

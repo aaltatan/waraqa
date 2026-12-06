@@ -4,7 +4,8 @@ import type { Doc, EntityType } from "./merge";
 /** The unit of sync (CLAUDE.md §5.1). Storage never looks inside `payload`. */
 export const Envelope = z.object({
   id: z.string(),
-  type: z.enum(["note", "group", "tag", "reminder", "settings", "keyring"]),
+  // Any string: a type from a newer app version must reach the engine, which skips it.
+  type: z.string(),
   hlc: z.string(),
   deleted: z.boolean(),
   encrypted: z.boolean(),
@@ -103,7 +104,7 @@ const PAYLOADS = {
 export const ENTITY_TYPES = Object.keys(PAYLOADS) as EntityType[];
 
 export function isEntityType(type: string): type is EntityType {
-  return type in PAYLOADS;
+  return Object.hasOwn(PAYLOADS, type);
 }
 
 export function toEnvelope(id: string, type: EntityType, doc: Doc): Envelope {

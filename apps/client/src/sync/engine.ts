@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { Clock } from "../lib/hlc";
 import { DeviceStatus, Envelope, fromEnvelope, isEntityType, LogBatch, logPath, Snapshot, toEnvelope } from "./files";
 import { merge, recordLocal, type Conflict, type Doc, type EntityType } from "./merge";
@@ -203,6 +204,24 @@ export function createEngine({
     await flush();
   }
 
+  /** Files and envelopes this round could not read (damaged, or from a newer app version). */
+  let skipped = 0;
+
+  /** The parsed file, or null if it is missing or damaged; a damaged one is counted and skipped. */
+  function parsed<T>(schema: z.ZodType<T>, text: string | null): T | null {
+    if (text === null) {
+      return null;
+    }
+
+    try {
+      return schema.parse(JSON.parse(text));
+    } catch {
+      skipped++;
+
+      return null;
+    }
+  }
+
   async function apply(envelopes: Envelope[]): Promise<number> {
     // The keyring goes first: it is what unlocks the rest (and a locked device needs it to ask).
     const keyrings = envelopes.filter((e) => e.type === "keyring");
@@ -216,16 +235,26 @@ export function createEngine({
     const applied = new Map<string, Applied>();
 
     for (const envelope of await unseal(envelopes)) {
-      // Types from a newer app version are skipped, not fatal.
+      // Types from a newer app version, and payloads that don't parse, are skipped, not fatal.
       if (!isEntityType(envelope.type)) {
+        skipped++;
+
         continue;
       }
 
       const type = envelope.type;
 
-      clock.see(envelope.hlc);
+      let remote: Doc;
 
-      const remote = fromEnvelope({ ...envelope, type });
+      try {
+        remote = fromEnvelope({ ...envelope, type });
+      } catch {
+        skipped++;
+
+        continue;
+      }
+
+      clock.see(envelope.hlc);
 
       const local = applied.get(envelope.id)?.doc ?? entries.get(envelope.id)?.doc ?? null;
 
@@ -257,9 +286,7 @@ export function createEngine({
   }
 
   async function readSnapshot(device: string) {
-    const text = await transport.read(`snapshots/${device}.json`);
-
-    return text === null ? null : Snapshot.parse(JSON.parse(text));
+    return parsed(Snapshot, await transport.read(`snapshots/${device}.json`));
   }
 
   /** A new device starts from the newest snapshot instead of reading every log from the start. */
@@ -271,9 +298,7 @@ export function createEngine({
     let ownSeq = (await seqsOf(deviceId)).at(-1) ?? 0;
 
     for (const name of await transport.list("snapshots")) {
-      const text = await transport.read(`snapshots/${name}`);
-
-      const snap = text === null ? null : Snapshot.parse(JSON.parse(text));
+      const snap = parsed(Snapshot, await transport.read(`snapshots/${name}`));
 
       if (snap?.device_id === deviceId) {
         ownSeq = Math.max(ownSeq, snap.seq);
@@ -325,7 +350,10 @@ export function createEngine({
 
       const batches: LogBatch[] = [];
 
-      // Read this device's batches in order; a missing one ends the run until the next pull.
+      let last = from - 1;
+
+      // Read this device's batches in order; a missing one ends the run until the next pull. A damaged
+      // one is skipped for good: reading it again would fail the same way and block every later batch.
       for (let seq = from; seqs.includes(seq); seq++) {
         const text = await transport.read(logPath(other, seq));
 
@@ -333,10 +361,16 @@ export function createEngine({
           break;
         }
 
-        batches.push(LogBatch.parse(JSON.parse(text)));
+        const batch = parsed(LogBatch, text);
+
+        if (batch) {
+          batches.push(batch);
+        }
+
+        last = seq;
       }
 
-      if (batches.length === 0 && !caughtUp) {
+      if (last < from && !caughtUp) {
         continue;
       }
 
@@ -354,7 +388,7 @@ export function createEngine({
       }
 
       // Saved after applying: a crash in between only means the same (idempotent) work is redone.
-      state.read[other] = batches.at(-1)?.seq ?? from - 1;
+      state.read[other] = last;
 
       await store.saveState(state);
     }
@@ -371,9 +405,7 @@ export function createEngine({
     const found: DeviceStatus[] = [];
 
     for (const name of await transport.list("devices")) {
-      const text = await transport.read(`devices/${name}`);
-
-      const status = text === null ? null : DeviceStatus.safeParse(JSON.parse(text)).data;
+      const status = parsed(DeviceStatus, await transport.read(`devices/${name}`));
 
       if (status) {
         found.push(status);
@@ -462,7 +494,9 @@ export function createEngine({
     },
 
     /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
-    async sync(): Promise<{ pulled: number }> {
+    async sync(): Promise<{ pulled: number; skipped: number }> {
+      skipped = 0;
+
       await recordLocalChanges();
 
       const state = await store.state();
@@ -498,7 +532,7 @@ export function createEngine({
 
       await store.saveState(state);
 
-      return { pulled };
+      return { pulled, skipped };
     },
   };
 }

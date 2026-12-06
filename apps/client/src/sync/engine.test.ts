@@ -367,6 +367,41 @@ describe("sync engine", () => {
     expect(b.rows.has("n2")).toBe(true);
   });
 
+  it("skips a damaged batch and an unknown entity type instead of stopping every later pull", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    // Batch 1 doesn't parse; batch 2 holds a type from a newer app version next to a note.
+    w.cloud.files.set(logPath(B, 1), '{"garbage":');
+
+    const n1 = toEnvelope("n1", "note", {
+      fields: { ...note("fine").fields, contentBase: null, deleted: false },
+      clocks: { content: "0000001000000-0000-b" },
+    });
+
+    const sticker = { ...n1, id: "s1", type: "sticker", payload: "{}" };
+
+    w.cloud.files.set(logPath(B, 2), JSON.stringify({ device_id: B, seq: 2, created_at: 1, changes: [sticker, n1] }));
+
+    const { skipped } = await a.engine.sync();
+
+    expect(skipped).toBe(2);
+
+    expect(a.rows.get("n1")?.fields.content).toBe("fine");
+
+    // Read past both, so the next round doesn't trip over them again.
+    b.rows.set("n2", note("later"));
+
+    await b.engine.sync();
+
+    expect((await a.engine.sync()).skipped).toBe(0);
+
+    expect(a.rows.has("n2")).toBe(true);
+  });
+
   it("catches up from the snapshot when the log batches it still needs were cleaned up", async () => {
     const w = world();
 

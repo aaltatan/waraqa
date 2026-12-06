@@ -94,7 +94,10 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
 3. For each other device, list `log/<other>/` and download the batches after `read[other]` in
    order, until one is missing. If the first one it needs is gone (cleaned up while this device
    was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
-   Batches are applied **per device in `seq` order**.
+   Batches are applied **per device in `seq` order**. A batch, snapshot or envelope that doesn't
+   parse (damaged, or an entity type from a newer app version) is skipped and logged, never
+   retried, so one bad file can't stop every later pull. A payload that can't be decrypted still
+   stops the round: that is a key problem, and skipping it would hide lost notes.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
    crash halfway only means some work is redone.
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
