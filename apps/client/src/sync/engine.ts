@@ -1,7 +1,7 @@
 import type { z } from "zod";
-import type { Clock } from "../lib/hlc";
+import { hlcTime, type Clock } from "../lib/hlc";
 import { DeviceStatus, Envelope, fromEnvelope, isEntityType, LogBatch, logPath, Snapshot, toEnvelope } from "./files";
-import { merge, recordLocal, type Conflict, type Doc, type EntityType } from "./merge";
+import { docHlc, merge, recordLocal, type Conflict, type Doc, type EntityType } from "./merge";
 import type { CloudFile, Transport } from "./transport/transport";
 
 /** One entity as this device has it. */
@@ -537,12 +537,23 @@ export function createEngine({
 
     const seq = state.nextSeq - 1;
 
+    // A delete is left out once every active device has had time to see it (90 days) and no log batch
+    // that could still hold the live entity remains: then a new device can't get the entity from
+    // anywhere, so it needs no tombstone. (Tombstones keep the last values, so they aren't small.)
+    const logTimes = [...folder.values()].filter((f) => f.path.startsWith("log/")).map((f) => f.modifiedAt);
+
+    const forgetBefore = Math.min(now() - ACTIVE_DAYS * DAY, ...logTimes);
+
+    const kept = [...entries].filter(
+      ([, e]) => !(e.doc.fields.deleted === true && hlcTime(docHlc(e.doc)) < forgetBefore),
+    );
+
     const snapshot: Snapshot = {
       device_id: deviceId,
       created_at: now(),
       seq,
       read: state.read,
-      entities: await seal([...entries].map(([id, e]) => toEnvelope(id, e.type, e.doc))),
+      entities: await seal(kept.map(([id, e]) => toEnvelope(id, e.type, e.doc))),
     };
 
     await putPath(`snapshots/${deviceId}.json`, JSON.stringify(snapshot));

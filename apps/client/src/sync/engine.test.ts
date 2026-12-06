@@ -479,6 +479,96 @@ describe("sync engine", () => {
     expect(c.rows.has("n1") && c.rows.has("n2")).toBe(true);
   });
 
+  it("drops old deletes from its snapshot once no log batch could still bring the note back", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const day = 24 * 3_600_000;
+
+    w.tick(2 * day);
+
+    a.rows.set("n1", note("gone soon"));
+
+    a.rows.set("n2", note("stays"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    // Over 90 days later A writes again; its next daily rounds clean up the old batches, then drop the tombstone.
+    w.tick(100 * day);
+
+    a.rows.set("n3", note("new"));
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    const snapshot = w.cloud.files.get(`snapshots/${A}.json`) ?? "";
+
+    expect(snapshot).not.toContain('"id":"n1"');
+
+    expect(snapshot).toContain('"id":"n2"');
+
+    const c = w.device(C);
+
+    await c.engine.sync();
+
+    expect(c.rows.has("n1")).toBe(false);
+
+    expect(visible(c.rows)).toEqual(visible(a.rows));
+  });
+
+  it("keeps an old delete while a log batch that may hold the live note is still on storage", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const d = w.device("019a0000-0000-7000-8000-00000000000d");
+
+    const day = 24 * 3_600_000;
+
+    w.tick(2 * day);
+
+    // D wrote the note long ago and went away; its batch stays (only D cleans up its own files).
+    d.rows.set("n1", note("from D"));
+
+    await d.engine.sync();
+
+    await a.engine.sync();
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    w.tick(100 * day);
+
+    a.rows.set("n2", note("new"));
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    expect(w.cloud.files.get(`snapshots/${A}.json`)).toContain('"id":"n1"');
+  });
+
   it("cleans up read logs, and a new device starts from the snapshot", async () => {
     const w = world();
 

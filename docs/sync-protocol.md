@@ -176,8 +176,13 @@ in any order** changes arrive, applied once or many times.
 - A device may delete **its own** log batch once every active device's `read` for it is at or
   past that `seq`, and its newest snapshot covers it. Its newest batch always stays, so a device
   that fell behind can see that batches are missing.
-- Tombstones are kept in snapshots for now. (Later: drop those older than 90 days that every
-  active device has read past.)
+- A snapshot leaves out a tombstone once it is older than 90 days **and** older than every log
+  batch still in the folder. Every active device has seen it by then, and no batch remains that
+  could hand a new device the live entity. Devices keep their own tombstones locally, so the
+  first rule (an edit after a delete brings the note back) still works on them. A device that
+  was away longer than 90 days may keep a note the others deleted, on its own screen only,
+  until it is deleted there too; editing it brings it back everywhere, like any edit after a
+  delete.
 - A device that comes back after more than 90 days catches up from the other devices' snapshots
   (step 3 of the pull) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
