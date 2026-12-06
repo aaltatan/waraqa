@@ -53,9 +53,16 @@ function useData() {
 
   const [groups, setGroups] = useState<Group[]>([]);
 
+  // False until the first read comes back, so an empty list isn't mistaken for "no notes yet".
+  const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     const load = debounce(() => {
-      void listNotes().then(setNotes);
+      void listNotes().then((rows) => {
+        setNotes(rows);
+
+        setLoaded(true);
+      });
 
       void listGroups().then(setGroups);
     }, 150);
@@ -71,7 +78,7 @@ function useData() {
     };
   }, []);
 
-  return { notes, groups };
+  return { notes, groups, loaded };
 }
 
 /**
@@ -225,7 +232,7 @@ function PullToSync({ className, children }: { className: string; children: Reac
 export default function MobileApp() {
   const t = useT();
 
-  const { notes, groups } = useData();
+  const { notes, groups, loaded: notesLoaded } = useData();
 
   const [screen, setScreen] = useState<Screen>({ kind: "notes" });
 
@@ -353,7 +360,7 @@ export default function MobileApp() {
   const empty = (text: string, icon: IconName) =>
     isFiltered(list.filters) ? <Empty icon="search" text={t("search.none")} /> : <Empty icon={icon} text={text} />;
 
-  const cards = { tags: list.tags, noteTags: list.noteTags, onOpen: setEditing };
+  const cards = { tags: list.tags, noteTags: list.noteTags, onOpen: setEditing, loaded: notesLoaded };
 
   if (editingNote) {
     return (
@@ -761,6 +768,7 @@ function Cards({
   empty,
   tags,
   noteTags,
+  loaded,
   mode = "notes",
   onOpen,
 }: {
@@ -768,6 +776,7 @@ function Cards({
   empty: ReactNode;
   tags: Tag[];
   noteTags: Map<string, string[]>;
+  loaded: boolean;
   mode?: "notes" | "archive" | "trash";
   onOpen: (id: string) => void;
 }) {
@@ -785,12 +794,12 @@ function Cards({
   });
 
   if (notes.length === 0) {
-    return empty;
+    return loaded ? empty : null;
   }
 
   return (
     <>
-      <ul className="columns-2 gap-3 pb-20">
+      <ul className="columns-2 gap-3 pb-20 sm:columns-3 lg:columns-4">
         {notes.map((note) => {
           const background = colorHex(note.color, dark);
 

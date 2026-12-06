@@ -11,6 +11,12 @@ body {
   font-family: "Segoe UI", Tahoma, sans-serif;
 }
 
+/* Thin scrollbars in the text color, so they sit on any note color and in dark mode. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
+}
+
 /* Bundled note fonts (see assets/fonts/README.md). */
 @font-face {
   font-family: "JetBrains Mono";

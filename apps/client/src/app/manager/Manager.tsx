@@ -35,9 +35,16 @@ function useData() {
 
   const [groups, setGroups] = useState<Group[]>([]);
 
+  // False until the first read comes back, so an empty list isn't mistaken for "no notes yet".
+  const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     const load = debounce(() => {
-      void listNotes().then(setNotes);
+      void listNotes().then((rows) => {
+        setNotes(rows);
+
+        setLoaded(true);
+      });
 
       void listGroups().then(setGroups);
     }, 150);
@@ -53,7 +60,7 @@ function useData() {
     };
   }, []);
 
-  return { notes, groups };
+  return { notes, groups, loaded };
 }
 
 export default function Manager() {
@@ -61,7 +68,7 @@ export default function Manager() {
 
   const { view } = useManagerView();
 
-  const { notes, groups } = useData();
+  const { notes, groups, loaded } = useData();
 
   // Ctrl+K: the note finder, as in editors and browsers.
   useEffect(() => {
@@ -71,12 +78,19 @@ export default function Manager() {
 
         openPalette();
       }
+
+      // Ctrl+N: a new note in the group that is open.
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n" && view.kind === "notes") {
+        e.preventDefault();
+
+        void newNote(view.group);
+      }
     };
 
     window.addEventListener("keydown", onKey);
 
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [view]);
 
   const visibleGroup = useSettings((s) => s.device.visibleGroup);
 
@@ -125,7 +139,7 @@ export default function Manager() {
 
   const filtered = isFiltered(list.filters);
 
-  const cards = { tags: list.tags, noteTags: list.noteTags, groups };
+  const cards = { tags: list.tags, noteTags: list.noteTags, groups, loaded };
 
   const filterBar = <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-4" />;
 
@@ -466,7 +480,7 @@ function GroupNotes(props: {
           onPick={(template) => void newNote(props.groupFilter, template)}
         />
 
-        <button type="button" className={primary} onClick={() => void newNote(props.groupFilter)}>
+        <button type="button" className={primary} title="Ctrl+N" onClick={() => void newNote(props.groupFilter)}>
           <Icon name="plus" />
 
           {t("manager.newNote")}
@@ -480,13 +494,14 @@ function GroupNotes(props: {
   );
 }
 
-type CardContext = { groups: Group[]; tags: Tag[]; noteTags: Map<string, string[]> };
+type CardContext = { groups: Group[]; tags: Tag[]; noteTags: Map<string, string[]>; loaded: boolean };
 function NoteGrid({
   notes,
   empty,
   groups,
   tags,
   noteTags,
+  loaded,
   mode = "notes",
 }: CardContext & {
   notes: Note[];
@@ -504,7 +519,7 @@ function NoteGrid({
   const menu = useCardMenu(mode, { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote });
 
   if (notes.length === 0) {
-    return empty;
+    return loaded ? empty : null;
   }
 
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
@@ -530,7 +545,7 @@ function NoteGrid({
 
                 e.dataTransfer.effectAllowed = "move";
               }}
-              className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10"
+              className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10 transition-shadow hover:shadow-md"
               style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
               <button

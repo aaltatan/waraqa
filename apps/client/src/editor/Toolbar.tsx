@@ -95,6 +95,17 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         <button type="submit" className={`rounded px-1 hover:bg-current/15 ${SIZE}`}>
           {t("fmt.linkApply")}
         </button>
+
+        {/* A phone has no Esc key. */}
+        <button
+          type="button"
+          title={t("confirm.cancel")}
+          aria-label={t("confirm.cancel")}
+          onClick={() => setLinkOpen(false)}
+          className={`inline-flex items-center justify-center rounded hover:bg-current/15 ${SIZE}`}
+        >
+          <Icon name="close" className={isMobile ? "size-5" : "size-3.5"} />
+        </button>
       </form>
     );
   }
@@ -143,7 +154,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
           type="button"
           aria-pressed={note.text_color === null}
           onClick={() => set({ text_color: null })}
-          className="h-6 rounded px-1 text-xs hover:bg-current/15 aria-pressed:bg-current/25"
+          className={`rounded hover:bg-current/15 aria-pressed:bg-current/25 ${isMobile ? "h-10 px-2 text-base" : "h-6 px-1 text-xs"}`}
         >
           {t("note.auto")}
         </button>
@@ -153,7 +164,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
           aria-label={t("note.textColor")}
           value={note.text_color ?? readableTextColor(colorHex(note.color, dark))}
           onChange={(e) => set({ text_color: e.target.value })}
-          className="h-5 w-7 cursor-pointer"
+          className={`cursor-pointer ${isMobile ? "h-10 w-12" : "h-5 w-7"}`}
         />
 
         <button

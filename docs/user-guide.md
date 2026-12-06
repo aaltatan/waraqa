@@ -95,6 +95,7 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   and **Move to trash**, without opening the note. In Archive and Trash the menu has
   **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse
   over one to see what it does.
+- **New note:** `Ctrl+N` in the manager makes a note in the group that is open.
 - **Find notes:** `Ctrl+F` jumps to the box above the cards, which searches titles and text as you
   type (Arabic too: أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or
   "with reminder", and the sort order (last edited, created, title, color). **Clear** removes the

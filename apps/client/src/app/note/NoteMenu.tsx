@@ -89,16 +89,19 @@ export function NoteMenu(props: Props) {
 
   const set = (patch: NotePatch) => void updateNote(note.id, patch);
 
-  const field = "min-w-0 max-w-full rounded bg-white/60 px-1 py-0.5 text-black";
+  // Finger-sized on a phone.
+  const pad = isMobile ? "min-h-11 px-3" : "px-2 py-0.5";
 
-  const action = "inline-flex items-center gap-1 rounded bg-black/10 px-2 py-0.5 hover:bg-black/20";
+  const field = `min-w-0 max-w-full rounded bg-white/60 text-black ${isMobile ? "min-h-11 px-2" : "px-1 py-0.5"}`;
+
+  const action = `inline-flex items-center gap-1 rounded bg-black/10 hover:bg-black/20 active:bg-black/20 ${pad}`;
 
   return (
     <div className="flex-1 space-y-2 overflow-x-hidden overflow-y-auto px-3 py-2 text-xs">
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 font-semibold hover:bg-black/25"
+        className={`inline-flex items-center gap-1 rounded bg-black/15 font-semibold hover:bg-black/25 ${pad}`}
       >
         <Icon name="back" />
 
@@ -144,7 +147,7 @@ export function NoteMenu(props: Props) {
       )}
 
       {props.actions !== false && (
-        <div className="flex flex-wrap gap-1 pt-1">
+        <div className={`flex flex-wrap pt-1 ${isMobile ? "gap-2" : "gap-1"}`}>
           <button type="button" onClick={() => setRenaming(true)} className={action}>
             <Icon name="edit" />
 
