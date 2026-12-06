@@ -183,10 +183,13 @@ html.note body {
   margin: 0.15em 0;
 }
 
-/* dir="auto" skips descendants that have their own dir, and TipTap puts dir="auto" on the <p>
-   inside every <li>, so the <li> would always resolve LTR. Take its direction from that <p>. */
-.ProseMirror li:has(> p:first-child:dir(rtl), > div > p:first-child:dir(rtl)) {
+/* Each item's direction, from its own text (editor/listDirection.ts). */
+.ProseMirror li[data-dir="rtl"] {
   direction: rtl;
+}
+
+.ProseMirror li[data-dir="ltr"] {
+  direction: ltr;
 }
 
 /* Indent on the item (in its own direction), not the list, so mixed-direction lists both work. */

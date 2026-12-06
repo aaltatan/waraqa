@@ -9,6 +9,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
+import { ListDirection } from "./listDirection";
 import { MultiCursor } from "./multiCursor";
 import { VscodeKeys } from "./vscodeKeys";
 
@@ -31,6 +32,7 @@ export function noteExtensions(placeholder: () => string) {
     VscodeKeys,
     MultiCursor,
     FindHighlight,
+    ListDirection,
   ];
 }
 
