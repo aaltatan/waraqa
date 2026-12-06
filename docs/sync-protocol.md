@@ -160,6 +160,11 @@ in any order** changes arrive, applied once or many times.
 - A device that comes back after more than 90 days catches up from the other devices' snapshots
   (step 3 of the pull) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
+- **If the app folder is deleted** (Drive → Settings → Manage apps → Delete hidden app data), a
+  device notices at its next round that its own `devices/<device_id>.json` is gone although it
+  wrote one before. It then queues every entity again, uploads them under its next batch number
+  (numbers are never reused, since other devices may still have read the old ones) and writes a
+  new snapshot. Each device does this, so the folder fills up again from their local copies.
 - Version history doesn't depend on old log batches: each device keeps its own copies of
   earlier note bodies (ADR 0011), so logs are cleaned up exactly as above.
 

@@ -384,6 +384,44 @@ describe("sync engine", () => {
     expect(b.rows.has("n1")).toBe(false);
   });
 
+  it("uploads everything again after the app's Drive folder was deleted", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    // Real clocks are far past "0 = never written"; so is this one.
+    w.tick(2 * 24 * 3_600_000);
+
+    a.rows.set("n1", note("from A"));
+
+    b.rows.set("n2", note("from B"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    // The user removed the app's data in Drive → Settings → Manage apps.
+    w.cloud.files.clear();
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(w.cloud.files.has(`devices/${A}.json`)).toBe(true);
+
+    const c = w.device(C);
+
+    await c.engine.sync();
+
+    expect(visible(c.rows)).toEqual(visible(a.rows));
+
+    expect(c.rows.has("n1") && c.rows.has("n2")).toBe(true);
+  });
+
   it("cleans up read logs, and a new device starts from the snapshot", async () => {
     const w = world();
 

@@ -500,6 +500,15 @@ export function createEngine({
     }
   }
 
+  /** Queues every entity for upload again. */
+  async function requeueAll() {
+    await recordLocalChanges();
+
+    const entries = await store.entries();
+
+    await store.saveLocal([...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })));
+  }
+
   return {
     recordLocalChanges,
 
@@ -510,13 +519,7 @@ export function createEngine({
      * encrypted) and rewrite this device's snapshot soon, replacing its plain-text copy.
      */
     async encryptAll() {
-      await recordLocalChanges();
-
-      const entries = await store.entries();
-
-      await store.saveLocal(
-        [...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })),
-      );
+      await requeueAll();
 
       const state = await store.state();
 
@@ -536,6 +539,15 @@ export function createEngine({
       // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
       if (!state.started) {
         await start(state);
+      } else if (state.lastStatusAt > 0 && !(await transport.list("devices")).includes(`${deviceId}.json`)) {
+        // This device wrote its status file before and it's gone: the app's Drive folder was deleted
+        // (Drive → Settings → Manage apps). Upload everything again from here, under new batch numbers
+        // (the old ones may still be in other devices' read vectors), and write a new snapshot.
+        await requeueAll();
+
+        state.lastStatusAt = 0;
+
+        state.lastSnapshotAt = 0;
       }
 
       // Encryption is on but this device can't encrypt: upload nothing rather than plain text.
