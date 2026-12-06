@@ -8,6 +8,8 @@ function fakeDrive() {
 
   let next = 0;
 
+  const sessions = new Map<string, { name: string } | { id: string }>();
+
   const state = { calls: [] as string[], expireOnce: false, throttle: false };
 
   const json = (value: unknown, status = 200) =>
@@ -31,6 +33,35 @@ function fakeDrive() {
     }
 
     const id = url.pathname.split("/").at(-1) ?? "";
+
+    // Resumable: the first request opens a session (Location header), a PUT to it sends the body.
+    if (url.searchParams.get("uploadType") === "resumable" && method !== "PUT") {
+      const session = `s${++next}`;
+
+      sessions.set(
+        session,
+        method === "POST" ? { name: (JSON.parse(String(init.body)) as { name: string }).name } : { id },
+      );
+
+      return new Response(null, {
+        status: 200,
+        headers: { Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${session}` },
+      });
+    }
+
+    if (method === "PUT") {
+      const target = sessions.get(url.searchParams.get("upload_id") ?? "");
+
+      if (!target) {
+        return json({}, 404);
+      }
+
+      const fileId = "id" in target ? target.id : `f${++next}`;
+
+      files.set(fileId, { name: "id" in target ? (files.get(fileId)?.name ?? "") : target.name, body: String(init.body) });
+
+      return json({ id: fileId });
+    }
 
     if (url.pathname.startsWith("/upload/") && method === "POST") {
       const parts = String(init.body).split(/--waraqa[^\r]*\r\n/);
@@ -103,6 +134,22 @@ const setup = () => {
 };
 
 describe("googleDriveTransport", () => {
+  it("sends bodies over Drive's 5 MB multipart limit as a resumable upload", async () => {
+    const { drive, transport } = setup();
+
+    const big = (c: string) => JSON.stringify({ data: c.repeat(6_000_000) });
+
+    await transport.put("snapshots/dev1.json", big("a"));
+
+    await transport.put("snapshots/dev1.json", big("b"));
+
+    expect(await transport.read("snapshots/dev1.json")).toBe(big("b"));
+
+    expect(drive.files.size).toBe(1);
+
+    expect(drive.state.calls.filter((c) => c.startsWith("PUT")).length).toBe(2);
+  });
+
   it("creates, reads, lists, overwrites and removes files by path", async () => {
     const { transport } = setup();
 

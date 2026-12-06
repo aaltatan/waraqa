@@ -47,7 +47,9 @@ snapshots/<device_id>.json        everything this device knows, for new devices 
 - `device_id` is a UUIDv7 made when the app is installed (reinstall = new device).
 - `seq` counts up from `0000000001` per device and is never reused, so names sort in order.
 - **Log batch**: `{ "device_id", "seq", "created_at", "changes": Envelope[] }`. Kept under
-  3 MB so it fits a single multipart upload (Drive's limit is 5 MB).
+  3 MB so it fits a single multipart upload (Drive's limit is 5 MB). A file over 4 MB (a
+  snapshot of many notes) goes up as a resumable upload instead: one request opens an upload
+  session, one `PUT` sends the whole file.
 - **Device status**: `{ "device_id", "name", "platform", "last_seen_at", "read": { "<other
   device_id>": <last seq applied> } }`.
 - **Snapshot**: `{ "device_id", "created_at", "seq", "read": {…}, "entities": Envelope[] }`:

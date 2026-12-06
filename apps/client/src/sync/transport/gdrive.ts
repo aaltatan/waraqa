@@ -12,6 +12,11 @@ const FileList = z.object({
 
 const Created = z.object({ id: z.string() });
 
+/** Drive takes up to 5 MB in one simple or multipart upload; above this, use a resumable upload. */
+const SIMPLE_MAX_BYTES = 4_000_000;
+
+const bytes = (s: string) => new TextEncoder().encode(s).length;
+
 export type GoogleDriveOptions = {
   fetch: typeof globalThis.fetch;
   /** A valid access token; `force` asks for a fresh one after a 401. */
@@ -99,7 +104,34 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
   const byName = (path: string) => find(`name = ${quote(path)} and trashed = false`);
 
+  /**
+   * Bigger bodies (a snapshot of many notes) go up as a resumable upload: start a session, then send
+   * the whole body to it in one PUT. `target` is the file to overwrite, or null to create one.
+   */
+  async function resumable(target: string | null, path: string, body: string) {
+    const start = await ok(
+      await call(target ? `${UPLOAD}/${target}?uploadType=resumable` : `${UPLOAD}?uploadType=resumable`, {
+        method: target ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/json" },
+        body: target ? "{}" : JSON.stringify({ name: path, parents: ["appDataFolder"] }),
+      }),
+      "upload",
+    );
+
+    const session = start.headers.get("Location");
+
+    if (!session) {
+      throw new Error("Google Drive upload failed: no upload session");
+    }
+
+    await ok(await call(session, { method: "PUT", headers: { "Content-Type": "application/json" }, body }), "upload");
+  }
+
   async function upload(path: string, body: string) {
+    if (bytes(body) > SIMPLE_MAX_BYTES) {
+      return resumable(null, path, body);
+    }
+
     const boundary = `waraqa${crypto.randomUUID()}`;
 
     const metadata = JSON.stringify({ name: path, parents: ["appDataFolder"] });
@@ -163,6 +195,10 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
         await upload(path, body);
 
         return;
+      }
+
+      if (bytes(body) > SIMPLE_MAX_BYTES) {
+        return resumable(file.id, path, body);
       }
 
       await ok(
