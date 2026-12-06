@@ -316,6 +316,13 @@ export const sqliteStore: Store = {
   },
 };
 
+/** Changes recorded but not uploaded yet (more than 0 for long means this device is offline). */
+export async function pendingCount(): Promise<number> {
+  const [row] = await select(z.object({ n: z.number() }), "SELECT COUNT(*) AS n FROM outbox");
+
+  return row?.n ?? 0;
+}
+
 /** Forgets what this device knows about the cloud copy (on sign-out): the next sign-in starts afresh. */
 export async function resetSyncState() {
   await execute("DELETE FROM sync_state WHERE key IN ('state', 'keyring')");

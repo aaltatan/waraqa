@@ -63,7 +63,8 @@ export type EngineOptions = {
   cipher?: Cipher;
   clock: Clock;
   deviceId: string;
-  deviceName: string;
+  /** Read on every status write, so a rename shows on the other devices at the next sync. */
+  deviceName: () => string;
   platform: string;
   now?: () => number;
 };
@@ -365,10 +366,32 @@ export function createEngine({
     return changed;
   }
 
+  /** Every device's status file that parses (this one included). */
+  async function devices(): Promise<DeviceStatus[]> {
+    const found: DeviceStatus[] = [];
+
+    for (const name of await transport.list("devices")) {
+      const text = await transport.read(`devices/${name}`);
+
+      const status = text === null ? null : DeviceStatus.safeParse(JSON.parse(text)).data;
+
+      if (status) {
+        found.push(status);
+      }
+    }
+
+    return found;
+  }
+
+  /** The name last written to this device's status file (none yet this run). */
+  let writtenName: string | null = null;
+
   async function writeStatus(state: SyncState) {
+    writtenName = deviceName();
+
     const status: DeviceStatus = {
       device_id: deviceId,
-      name: deviceName,
+      name: writtenName,
       platform,
       last_seen_at: now(),
       read: state.read,
@@ -400,12 +423,8 @@ export function createEngine({
     // The newest batch always stays, so a device that fell behind sees the gap and catches up (pull).
     let keepAfter = seq - 1;
 
-    for (const name of await transport.list("devices")) {
-      const text = await transport.read(`devices/${name}`);
-
-      const status = text === null ? null : DeviceStatus.safeParse(JSON.parse(text)).data;
-
-      if (status && status.device_id !== deviceId && status.last_seen_at > now() - ACTIVE_DAYS * DAY) {
+    for (const status of await devices()) {
+      if (status.device_id !== deviceId && status.last_seen_at > now() - ACTIVE_DAYS * DAY) {
         keepAfter = Math.min(keepAfter, status.read[deviceId] ?? 0);
       }
     }
@@ -419,6 +438,8 @@ export function createEngine({
 
   return {
     recordLocalChanges,
+
+    devices,
 
     /**
      * After encryption is turned on or unlocked here: queue every entity again (it goes up
@@ -462,7 +483,12 @@ export function createEngine({
 
       const pulled = await pull(state);
 
-      if (pulled > 0 || now() - state.lastStatusAt > HOUR || JSON.stringify(state.read) !== before) {
+      if (
+        pulled > 0 ||
+        now() - state.lastStatusAt > HOUR ||
+        JSON.stringify(state.read) !== before ||
+        deviceName() !== writtenName
+      ) {
         await writeStatus(state);
       }
 

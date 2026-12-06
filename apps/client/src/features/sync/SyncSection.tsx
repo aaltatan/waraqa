@@ -3,6 +3,7 @@ import { ConfirmButton } from "../../lib/ConfirmButton";
 import { Icon } from "../../lib/Icon";
 import { useSettings, useT } from "../settings/settings";
 import { signIn, signOut } from "./account";
+import { DevicesSection } from "./DevicesSection";
 import { EncryptionSection } from "./EncryptionSection";
 import { startSync, stop, syncNow, useSyncStatus } from "./sync";
 
@@ -115,6 +116,8 @@ export function SyncSection() {
               {t("sync.signOut")}
             </ConfirmButton>
           </div>
+
+          <DevicesSection />
 
           <EncryptionSection />
         </>

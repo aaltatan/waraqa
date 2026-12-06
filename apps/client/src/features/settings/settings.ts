@@ -54,6 +54,8 @@ export const DeviceSettings = z.object({
   sortBy: z.enum(SORTS).catch("updated"),
   /** The Google account this device syncs with (the tokens themselves are in Credential Manager). */
   account: z.object({ id: z.string(), name: z.string() }).nullable().catch(null),
+  /** Shown to the other devices (Settings → Google Drive sync); empty = "Windows" or "Android". */
+  deviceName: z.string().catch(""),
 });
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;

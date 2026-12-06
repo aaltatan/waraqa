@@ -6,7 +6,9 @@ import { createClock } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
+import type { DeviceStatus } from "../../sync/files";
 import { RetryLater } from "../../sync/transport/transport";
+import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
 import { deviceId, newestHlc, sqliteStore } from "./store";
 
@@ -137,7 +139,7 @@ export async function startSync() {
     cipher: rustCipher,
     clock,
     deviceId: id,
-    deviceName: isMobile ? "Android" : "Windows",
+    deviceName: () => useSettings.getState().device.deviceName.trim() || (isMobile ? "Android" : "Windows"),
     platform: isMobile ? "android" : "windows",
   });
 
@@ -179,4 +181,9 @@ export function syncSoon() {
 
 export function syncNow() {
   request(0);
+}
+
+/** Every device syncing with this account, as their status files say; empty while not syncing. */
+export async function listDevices(): Promise<DeviceStatus[]> {
+  return engine ? engine.devices() : [];
 }

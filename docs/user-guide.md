@@ -77,6 +77,10 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
   time, it shows a banner: look at the other version and pick one.
+- **Devices:** the same section lists every device that syncs with your account and when each
+  last synced (greyed out after 90 days away). Give this device a name there, such as "Office
+  PC", so you can tell your devices apart. "N changes waiting to upload" means this device
+  couldn't reach Google Drive yet; they go up on their own once it can.
 - **Encryption (optional):** Settings → Google Drive sync → End-to-end encryption: choose a
   passphrase, and Google Drive only gets scrambled notes. On each other device, type the same
   passphrase once (until then it shows "locked" and doesn't sync). A forgotten passphrase can't

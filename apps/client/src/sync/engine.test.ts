@@ -95,7 +95,7 @@ function world() {
 
   let time = 1_000_000;
 
-  const device = (id: string) => {
+  const device = (id: string, name = { value: id }) => {
     const local = memoryStore();
 
     // Stand-in for the Rust cipher: "ready" when this device holds the keyring row's key.
@@ -125,12 +125,12 @@ function world() {
       cipher,
       clock: createClock(id, () => time),
       deviceId: id,
-      deviceName: id,
+      deviceName: () => name.value,
       platform: "test",
       now: () => time,
     });
 
-    return { ...local, engine, keys };
+    return { ...local, engine, keys, name };
   };
 
   return { cloud, device, tick: (ms: number) => (time += ms) };
@@ -312,6 +312,30 @@ describe("sync engine", () => {
     await a.engine.sync();
 
     expect(visible(a.rows)).toEqual(visible(b.rows));
+  });
+
+  it("lists every device's status, skips a damaged file, and writes a new name at the next round", async () => {
+    const w = world();
+
+    const a = w.device(A, { value: "Laptop" });
+
+    const b = w.device(B);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.cloud.files.set("devices/junk.json", "{}");
+
+    const names = async () => (await b.engine.devices()).map((d) => d.name).sort();
+
+    expect(await names()).toEqual([B, "Laptop"]);
+
+    a.name.value = "Office PC";
+
+    await a.engine.sync();
+
+    expect(await names()).toEqual([B, "Office PC"]);
   });
 
   it("keeps delivering changes after this device's sync state was reset (same id, e.g. signed in again)", async () => {

@@ -51,7 +51,9 @@ snapshots/<device_id>.json        everything this device knows, for new devices 
   snapshot of many notes) goes up as a resumable upload instead: one request opens an upload
   session, one `PUT` sends the whole file.
 - **Device status**: `{ "device_id", "name", "platform", "last_seen_at", "read": { "<other
-  device_id>": <last seq applied> } }`.
+  device_id>": <last seq applied> } }`. `name` is what the user typed in Settings (default
+  "Windows" or "Android"); a rename is written at the next sync round. Settings lists every
+  status file, so the user sees which devices sync and when each was last seen.
 - **Snapshot**: `{ "device_id", "created_at", "seq", "read": {…}, "entities": Envelope[] }`:
   the latest envelope of every entity (tombstones included), the last own `seq` it includes, and
   the read vector it reflects.
