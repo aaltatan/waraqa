@@ -10,6 +10,7 @@ import {
   updateNote,
   type Note,
 } from "../../features/notes/notes";
+import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
@@ -505,6 +506,8 @@ function NoteGrid({
                   <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
                     {note.title || t("note.untitled")}
                   </span>
+
+                  <TaskBadge content={note.content} />
 
                   {groupName && (
                     <span

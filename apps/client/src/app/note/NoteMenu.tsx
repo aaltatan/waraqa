@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Editor } from "@tiptap/react";
+import type { Editor, JSONContent } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
 import { duplicateNote, updateNote, type Note, type NotePatch } from "../../features/notes/notes";
 import { exportNote } from "../../features/notes/markdown";
+import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { saveAsTemplate } from "../../features/notes/templates";
 import { isMobile } from "../../lib/platform";
 import { HistoryList } from "../../features/history/HistoryList";
@@ -51,6 +52,15 @@ export function NoteMenu(props: Props) {
   const t = useT();
 
   const dark = useSettings((s) => s.dark);
+
+  const hasTasks = taskProgress(note.content) !== null;
+
+  /** Rewrites the body through the editor, so it saves (and can be undone) like typing. */
+  const rewrite = (change: (doc: DocNode) => DocNode) => {
+    editor.commands.setContent(change(editor.getJSON() as DocNode) as JSONContent);
+
+    onBack();
+  };
 
   const [groups, setGroups] = useState<Group[]>([]);
 
@@ -218,6 +228,22 @@ export function NoteMenu(props: Props) {
 
           {t("note.toChecklist")}
         </button>
+
+        {hasTasks && (
+          <>
+            <button type="button" onClick={() => rewrite(uncheckAll)} className={action}>
+              <Icon name="checklist" />
+
+              {t("note.uncheckAll")}
+            </button>
+
+            <button type="button" onClick={() => rewrite(sinkChecked)} className={action}>
+              <Icon name="checklist" />
+
+              {t("note.sinkChecked")}
+            </button>
+          </>
+        )}
 
         <button
           type="button"

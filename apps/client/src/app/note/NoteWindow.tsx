@@ -8,6 +8,7 @@ import { archiveNote, openNote, trashNote } from "../../features/desktop/desktop
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { getNote, type Note } from "../../features/notes/notes";
+import { TaskBadge } from "../../features/notes/TaskBadge";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
@@ -290,6 +291,8 @@ function NoteView({ note }: { note: Note }) {
         <span dir="auto" className="flex-1 truncate px-1 text-sm font-medium">
           {note.title || t("note.untitled")}
         </span>
+
+        <TaskBadge content={note.content} />
 
         {reminder && !isDue && <Icon name="bell" className="size-3 shrink-0 opacity-70" />}
 

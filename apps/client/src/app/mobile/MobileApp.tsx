@@ -15,6 +15,7 @@ import {
   updateNote,
   type Note,
 } from "../../features/notes/notes";
+import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
@@ -595,6 +596,8 @@ function Cards({
                 <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
                   {note.title || t("note.untitled")}
                 </span>
+
+                <TaskBadge content={note.content} />
               </span>
 
               {previewLines(note.content_text).map((line, i) => (

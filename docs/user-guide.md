@@ -23,6 +23,10 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   takes it off the desktop; the note stays in the manager.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link.
+- **Checklists:** a note with a checklist shows how many items are done (for example **3/7**)
+  next to its title, on the desktop and in the Notes Manager. In the note's menu, **Uncheck all**
+  clears every tick (handy for a list you reuse) and **Checked to bottom** moves the ticked items
+  below the open ones.
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
   at the end.
