@@ -112,7 +112,10 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
 
   const swatch = `${isMobile ? "size-8" : "size-5"} shrink-0 rounded-full border border-black/25 aria-pressed:ring-2 aria-pressed:ring-black/60`;
 
-  const select = `${isMobile ? "h-10 text-base" : "h-6 text-xs"} min-w-0 shrink-0 cursor-pointer rounded bg-white/60 px-0.5 text-black hover:bg-white/85`;
+  // Desktop: a bare text button like the rest of the row; options keep black on white so they stay readable on dark notes.
+  const select = isMobile
+    ? "h-10 min-w-0 shrink-0 cursor-pointer rounded bg-white/60 px-0.5 text-base text-black hover:bg-white/85"
+    : "h-6 min-w-0 shrink-0 cursor-pointer appearance-none truncate rounded bg-transparent px-1 text-xs outline-none hover:bg-current/15 focus-visible:ring-1 focus-visible:ring-current [&_option]:bg-white [&_option]:text-black";
 
   const iconSize = isMobile ? "size-5" : "size-3.5";
 
@@ -238,7 +241,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         aria-label={t("note.font")}
         value={note.font_family}
         onChange={(e) => set({ font_family: e.target.value })}
-        className={`${select} max-w-24`}
+        className={`${select} ${isMobile ? "max-w-24" : "max-w-16"}`}
       >
         {FONTS.map((f) => (
           <option key={f} value={f}>
@@ -252,7 +255,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         aria-label={t("note.fontSize")}
         value={note.font_size}
         onChange={(e) => set({ font_size: Number(e.target.value) })}
-        className={`${select} ms-0.5`}
+        className={select}
       >
         {FONT_SIZES.map((s) => (
           <option key={s} value={s}>
