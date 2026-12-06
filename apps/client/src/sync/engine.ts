@@ -489,6 +489,13 @@ export function createEngine({
         continue;
       }
 
+      // This device knows what it wrote; no need to read it back.
+      if (written && name === `${deviceId}.json`) {
+        found.push(written);
+
+        continue;
+      }
+
       let known = statuses.get(file.id);
 
       if (known?.modifiedAt !== file.modifiedAt) {
@@ -505,21 +512,21 @@ export function createEngine({
     return found;
   }
 
-  /** The name last written to this device's status file (none yet this run). */
-  let writtenName: string | null = null;
+  /** What this device last wrote to its status file (nothing yet this run). */
+  let written: DeviceStatus | null = null;
 
   async function writeStatus(state: SyncState) {
-    writtenName = deviceName();
-
     const status: DeviceStatus = {
       device_id: deviceId,
-      name: writtenName,
+      name: deviceName(),
       platform,
       last_seen_at: now(),
-      read: state.read,
+      read: { ...state.read },
     };
 
     await putPath(`devices/${deviceId}.json`, JSON.stringify(status));
+
+    written = status;
 
     state.lastStatusAt = now();
   }
@@ -592,7 +599,7 @@ export function createEngine({
     },
 
     /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
-    async sync(): Promise<{ pulled: number; skipped: number }> {
+    async sync(): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
       skipped = 0;
 
       await recordLocalChanges();
@@ -630,7 +637,7 @@ export function createEngine({
         pulled > 0 ||
         now() - state.lastStatusAt > HOUR ||
         JSON.stringify(state.read) !== before ||
-        deviceName() !== writtenName
+        deviceName() !== written?.name
       ) {
         await writeStatus(state);
       }
@@ -641,7 +648,10 @@ export function createEngine({
 
       await store.saveState(state);
 
-      return { pulled, skipped };
+      // Usually no request: status files are read again only when they changed.
+      const devices = await devicesIn(folder);
+
+      return { pulled, skipped, devices };
     },
   };
 }

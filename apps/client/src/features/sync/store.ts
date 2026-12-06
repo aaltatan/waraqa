@@ -100,6 +100,23 @@ async function writeKey(table: "settings" | "sync_state", key: string, value: st
   );
 }
 
+/**
+ * Device names by the device part of their clock stamps (hlcNode), so a conflict banner can say where
+ * the other version came from. The syncing window writes it; note windows only read it.
+ */
+export async function deviceNames(): Promise<Record<string, string>> {
+  const raw = await readKey("sync_state", "device_names");
+
+  return z
+    .record(z.string(), z.string())
+    .catch({})
+    .parse(raw === null ? {} : JSON.parse(raw));
+}
+
+export async function saveDeviceNames(names: Record<string, string>) {
+  await writeKey("sync_state", "device_names", JSON.stringify(names));
+}
+
 /** This install's id, made on first use (a reinstall is a new device). */
 export async function deviceId(): Promise<string> {
   const existing = await readKey("sync_state", "device_id");

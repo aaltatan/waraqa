@@ -243,6 +243,8 @@ export const ar: Record<keyof typeof en, string> = {
   "crypto.mismatch": "عبارتا المرور غير متطابقتين.",
   "sync.clockOff": "ساعة هذا الحاسوب منحرفة بأكثر من دقيقتين. اضبطها من إعدادات Windows ليبقى ترتيب التعديلات صحيحًا.",
   "conflict.banner": "تم تعديل هذه الملاحظة على جهاز آخر أيضًا.",
+  "conflict.bannerFrom": "تم تعديل هذه الملاحظة أيضًا على {device} ({time}).",
+  "conflict.anotherDevice": "جهاز آخر",
   "conflict.show": "عرض النسخة الأخرى",
   "conflict.use": "استخدام هذه النسخة",
   "conflict.keep": "إبقاء الحالية",

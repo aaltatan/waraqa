@@ -243,6 +243,8 @@ export const en = {
   "sync.clockOff":
     "This computer's clock is more than 2 minutes off. Set it right in Windows settings so edits keep the right order.",
   "conflict.banner": "This note was also changed on another device.",
+  "conflict.bannerFrom": "This note was also changed on {device} ({time}).",
+  "conflict.anotherDevice": "another device",
   "conflict.show": "Show other version",
   "conflict.use": "Use this version",
   "conflict.keep": "Keep current",

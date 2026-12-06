@@ -154,7 +154,10 @@ in any order** changes arrive, applied once or many times.
   `contentBases` is missing from older app versions; they compare `contentBase` only.
   - otherwise they're concurrent: keep the one with the higher `clocks.content`, save the other
     to `local_revisions` and set the non-synced `hasConflict` flag so the UI shows "Another
-    version was edited on <device> — view / restore". Both devices reach the same winner.
+    version was edited on <device> — view / restore". Both devices reach the same winner. The
+    device name comes from the device part of the kept copy's clock, matched against the status
+    files; the syncing window saves that name map locally so note windows can show it. Settling
+    the conflict either way deletes the copies kept aside.
 - **Tombstones**: `deleted` is a scalar with its own clock, so a later restore beats an earlier
   delete and vice versa. A tombstone keeps the note's last values.
 - **An edit after a permanent delete wins**: if a merged note is deleted but any of its other

@@ -182,6 +182,9 @@ describe("sync engine", () => {
 
     await c.engine.sync();
 
+    // B reads C's new status file once; after that nothing changed.
+    await b.engine.sync();
+
     const calls = { list: 0, read: 0 };
 
     const { list, read } = w.cloud;

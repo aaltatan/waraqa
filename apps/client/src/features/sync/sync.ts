@@ -2,7 +2,7 @@ import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { rustCipher } from "../../crypto/cipher";
-import { createClock } from "../../lib/hlc";
+import { createClock, hlcNode } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
@@ -10,7 +10,7 @@ import type { DeviceStatus } from "../../sync/files";
 import { nextDelay, Offline } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
-import { deviceId, newestHlc, sqliteStore } from "./store";
+import { deviceId, newestHlc, saveDeviceNames, sqliteStore } from "./store";
 
 // The one sync loop on this device: in the manager window on Windows, in the app's only window on Android.
 
@@ -45,6 +45,9 @@ let again = false;
 
 let failures = 0;
 
+/** The device names last saved for the conflict banner, as JSON. */
+let savedNames = "";
+
 function schedule(ms: number) {
   clearTimeout(timer);
 
@@ -71,10 +74,18 @@ async function run() {
   let next = POLL_MS;
 
   try {
-    const { skipped } = await engine.sync();
+    const { skipped, devices } = await engine.sync();
 
     if (skipped > 0) {
       void logError(`Sync skipped ${skipped} damaged or unknown item(s)`);
+    }
+
+    const names = Object.fromEntries(devices.map((d) => [hlcNode(d.device_id), d.name]));
+
+    if (JSON.stringify(names) !== savedNames) {
+      savedNames = JSON.stringify(names);
+
+      await saveDeviceNames(names);
     }
 
     failures = 0;

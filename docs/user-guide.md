@@ -135,7 +135,9 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
   the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
-  time, it shows a banner: look at the other version and pick one.
+  time, it shows a banner saying on which device and when the other version was written: look
+  at it and pick one. Either choice clears the banner and drops the version you didn't keep
+  (the note's version history still has earlier versions).
 - **Devices:** the same section lists every device that syncs with your account and when each
   last synced (greyed out after 90 days away). Give this device a name there, such as "Office
   PC", so you can tell your devices apart. "N changes waiting to upload" means this device
