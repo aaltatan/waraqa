@@ -147,6 +147,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Google there to sync).
+- **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.
+  Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
   archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
   history. Color, text color, font and size are in the formatting bar under the note; swipe it
