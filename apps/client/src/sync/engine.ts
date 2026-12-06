@@ -235,6 +235,10 @@ export function createEngine({
       return (await apply(keyrings)) + (await apply(envelopes.filter((e) => e.type !== "keyring")));
     }
 
+    // Edits saved since the round started (it spent seconds on the network) become versions first, so
+    // the merge sees them instead of overwriting them.
+    await recordLocalChanges();
+
     const entries = await store.entries();
 
     const applied = new Map<string, Applied>();

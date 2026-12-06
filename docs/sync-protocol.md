@@ -101,7 +101,12 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
    retried, so one bad file can't stop every later pull. A payload that can't be decrypted still
    stops the round: that is a key problem, and skipping it would hide lost notes.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
-   crash halfway only means some work is redone.
+   crash halfway only means some work is redone. Right before merging, local edits saved since
+   the round started are recorded, so the merge sees them. A note body saved in the moment
+   between that and writing the merged note is kept too: as the note's body if the incoming
+   version didn't change the body, otherwise as a conflict copy. An open editor doesn't swap in
+   an incoming body while it has focus; it shows it on blur, or keeps it as a conflict copy if
+   the user's next save replaces it.
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
    older than an hour.
 

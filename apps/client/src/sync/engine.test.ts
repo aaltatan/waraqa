@@ -238,6 +238,51 @@ describe("sync engine", () => {
     expect(w.cloud.files.has(logPath(A, 2))).toBe(true);
   });
 
+  it("keeps an edit made while the round was downloading another device's changes", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("base"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    b.rows.set("n1", note("base", "pink"));
+
+    await b.engine.sync();
+
+    const read = w.cloud.read;
+
+    // A saves a new body after its round started, before B's batch is applied.
+    w.cloud.read = async (path) => {
+      if (path.startsWith(`log/${B}/`) && a.rows.get("n1")?.fields.content === "base") {
+        w.tick(10);
+
+        a.rows.set("n1", note("typed on A", "pink"));
+      }
+
+      return read(path);
+    };
+
+    await a.engine.sync();
+
+    expect(a.rows.get("n1")?.fields.content).toBe("typed on A");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.get("n1")?.fields).toEqual(a.rows.get("n1")?.fields);
+
+    expect(b.rows.get("n1")?.fields.color).toBe("pink");
+  });
+
   it("passes a permanent delete on as a tombstone", async () => {
     const w = world();
 

@@ -5,7 +5,77 @@ vi.mock("../../db", () => ({ execute: vi.fn(), select: vi.fn() }));
 
 vi.mock("../../lib/events", () => ({ notifyChange: vi.fn() }));
 
-const { COLUMNS } = await import("./store");
+vi.mock("../history/history", () => ({ keepVersion: vi.fn() }));
+
+const { COLUMNS, sqliteStore } = await import("./store");
+
+const db = await import("../../db");
+
+const note = (content: string) => ({
+  title: content,
+  content,
+  contentText: content,
+  contentBase: null,
+  color: "yellow",
+  textColor: null,
+  fontFamily: "Segoe UI",
+  fontSize: 14,
+  groupId: null,
+  pinned: false,
+  archivedAt: null,
+  trashedAt: null,
+  createdAt: 1,
+  updatedAt: 1,
+  deleted: false,
+});
+
+/** Applies `incoming` to a note whose table row holds `typed` and whose entity copy holds `recorded`. */
+async function applyOver(typed: string, recorded: string, incoming: ReturnType<typeof note>) {
+  vi.mocked(db.execute).mockClear();
+
+  vi.mocked(db.select)
+    .mockResolvedValueOnce([{ title: typed, content: typed, content_text: typed }])
+    .mockResolvedValueOnce([{ id: "n1", type: "note", doc: JSON.stringify({ fields: note(recorded), clocks: {} }) }]);
+
+  await sqliteStore.applyRemote([
+    { id: "n1", type: "note", doc: { fields: incoming, clocks: { content: "c2" } }, conflict: null },
+  ]);
+
+  const sql = vi.mocked(db.execute).mock.calls.map(([query, values]) => ({ query, values: values ?? [] }));
+
+  return {
+    written: sql.find((c) => c.query.startsWith("INSERT INTO notes"))?.values,
+    keptAside: sql.find((c) => c.query.includes("INSERT INTO local_revisions"))?.values,
+  };
+}
+
+describe("applying a remote version over a body saved meanwhile", () => {
+  it("keeps the saved body when the remote version didn't change it", async () => {
+    const { written, keptAside } = await applyOver("typed", "base", { ...note("base"), color: "pink" });
+
+    expect(written).toContain("typed");
+
+    expect(written).toContain("pink");
+
+    expect(keptAside).toBeUndefined();
+  });
+
+  it("keeps the saved body aside when the remote version brings a new one", async () => {
+    const { written, keptAside } = await applyOver("typed", "base", note("from B"));
+
+    expect(written).toContain("from B");
+
+    expect(keptAside).toContain("typed");
+  });
+
+  it("changes nothing when nothing was saved meanwhile", async () => {
+    const { written, keptAside } = await applyOver("base", "base", note("from B"));
+
+    expect(written).toContain("from B");
+
+    expect(keptAside).toBeUndefined();
+  });
+});
 
 /** note_windows columns and other per-device state (CLAUDE.md §5.2), in both spellings. */
 const DEVICE_LOCAL = [
