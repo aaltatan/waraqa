@@ -127,22 +127,20 @@ export function fromStickyNotes(row: z.infer<typeof StickyRow>, now: number): Im
   };
 }
 
-/** The ProseMirror body and plain text of an imported note (a Keep title becomes the first line). */
+/** The ProseMirror body and plain text of an imported note (its title is kept apart, as Waraqa's is). */
 export function bodyOf(note: Imported): { content: object; text: string } {
   const p = (text: string) => (text ? { type: "paragraph", content: [{ type: "text", text }] } : { type: "paragraph" });
-
-  const head = note.title ? [note.title] : [];
 
   if (note.checklist) {
     const items = note.checklist.map((i) => ({ type: "taskItem", attrs: { checked: i.checked }, content: [p(i.text)] }));
 
     return {
-      content: { type: "doc", content: [...head.map(p), { type: "taskList", content: items }] },
-      text: [...head, ...note.checklist.map((i) => i.text)].join("\n"),
+      content: { type: "doc", content: [{ type: "taskList", content: items }] },
+      text: note.checklist.map((i) => i.text).join("\n"),
     };
   }
 
-  const lines = [...head, ...note.text.replace(/\r\n?/g, "\n").split("\n")];
+  const lines = note.text.replace(/\r\n?/g, "\n").split("\n");
 
   return { content: { type: "doc", content: lines.map(p) }, text: lines.join("\n") };
 }

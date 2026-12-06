@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { EditorContent } from "@tiptap/react";
@@ -23,7 +23,7 @@ import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
-import { NO_FILTERS } from "../../features/search/filter";
+import { isFiltered } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { closePalette, openPalette, Palette, usePalette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
@@ -36,13 +36,15 @@ import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
-import { Icon } from "../../lib/Icon";
+import { Empty } from "../../lib/Empty";
+import { Icon, type IconName } from "../../lib/Icon";
+import { RenameDialog } from "../../features/notes/RenameDialog";
 import { NoteMenu } from "../note/NoteMenu";
 
 /** undefined = all notes, null = notes without a group. */
 type Screen = { kind: "notes"; group?: string | null } | { kind: "archive" } | { kind: "trash" } | { kind: "settings" };
 
-const iconButton = "flex size-10 shrink-0 items-center justify-center rounded-full active:bg-black/10";
+const iconButton = "flex size-12 shrink-0 items-center justify-center rounded-full active:bg-black/10";
 
 function useData() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -210,7 +212,8 @@ export default function MobileApp() {
   // Archived notes open too, so they can be read and taken out of the archive.
   const editingNote = notes.find((n) => n.id === editing && n.trashed_at === null);
 
-  const empty = (text: string) => (list.filters === NO_FILTERS ? text : t("search.none"));
+  const empty = (text: string, icon: IconName) =>
+    isFiltered(list.filters) ? <Empty icon="search" text={t("search.none")} /> : <Empty icon={icon} text={text} />;
 
   const cards = { tags: list.tags, noteTags: list.noteTags, onOpen: setEditing };
 
@@ -304,13 +307,17 @@ export default function MobileApp() {
           <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-3 text-base" />
         )}
 
-        {screen.kind === "trash" && <Cards notes={trashed} empty={t("manager.trashEmpty")} {...cards} trash />}
-
-        {screen.kind === "archive" && (
-          <Cards notes={list.apply(archived)} empty={empty(t("manager.archiveEmpty"))} {...cards} />
+        {screen.kind === "trash" && (
+          <Cards notes={trashed} empty={<Empty icon="trash" text={t("manager.trashEmpty")} />} {...cards} trash />
         )}
 
-        {screen.kind === "notes" && <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"))} {...cards} />}
+        {screen.kind === "archive" && (
+          <Cards notes={list.apply(archived)} empty={empty(t("manager.archiveEmpty"), "archive")} {...cards} />
+        )}
+
+        {screen.kind === "notes" && (
+          <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"), "note")} {...cards} />
+        )}
       </main>
 
       {screen.kind === "notes" && (
@@ -463,7 +470,7 @@ function Drawer(props: {
   return (
     <div className="fixed inset-0 z-10 flex">
       <nav
-        className="flex w-72 max-w-[85%] flex-col gap-0.5 overflow-auto bg-white p-3 shadow-xl"
+        className="drawer-panel flex w-72 max-w-[85%] flex-col gap-0.5 overflow-auto bg-white p-3 shadow-xl"
         style={{
           paddingTop: "calc(0.75rem + env(safe-area-inset-top))",
           paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
@@ -580,7 +587,7 @@ function Drawer(props: {
         </div>
       </nav>
 
-      <button type="button" aria-label={t("mobile.back")} className="flex-1 bg-black/30" onClick={props.onClose} />
+      <button type="button" aria-label={t("mobile.back")} className="drawer-scrim flex-1 bg-black/30" onClick={props.onClose} />
     </div>
   );
 }
@@ -595,7 +602,7 @@ function Cards({
   onOpen,
 }: {
   notes: Note[];
-  empty: string;
+  empty: ReactNode;
   tags: Tag[];
   noteTags: Map<string, string[]>;
   trash?: boolean;
@@ -606,7 +613,7 @@ function Cards({
   const t = useT();
 
   if (notes.length === 0) {
-    return <p className="p-2 text-gray-500">{empty}</p>;
+    return empty;
   }
 
   return (
@@ -655,7 +662,7 @@ function Cards({
               <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 active:bg-black/10"
+                  className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
                   onClick={() => void updateNote(note.id, { trashed_at: null })}
                 >
                   <Icon name="restore" className="size-4" />
@@ -664,7 +671,7 @@ function Cards({
                 </button>
 
                 <ConfirmButton
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 active:bg-black/10"
+                  className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
                   title={t("confirm.deleteNote.title")}
                   message={t("confirm.deleteNote.message")}
                   action={t("manager.deleteForever")}
@@ -692,6 +699,8 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
   const { editor, save } = useNoteEditor(note);
 
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const [renaming, setRenaming] = useState(false);
 
   const [reminder, setReminder] = useState<Reminder | null>(null);
 
@@ -750,9 +759,16 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
           <Icon name="back" className="size-5" />
         </button>
 
-        <span dir="auto" className="flex-1 truncate font-semibold">
+        {/* Tapping the title renames the note. */}
+        <button
+          type="button"
+          dir="auto"
+          title={t("note.rename")}
+          onClick={() => setRenaming(true)}
+          className="min-h-12 min-w-0 flex-1 truncate rounded px-1 text-start font-semibold active:bg-black/10"
+        >
           {note.title || t("note.untitled")}
-        </span>
+        </button>
 
         <button
           type="button"
@@ -761,7 +777,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          <Icon name="menu" className="size-5" />
+          <Icon name="more" className="size-5" />
         </button>
       </header>
 
@@ -803,9 +819,11 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
 
       {editor && !menuOpen && (
         <div className="shrink-0 border-t border-black/10 px-2 py-1">
-          <Toolbar editor={editor} />
+          <Toolbar editor={editor} note={note} />
         </div>
       )}
+
+      {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
     </div>
   );
 }

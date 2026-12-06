@@ -84,7 +84,7 @@ function block(node: Node): string[] {
       return children.flatMap(block).map((line) => "> " + line);
 
     case "codeBlock":
-      return ["```", ...inline(node).split("\n"), "```"];
+      return ["```" + String(node.attrs?.language ?? ""), ...inline(node).split("\n"), "```"];
 
     case "horizontalRule":
       return ["---"];

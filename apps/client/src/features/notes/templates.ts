@@ -1,6 +1,6 @@
 import { uuidv7 } from "../../lib/ids";
 import { savePrefs, useSettings, type Template } from "../settings/settings";
-import { titleFromText, type Note } from "./notes";
+import type { Note } from "./notes";
 
 /** Templates live in the synced settings, so every device has them. */
 export function saveAsTemplate(note: Note, name: string) {
@@ -24,7 +24,7 @@ export function deleteTemplate(id: string) {
 /** The fields of a new note made from `template`. */
 export function fromTemplate(template: Template) {
   return {
-    title: titleFromText(template.contentText),
+    title: template.name,
     content: template.content,
     content_text: template.contentText,
     color: template.color,

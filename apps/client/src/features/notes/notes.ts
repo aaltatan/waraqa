@@ -142,23 +142,21 @@ export async function emptyTrash() {
   await notifyChange({ type: "note" });
 }
 
-/** Up to five body lines under the title (the title is the first non-empty line). */
+/** Up to five non-empty body lines. */
 export function previewLines(text: string) {
   return text
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(1, 6);
+    .slice(0, 5);
 }
 
-/** First non-empty line, used as the note title. */
-/** A note made from plain text (the clipboard, or text shared from another app): title and body. */
+/**
+ * A note body made from plain text (the clipboard, or text shared from another app). The title
+ * stays empty, as for any new note: it's set with Rename, not taken from the text.
+ */
 export function fromText(text: string) {
   const clean = text.replace(/\r\n?/g, "\n").trim();
 
-  return { title: titleFromText(clean), content: JSON.stringify(textToDoc(clean)), content_text: clean };
-}
-
-export function titleFromText(text: string): string {
-  return (text.split("\n").find((line) => line.trim()) ?? "").trim().slice(0, 120);
+  return { content: JSON.stringify(textToDoc(clean)), content_text: clean };
 }

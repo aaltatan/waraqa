@@ -14,7 +14,7 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
 - **New note from the clipboard:** copy some text anywhere (`Ctrl+C`), then press `Ctrl+Alt+V`
-  (or tray → **New note from clipboard**): it becomes a new note, its first line the title.
+  (or tray → **New note from clipboard**): it becomes a new note (give it a title with Rename).
 - **Find a note:** `Ctrl+Alt+K` from anywhere (or `Ctrl+K` in the manager, or the search button
   on Android) opens a box: type, use the arrow keys, press Enter to open the note. Write `!word`
   to leave out notes with that word. The list next to the box picks how words match:
@@ -30,42 +30,74 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   (keep dragging to pull it free). Resizing works the same way: the edge you drag snaps to the
   screen edge or lines up with another note's edge. **Double-click** the title bar to roll it up to
   just the title, and again to unroll.
-- Title bar buttons: **☰** note menu (color, text color, font, size, opacity, group, reminder,
-  checklist, duplicate, save as template, export as Markdown or text, print, trash), **pin** keeps the note above other windows, **✕** closes it. Closing only
+- **Note commands:** right-click the title bar (or click **☰**). They use `Alt` so they don't clash with Windows' `Ctrl` shortcuts. **Find** `Ctrl+F` and **Replace** `Ctrl+H` are there too. Each has a shortcut that works
+  while the note is focused: **Rename** `F2`, **Group, tags, reminder…** `Alt+O` (also opacity
+  and version history), **Checklist ⇄ text** `Alt+Shift+L`, **Pin** `Alt+Shift+P`, **Always on
+  top** `Alt+T`, **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Export as
+  Markdown** `Alt+Shift+M` or **text** `Alt+Shift+T`, **Print** `Alt+P`, **Archive**
+  `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`. The menu is a regular Windows menu, so it can
+  reach outside a small note.
+- **Editing keys like VS Code** (inside a note): `Alt+↑`/`Alt+↓` move the line, `Shift+Alt+↑`/`Shift+Alt+↓`
+  duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
+  a new line below / above, `Ctrl+]` / `Ctrl+[` indent / outdent. `Ctrl+D` selects the word at the
+  cursor, and each press adds the next place it appears to the selection. In a list, a "line" is the whole list item. Line keys do nothing
+  inside a table.
+- **Multiple cursors:** after `Ctrl+D`, or after **Alt+click** (or **Ctrl+click**) in several places,
+  typing, `Backspace`, `Delete` and paste happen at every cursor at once (one `Ctrl+Z` undoes it).
+  `Esc`, a plain click or an arrow key goes back to one cursor; `Enter` and `Tab` do too, then act
+  as usual.
+- **Find and replace:** `Ctrl+F` opens a find bar on the note (it starts with the selected text).
+  Every match is highlighted; `Enter` or `F3` goes to the next one, `Shift+Enter` or `Shift+F3` to the
+  previous one, `Esc` closes. `Ctrl+H` adds a Replace box with **Replace** (this match) and **All**.
+- **Title:** a note's title is what you set with **Rename** (`F2`); it no longer comes from the first
+  line. Notes without one show "Untitled".
+- Title bar buttons: **pin** keeps the note above other windows, **✕** closes it. Closing only
   takes it off the desktop; the note stays in the manager.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
-  heading, highlight, text color, lists, checklist and link.
+  heading, highlight, text color, lists, checklist and link, then the note's own look: the color
+  dot (note color and text color), font and size.
 - **Checklists:** a note with a checklist shows how many items are done (for example **3/7**)
-  next to its title, on the desktop and in the Notes Manager. In the note's menu, **Uncheck all**
-  clears every tick (handy for a list you reuse) and **Checked to bottom** moves the ticked items
-  below the open ones.
+  next to its title, on the desktop and in the Notes Manager. In the note's commands (right-click
+  the title bar; on Android the note's ☰ menu), **Uncheck all** clears every tick (handy for a
+  list you reuse) and **Checked to bottom** moves the ticked items below the open ones.
+- **Tab** indents: it adds a tab in text, indents a list item, and moves to the next cell in a
+  table. **Shift+Tab** undoes it: it removes a tab (the one before the cursor, else the one at the
+  start of the line), outdents a list item, or goes back a cell. Neither jumps out of the note.
+- **Code blocks:** type three backticks and a language, such as ` ```js ` or ` ```python `, then
+  press Enter (or just ` ``` ` to let the app guess the language). The code is colored like in a
+  code editor. Press Enter three times at the end of the block, or the down arrow, to get back to
+  normal text. Exporting as Markdown keeps the language.
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
   at the end.
 - **Fonts:** besides the Windows fonts, the font list has **JetBrains Mono** and **MesloLGM Nerd
   Font**, which come with the app, so they look the same on Android. JetBrains Mono is the
   default for new notes; updating to this version also switched every existing note and
-  template to it (pick another font per note in **☰**, or the default in Settings).
+  template to it (pick another font per note in its formatting bar, or the default in Settings).
 - Each note has a thin border, so notes of the same color stay apart side by side.
-- **Groups:** right-click the manager's sidebar and pick **New group** to create one; right-click a
+- **Groups:** click **+** next to **Groups** in the manager's sidebar to create one; right-click a
   group to **Rename** or **Delete** it. Put notes in them. Clicking a group in the manager's
   sidebar also makes it the group on the desktop (marked with an eye): its notes show, other
   groups' notes leave the desktop. **All notes** in the sidebar only lists every note; it doesn't
   open any on the desktop. To put every group back on the desktop, use Tray → Show group → All
   notes. To move a note to another group, drag its card onto that group (or onto **No group**)
   in the sidebar, or pick it in the note menu. A card shows its group as a small label at the top.
-- **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop, and pressing it again brings
-  them back. If no notes are on the desktop, it puts all the notes of the
+- **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop while you're working
+  in one, and otherwise brings them all to the front (also when they're covered by another app). If no notes are on the desktop, it puts all the notes of the
   group shown on the desktop there (every note, if that's **All notes**). With hundreds
   of notes that's hundreds of windows, so working one group at a time is lighter.
 - **Trash and deleting:** **Move to trash** (right-click a card, or the note menu) is always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
   first opens a box that says exactly what will happen; nothing is deleted until you press its
   red button. Esc or **Cancel** backs out.
-- Buttons on note cards are icons; hold the mouse over one to see what it does.
-- **Find notes:** the box above the cards searches titles and text as you type (Arabic too:
-  أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or "with reminder", and
-  the sort order (last edited, created, title, color). Pinned notes always come first.
+- **Note cards:** right-click a card for **Show on desktop**, **Pin**, **Duplicate**, **Archive**
+  and **Move to trash**, without opening the note. In Archive and Trash the menu has
+  **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse
+  over one to see what it does.
+- **Find notes:** `Ctrl+F` jumps to the box above the cards, which searches titles and text as you
+  type (Arabic too: أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or
+  "with reminder", and the sort order (last edited, created, title, color). **Clear** removes the
+  search and filters. Pinned notes always come first.
 - **Tags, pin, archive:** in the note menu. Type a tag name and press Enter to add it; click a tag
   to take it off. **Archive** takes a note off the desktop and out of the list; find it under
   **Archive** in the manager. Rename or delete tags in Settings → Tags.
@@ -94,7 +126,7 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   **+ New note** in the manager starts a note with that text, color and font. Delete templates
   in Settings → Templates. Templates sync to your other devices.
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
-  dark), defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
+  dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
@@ -115,14 +147,17 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Google there to sync).
-- In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
-  checklist, duplicate, save as template, export as Markdown or text, trash and version history.
+- In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
+  archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
+  history. Color, text color, font and size are in the formatting bar under the note; swipe it
+  sideways to see all the buttons.
   Once you have templates, **New from template…** sits at the top of the note list.
 - **Share to Waraqa:** in another app (browser, messages, …) choose **Share → Waraqa**: the
   shared text becomes a new note and opens for editing.
 - The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.
 - Settings → Theme switches dark mode (or follows the phone's setting).
-- Search, filters and sort sit above the cards, like on Windows. **☰** → **Archive** shows archived
+- Search sits above the cards; the button next to it opens the tag, color and reminder filters and
+  the sort order (a dot on it means a filter is on). **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
   note, then **Snooze 10 min** or **Done**. The first reminder asks you to allow notifications.

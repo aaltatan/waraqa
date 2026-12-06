@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { Icon } from "../../lib/Icon";
+import { isMobile } from "../../lib/platform";
 import { PALETTE_NAMES } from "../notes/colors";
 import { saveDevice, useSettings, useT } from "../settings/settings";
 import type { Tag } from "../tags/tags";
-import { SORTS, type Filters } from "./filter";
+import { isFiltered, NO_FILTERS, SORTS, type Filters } from "./filter";
 
 /** Search box, tag / color / reminder filters and sort order above a note list. */
 export function FilterBar(props: {
@@ -16,7 +19,12 @@ export function FilterBar(props: {
 
   const { filters } = props;
 
+  // On a phone the filters fold away behind a button, so the notes start near the top.
+  const [open, setOpen] = useState(!isMobile);
+
   const set = (patch: Partial<Filters>) => props.onChange({ ...filters, ...patch });
+
+  const narrowed = filters.tagId !== null || filters.color !== null || filters.hasReminder;
 
   const field = "rounded border border-gray-300 bg-white px-2 py-1";
 
@@ -30,60 +38,95 @@ export function FilterBar(props: {
         placeholder={t("search.placeholder")}
         aria-label={t("search.placeholder")}
         onChange={(e) => set({ query: e.target.value })}
-        className={`min-w-40 flex-1 ${field}`}
+        className={`min-w-40 flex-1 ${field} ${isMobile ? "py-2" : ""}`}
       />
 
-      {props.tags.length > 0 && (
-        <select
-          aria-label={t("note.tags")}
-          value={filters.tagId ?? ""}
-          onChange={(e) => set({ tagId: e.target.value || null })}
-          className={field}
+      {isMobile && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={t("search.filters")}
+          title={t("search.filters")}
+          onClick={() => setOpen(!open)}
+          className={`relative flex size-11 items-center justify-center rounded border border-gray-300 ${open ? "bg-gray-200" : "bg-white"}`}
         >
-          <option value="">{t("search.anyTag")}</option>
+          <Icon name="filter" className="size-5" />
 
-          {props.tags.map((tag) => (
-            <option key={tag.id} value={tag.id}>
-              {tag.name}
-            </option>
-          ))}
-        </select>
+          {narrowed && <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-gray-900" />}
+        </button>
       )}
 
-      <select
-        aria-label={t("note.color")}
-        value={filters.color ?? ""}
-        onChange={(e) => set({ color: e.target.value || null })}
-        className={field}
-      >
-        <option value="">{t("search.anyColor")}</option>
+      {open && (
+        <>
+          {props.tags.length > 0 && (
+            <select
+              aria-label={t("note.tags")}
+              value={filters.tagId ?? ""}
+              onChange={(e) => set({ tagId: e.target.value || null })}
+              className={field}
+            >
+              <option value="">{t("search.anyTag")}</option>
 
-        {PALETTE_NAMES.map((name) => (
-          <option key={name} value={name}>
-            {t(`color.${name}`)}
-          </option>
-        ))}
-      </select>
+              {props.tags.map((tag) => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                </option>
+              ))}
+            </select>
+          )}
 
-      <label className="flex items-center gap-1">
-        <input type="checkbox" checked={filters.hasReminder} onChange={(e) => set({ hasReminder: e.target.checked })} />
+          <select
+            aria-label={t("note.color")}
+            value={filters.color ?? ""}
+            onChange={(e) => set({ color: e.target.value || null })}
+            className={field}
+          >
+            <option value="">{t("search.anyColor")}</option>
 
-        {t("search.hasReminder")}
-      </label>
+            {PALETTE_NAMES.map((name) => (
+              <option key={name} value={name}>
+                {t(`color.${name}`)}
+              </option>
+            ))}
+          </select>
 
-      <select
-        aria-label={t("search.sort")}
-        title={t("search.sort")}
-        value={sortBy}
-        onChange={(e) => void saveDevice({ sortBy: SORTS.find((s) => s === e.target.value) ?? "updated" })}
-        className={field}
-      >
-        {SORTS.map((s) => (
-          <option key={s} value={s}>
-            {t(`sort.${s}`)}
-          </option>
-        ))}
-      </select>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={filters.hasReminder}
+              onChange={(e) => set({ hasReminder: e.target.checked })}
+            />
+
+            {t("search.hasReminder")}
+          </label>
+
+          <select
+            aria-label={t("search.sort")}
+            title={t("search.sort")}
+            value={sortBy}
+            onChange={(e) => void saveDevice({ sortBy: SORTS.find((s) => s === e.target.value) ?? "updated" })}
+            className={field}
+          >
+            {SORTS.map((s) => (
+              <option key={s} value={s}>
+                {t(`sort.${s}`)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+
+      {isFiltered(filters) && (
+        <button
+          type="button"
+          onClick={() => props.onChange(NO_FILTERS)}
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-gray-600 hover:bg-gray-200 active:bg-gray-200"
+        >
+          <Icon name="close" />
+
+          {t("search.clear")}
+        </button>
+      )}
     </div>
   );
 }

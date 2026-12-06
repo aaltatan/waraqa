@@ -1,15 +1,30 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { useT } from "../features/settings/settings";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../features/notes/colors";
+import { updateNote, type Note, type NotePatch } from "../features/notes/notes";
+import { useSettings, useT } from "../features/settings/settings";
 import type { Key } from "../i18n";
+import { Icon } from "../lib/Icon";
+import { isMobile } from "../lib/platform";
 
 const HIGHLIGHT = "#fcd34d";
 
-/** Compact formatting bar shown at the bottom of a focused note. */
-export function Toolbar({ editor }: { editor: Editor }) {
+// Compact on a desktop note; finger-sized on a phone, where the row scrolls sideways instead of wrapping.
+const SIZE = isMobile ? "h-10 min-w-10 text-base" : "h-6 min-w-5 text-xs";
+
+const ROW = isMobile ? "flex-nowrap overflow-x-auto" : "flex-wrap";
+
+/** Compact formatting bar shown at the bottom of a focused note, with the note's color and font. */
+export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
   const t = useT();
 
+  const dark = useSettings((s) => s.dark);
+
   const [linkOpen, setLinkOpen] = useState(false);
+
+  const [styleOpen, setStyleOpen] = useState(false);
+
+  const set = (patch: NotePatch) => void updateNote(note.id, patch);
 
   const [href, setHref] = useState("");
 
@@ -32,7 +47,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
 
   const chain = () => editor.chain().focus();
 
-  const button = (label: string, title: Key, on: boolean, run: () => void, className = "") => (
+  const button = (label: ReactNode, title: Key, on: boolean, run: () => void, className = "") => (
     <button
       type="button"
       title={t(title)}
@@ -41,7 +56,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       // Keep the editor selection: a mousedown on the button would otherwise blur it.
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}
-      className={`h-6 min-w-5 rounded px-0.5 text-xs leading-none hover:bg-black/10 ${on ? "bg-black/15" : ""} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded px-0.5 leading-none hover:bg-current/15 ${SIZE} ${on ? "bg-current/25" : ""} ${className}`}
     >
       {label}
     </button>
@@ -74,28 +89,100 @@ export function Toolbar({ editor }: { editor: Editor }) {
           onChange={(e) => setHref(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setLinkOpen(false)}
           placeholder="https://"
-          className="h-6 min-w-0 flex-1 rounded bg-white/60 px-1 text-xs text-black outline-none"
+          className={`min-w-0 flex-1 rounded bg-white/60 px-1 text-black outline-none focus-visible:ring-2 focus-visible:ring-black/40 ${SIZE}`}
         />
 
-        <button type="submit" className="h-6 rounded px-1 text-xs hover:bg-black/10">
+        <button type="submit" className={`rounded px-1 hover:bg-current/15 ${SIZE}`}>
           {t("fmt.linkApply")}
         </button>
       </form>
     );
   }
 
+  const swatch = `${isMobile ? "size-8" : "size-5"} shrink-0 rounded-full border border-black/25 aria-pressed:ring-2 aria-pressed:ring-black/60`;
+
+  const select = `${isMobile ? "h-10 text-base" : "h-6 text-xs"} min-w-0 shrink-0 cursor-pointer rounded bg-white/60 px-0.5 text-black hover:bg-white/85`;
+
+  const iconSize = isMobile ? "size-5" : "size-3.5";
+
+  if (styleOpen) {
+    return (
+      <div
+        className={`flex shrink-0 items-center gap-1 px-2 pb-1 print:hidden ${isMobile ? "flex-wrap gap-2 py-1" : "flex-wrap"}`}
+      >
+        {PALETTE_NAMES.map((name) => (
+          <button
+            key={name}
+            type="button"
+            title={t(`color.${name}`)}
+            aria-label={t(`color.${name}`)}
+            aria-pressed={note.color === name}
+            onClick={() => set({ color: name })}
+            className={swatch}
+            style={{ backgroundColor: colorHex(name, dark) }}
+          />
+        ))}
+
+        <label
+          title={t("note.customColor")}
+          className={`relative overflow-hidden ${swatch}`}
+          style={{ background: "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}
+        >
+          <input
+            type="color"
+            aria-label={t("note.customColor")}
+            value={colorHex(note.color)}
+            onChange={(e) => set({ color: e.target.value })}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
+
+        <span className="ms-1 text-xs opacity-70">{t("note.textColor")}</span>
+
+        <button
+          type="button"
+          aria-pressed={note.text_color === null}
+          onClick={() => set({ text_color: null })}
+          className="h-6 rounded px-1 text-xs hover:bg-current/15 aria-pressed:bg-current/25"
+        >
+          {t("note.auto")}
+        </button>
+
+        <input
+          type="color"
+          aria-label={t("note.textColor")}
+          value={note.text_color ?? readableTextColor(colorHex(note.color, dark))}
+          onChange={(e) => set({ text_color: e.target.value })}
+          className="h-5 w-7 cursor-pointer"
+        />
+
+        <button
+          type="button"
+          title={t("note.back")}
+          aria-label={t("note.back")}
+          onClick={() => setStyleOpen(false)}
+          className={`ms-auto inline-flex items-center justify-center rounded px-1.5 hover:bg-current/15 ${SIZE}`}
+        >
+          <Icon name="check" className={iconSize} />
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex shrink-0 flex-wrap items-center px-1 pb-1 print:hidden">
+    <div className={`flex shrink-0 items-center px-1 pb-1 print:hidden ${ROW}`}>
       {button("B", "fmt.bold", active.bold, () => chain().toggleBold().run(), "font-bold")}
       {button("I", "fmt.italic", active.italic, () => chain().toggleItalic().run(), "italic")}
       {button("U", "fmt.underline", active.underline, () => chain().toggleUnderline().run(), "underline")}
       {button("S", "fmt.strike", active.strike, () => chain().toggleStrike().run(), "line-through")}
       {button("H", "fmt.heading", active.heading, () => chain().toggleHeading({ level: 2 }).run(), "font-bold")}
-      {button("▍", "fmt.highlight", active.highlight, () => chain().toggleHighlight({ color: HIGHLIGHT }).run())}
+      {button(<Icon name="highlight" className={iconSize} />, "fmt.highlight", active.highlight, () =>
+        chain().toggleHighlight({ color: HIGHLIGHT }).run(),
+      )}
 
       <label
         title={t("fmt.textColor")}
-        className="relative flex h-6 min-w-5 cursor-pointer items-center justify-center rounded text-xs font-bold hover:bg-black/10"
+        className={`relative flex shrink-0 cursor-pointer items-center justify-center rounded font-bold hover:bg-current/15 ${SIZE}`}
         onMouseDown={(e) => e.preventDefault()}
       >
         <span style={{ borderBottom: `3px solid ${active.color}` }}>A</span>
@@ -109,14 +196,59 @@ export function Toolbar({ editor }: { editor: Editor }) {
         />
       </label>
 
-      {button("•", "fmt.bulletList", active.bulletList, () => chain().toggleBulletList().run())}
-      {button("1.", "fmt.orderedList", active.orderedList, () => chain().toggleOrderedList().run())}
-      {button("☑", "fmt.taskList", active.taskList, () => chain().toggleTaskList().run())}
-      {button("↗", "fmt.link", active.link, () => {
+      {button(<Icon name="list" className={iconSize} />, "fmt.bulletList", active.bulletList, () =>
+        chain().toggleBulletList().run(),
+      )}
+      {button(<Icon name="listOrdered" className={iconSize} />, "fmt.orderedList", active.orderedList, () =>
+        chain().toggleOrderedList().run(),
+      )}
+      {button(<Icon name="checklist" className={iconSize} />, "fmt.taskList", active.taskList, () =>
+        chain().toggleTaskList().run(),
+      )}
+      {button(<Icon name="link" className={iconSize} />, "fmt.link", active.link, () => {
         setHref((editor.getAttributes("link").href as string | undefined) ?? "");
 
         setLinkOpen(true);
       })}
+
+      <button
+        type="button"
+        title={t("note.style")}
+        aria-label={t("note.style")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setStyleOpen(true)}
+        className={`flex shrink-0 items-center justify-center rounded hover:bg-current/15 ${SIZE}`}
+      >
+        <span className={swatch} style={{ backgroundColor: colorHex(note.color, dark) }} />
+      </button>
+
+      <select
+        title={t("note.font")}
+        aria-label={t("note.font")}
+        value={note.font_family}
+        onChange={(e) => set({ font_family: e.target.value })}
+        className={`${select} max-w-24`}
+      >
+        {FONTS.map((f) => (
+          <option key={f} value={f}>
+            {f}
+          </option>
+        ))}
+      </select>
+
+      <select
+        title={t("note.fontSize")}
+        aria-label={t("note.fontSize")}
+        value={note.font_size}
+        onChange={(e) => set({ font_size: Number(e.target.value) })}
+        className={`${select} ms-0.5`}
+      >
+        {FONT_SIZES.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

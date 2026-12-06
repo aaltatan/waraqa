@@ -1,9 +1,10 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
-import { openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
+import { archiveNote, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import {
   deleteNoteForever,
+  duplicateNote,
   emptyTrash,
   listNotes,
   previewLines,
@@ -12,7 +13,7 @@ import {
 } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
-import { NO_FILTERS } from "../../features/search/filter";
+import { isFiltered } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { openPalette, Palette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
@@ -25,6 +26,7 @@ import { ConfirmButton, useConfirm } from "../../lib/ConfirmButton";
 import { useContextMenu, type MenuItem } from "../../lib/ContextMenu";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
+import { Empty } from "../../lib/Empty";
 import { Icon } from "../../lib/Icon";
 import { setView, useManagerView } from "./view";
 
@@ -128,11 +130,32 @@ export default function Manager() {
 
   const trashed = notes.filter((n) => n.trashed_at !== null);
 
-  const filtered = list.filters !== NO_FILTERS;
+  const filtered = isFiltered(list.filters);
 
   const cards = { tags: list.tags, noteTags: list.noteTags, groups };
 
   const filterBar = <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-4" />;
+
+  // Ctrl+F jumps to the search box, as in most desktop apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        const search = document.querySelector<HTMLInputElement>('input[type="search"]');
+
+        if (search) {
+          e.preventDefault();
+
+          search.focus();
+
+          search.select();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const navItem = (selected: boolean) =>
     `flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-gray-200 ${selected ? "bg-gray-200 font-semibold" : ""}`;
@@ -208,7 +231,19 @@ export default function Manager() {
           <span className="text-gray-500">{active.filter((n) => n.group_id === null).length}</span>
         </button>
 
-        <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-gray-500">{t("manager.groups")}</h2>
+        <div className="mt-4 mb-1 flex items-center ps-2">
+          <h2 className="flex-1 text-xs font-semibold text-gray-500">{t("manager.groups")}</h2>
+
+          <button
+            type="button"
+            className="rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-900"
+            title={t("manager.newGroup")}
+            aria-label={t("manager.newGroup")}
+            onClick={() => setNewGroupName("")}
+          >
+            <Icon name="plus" />
+          </button>
+        </div>
 
         {groups.map((g) =>
           renaming?.id === g.id ? (
@@ -349,7 +384,7 @@ export default function Manager() {
               )}
             </header>
 
-            <NoteGrid notes={trashed} empty={t("manager.trashEmpty")} {...cards} mode="trash" />
+            <NoteGrid notes={trashed} empty={<Empty icon="trash" text={t("manager.trashEmpty")} />} {...cards} mode="trash" />
           </>
         )}
 
@@ -361,7 +396,13 @@ export default function Manager() {
 
             <NoteGrid
               notes={list.apply(archived)}
-              empty={filtered ? t("search.none") : t("manager.archiveEmpty")}
+              empty={
+                filtered ? (
+                  <Empty icon="search" text={t("search.none")} />
+                ) : (
+                  <Empty icon="archive" text={t("manager.archiveEmpty")} />
+                )
+              }
               {...cards}
               mode="archive"
             />
@@ -373,7 +414,19 @@ export default function Manager() {
             group={groups.find((g) => g.id === view.group)}
             groupFilter={view.group}
             notes={list.apply(view.group === undefined ? active : active.filter((n) => n.group_id === view.group))}
-            empty={filtered ? t("search.none") : t("manager.empty")}
+            empty={
+              filtered ? (
+                <Empty icon="search" text={t("search.none")} />
+              ) : (
+                <Empty icon="note" text={t("manager.empty")}>
+                  <button type="button" className={primary} onClick={() => void newNote(view.group)}>
+                    <Icon name="plus" />
+
+                    {t("manager.newNote")}
+                  </button>
+                </Empty>
+              )
+            }
             filterBar={filterBar}
             cards={cards}
           />
@@ -393,7 +446,7 @@ function GroupNotes(props: {
   group: Group | undefined;
   groupFilter: string | null | undefined;
   notes: Note[];
-  empty: string;
+  empty: ReactNode;
   filterBar: ReactNode;
   cards: CardContext;
 }) {
@@ -430,7 +483,6 @@ function GroupNotes(props: {
 }
 
 type CardContext = { groups: Group[]; tags: Tag[]; noteTags: Map<string, string[]> };
-
 function NoteGrid({
   notes,
   empty,
@@ -440,7 +492,7 @@ function NoteGrid({
   mode = "notes",
 }: CardContext & {
   notes: Note[];
-  empty: string;
+  empty: ReactNode;
   mode?: "notes" | "archive" | "trash";
 }) {
   const trash = mode === "trash";
@@ -455,35 +507,57 @@ function NoteGrid({
 
   const confirm = useConfirm();
 
-  const deleteItem = (note: Note): MenuItem =>
+  const askDeleteForever = (note: Note) =>
+    confirm.ask({
+      title: t("confirm.deleteNote.title"),
+      message: t("confirm.deleteNote.message"),
+      action: t("manager.deleteForever"),
+      onConfirm: () => void deleteNoteForever(note.id),
+    });
+
+  const trashItem = (note: Note): MenuItem => ({
+    label: t("note.trash"),
+    icon: "trash",
+    danger: true,
+    onSelect: () =>
+      confirm.ask({
+        title: t("confirm.trashNote.title"),
+        message: t("confirm.trashNote.message"),
+        action: t("note.trash"),
+        onConfirm: () => void trashNote(note.id),
+      }),
+  });
+
+  // The right-click menu of a card: what can be done to a note without opening it.
+  const cardMenu = (note: Note): MenuItem[] =>
     trash
-      ? {
-          label: t("manager.deleteForever"),
-          icon: "trash",
-          danger: true,
-          onSelect: () =>
-            confirm.ask({
-              title: t("confirm.deleteNote.title"),
-              message: t("confirm.deleteNote.message"),
-              action: t("manager.deleteForever"),
-              onConfirm: () => void deleteNoteForever(note.id),
-            }),
-        }
-      : {
-          label: t("note.trash"),
-          icon: "trash",
-          danger: true,
-          onSelect: () =>
-            confirm.ask({
-              title: t("confirm.trashNote.title"),
-              message: t("confirm.trashNote.message"),
-              action: t("note.trash"),
-              onConfirm: () => void trashNote(note.id),
-            }),
-        };
+      ? [
+          { label: t("manager.restore"), icon: "restore", onSelect: () => void updateNote(note.id, { trashed_at: null }) },
+          { label: t("manager.deleteForever"), icon: "trash", danger: true, onSelect: () => askDeleteForever(note) },
+        ]
+      : mode === "archive"
+        ? [
+            {
+              label: t("note.unarchive"),
+              icon: "restore",
+              onSelect: () => void updateNote(note.id, { archived_at: null }),
+            },
+            trashItem(note),
+          ]
+        : [
+            { label: t("manager.open"), icon: "open", onSelect: () => void openNote(note.id) },
+            {
+              label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
+              icon: "pin",
+              onSelect: () => void updateNote(note.id, { pinned: note.pinned === 1 ? 0 : 1 }),
+            },
+            { label: t("note.duplicate"), icon: "copy", onSelect: () => void duplicateNote(note) },
+            { label: t("note.archive"), icon: "archive", onSelect: () => void archiveNote(note.id) },
+            trashItem(note),
+          ];
 
   if (notes.length === 0) {
-    return <p className="text-gray-500">{empty}</p>;
+    return empty;
   }
 
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
@@ -503,7 +577,7 @@ function NoteGrid({
               key={note.id}
               // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
               draggable={mode === "notes"}
-              onContextMenu={(e) => menu.open(e, [deleteItem(note)])}
+              onContextMenu={(e) => menu.open(e, cardMenu(note))}
               onDragStart={(e) => {
                 e.dataTransfer.setData(NOTE_DRAG, note.id);
 
@@ -558,18 +632,30 @@ function NoteGrid({
               </button>
 
               <div className="flex items-center gap-1 px-2 pb-2 text-xs">
-                <span className="flex-1 truncate opacity-60">{date.format(note.updated_at)}</span>
+                <span className="flex-1 truncate opacity-75">{date.format(note.updated_at)}</span>
 
                 {trash ? (
-                  <button
-                    type="button"
-                    className={cardButton}
-                    title={t("manager.restore")}
-                    aria-label={t("manager.restore")}
-                    onClick={() => void updateNote(note.id, { trashed_at: null })}
-                  >
-                    <Icon name="restore" className="size-4" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={cardButton}
+                      title={t("manager.restore")}
+                      aria-label={t("manager.restore")}
+                      onClick={() => void updateNote(note.id, { trashed_at: null })}
+                    >
+                      <Icon name="restore" className="size-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className={cardButton}
+                      title={t("manager.deleteForever")}
+                      aria-label={t("manager.deleteForever")}
+                      onClick={() => askDeleteForever(note)}
+                    >
+                      <Icon name="trash" className="size-4" />
+                    </button>
+                  </>
                 ) : (
                   mode === "archive" && (
                     <button

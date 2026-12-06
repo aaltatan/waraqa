@@ -5,7 +5,6 @@ import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { uuidv7 } from "../../lib/ids";
-import { titleFromText } from "../notes/notes";
 import { useSettings } from "../settings/settings";
 import { ensureTag } from "../tags/tags";
 import { bodyOf, fromKeep, fromStickyNotes, StickyRow, type Imported } from "./importers";
@@ -44,7 +43,7 @@ export async function importNotes(notes: Imported[]): Promise<number> {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         id,
-        titleFromText(text),
+        note.title,
         JSON.stringify(content),
         text,
         note.color,

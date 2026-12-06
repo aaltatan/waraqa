@@ -15,6 +15,11 @@ export type Filters = {
 
 export const NO_FILTERS: Filters = { query: "", tagId: null, color: null, hasReminder: false };
 
+/** True when any filter narrows the list (a cleared search box counts as no filter). */
+export function isFiltered(f: Filters): boolean {
+  return f.query.trim() !== "" || f.tagId !== null || f.color !== null || f.hasReminder;
+}
+
 /** Pinned notes first, then by the chosen order (newest first for dates). */
 export function sortNotes(notes: Note[], by: SortBy): Note[] {
   const order = (a: Note, b: Note) => {

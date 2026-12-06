@@ -28,7 +28,7 @@ describe("fromKeep", () => {
 
     const body = bodyOf(note ?? fail());
 
-    expect(body.text).toBe("Shopping\nmilk\nbread");
+    expect(body.text).toBe("milk\nbread");
 
     expect(JSON.stringify(body.content)).toContain('"type":"taskList"');
   });
