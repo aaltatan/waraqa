@@ -77,9 +77,11 @@ What stays visible to Google is listed in ADR 0012.
 3. Upload `log/<device_id>/<seq>.json`, never overwriting: Drive allows duplicate names, so the
    transport looks for the name first (safe, since only this device writes it).
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
-   changed meanwhile). On failure: keep them, show the error, retry with backoff. If the upload
-   might have landed (timeout), re-uploading the same `seq` fails harmlessly with a clash, which
-   counts as sent.
+   changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
+   gives up after 60 s (30 s for the token endpoint), so a stalled connection can't stall sync.
+   If an upload landed but its reply was lost, the next push finds that `seq` taken and sends
+   its batch under the next number instead. The batch there may hold fewer changes than the
+   outbox does now, so it never counts as sent; changes it repeats merge harmlessly.
 5. Then pull immediately.
 
 A push can't be "rejected": conflicts are found and merged when pulling (§6).

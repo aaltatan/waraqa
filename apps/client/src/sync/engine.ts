@@ -173,10 +173,15 @@ export function createEngine({
         return;
       }
 
-      const body: LogBatch = { device_id: deviceId, seq: state.nextSeq, created_at: now(), changes: batch };
+      const body = (seq: number): string =>
+        JSON.stringify({ device_id: deviceId, seq, created_at: now(), changes: batch } satisfies LogBatch);
 
-      // "exists" means an earlier upload of this batch landed but its reply was lost: it's sent.
-      await transport.create(logPath(deviceId, state.nextSeq), JSON.stringify(body));
+      // "exists" means an earlier upload under this number landed but its reply was lost. That batch
+      // may hold fewer changes than this one, so send this one under the next number (merging the
+      // changes it repeats again is harmless).
+      while ((await transport.create(logPath(deviceId, state.nextSeq), body(state.nextSeq))) === "exists") {
+        state.nextSeq++;
+      }
 
       await store.sent(batch);
 

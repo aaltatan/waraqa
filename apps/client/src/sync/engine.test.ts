@@ -197,6 +197,47 @@ describe("sync engine", () => {
     expect(a.conflicts.length + b.conflicts.length).toBeGreaterThan(0);
   });
 
+  it("still uploads a change made after an upload whose reply was lost", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const create = w.cloud.create;
+
+    let lose = true;
+
+    // The batch lands on Drive, but the reply never comes back.
+    w.cloud.create = async (path, body) => {
+      const result = await create(path, body);
+
+      if (lose && path.startsWith(`log/${A}/`)) {
+        lose = false;
+
+        throw new Error("timeout");
+      }
+
+      return result;
+    };
+
+    a.rows.set("n1", note("one"));
+
+    await expect(a.engine.sync()).rejects.toThrow("timeout");
+
+    a.rows.set("n2", note("two"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(true);
+
+    expect(b.rows.has("n2")).toBe(true);
+
+    expect(w.cloud.files.has(logPath(A, 2))).toBe(true);
+  });
+
   it("passes a permanent delete on as a tombstone", async () => {
     const w = world();
 
