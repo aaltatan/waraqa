@@ -174,7 +174,7 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
 - Every local mutation is written to SQLite and broadcast to the other windows as a Tauri event. Each sync round first compares the tables with `sync_entities` and queues whatever changed in `outbox` ([ADR 0007](docs/decisions/0007-onedrive-sync-implementation.md)).
 - **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
-- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. List `log/` and read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Each round lists the app folder **once** (ids + modified times) and then works by file id, so a quiet round is one request. Read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
 - Pull applies changes, then saves the `read` vector. Applying changes must be idempotent (there are no transactions, so a crash only means work is redone).
 - A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
@@ -190,7 +190,7 @@ There is no server to decide who was first, so merging must give **the same resu
 
 ### 6.5 Google Drive notes
 - Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
-- Drive addresses files by id and allows duplicate names: `create` checks the name first (safe because of one writer per file), `remove` deletes every copy.
+- Drive addresses files by id and allows duplicate names: `create` (and `put` without a known id) still checks the name first, since a lost reply's upload may land after the round's listing (safe because of one writer per file). Of two files with one name the newer counts; clean-up removes the other later.
 - Keep each log batch under 3 MB (multipart upload limit is 5 MB). Respect throttling (429/503, or 403 `rateLimitExceeded`, + `Retry-After`).
 - The folder is hidden from the user (Drive → Settings → Manage apps can delete it). If it's deleted, devices re-upload from their local copies.
 - No scheduled jobs anywhere: clean-up is done by each device on its own files.

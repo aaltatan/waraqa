@@ -69,13 +69,24 @@ key is **locked**: it stops before pushing and asks for the passphrase. Turning 
 unlocking re-queues every entity and writes a new snapshot, so the cloud copy becomes encrypted.
 What stays visible to Google is listed in ADR 0012.
 
-## 4. Push (send my changes)
+## 4. One listing per round
+
+Each round starts by listing the whole app folder once (Drive can't list by name prefix): every
+file's id, name and modified time. Everything else in the round works from that listing and
+addresses files by id: which batches are new, which snapshot is newest, whether a status file
+changed. A quiet round is therefore **one request**. The listing is kept up to date with the
+round's own writes. Of two files with one name (an upload whose reply was lost), the newer one
+counts, and clean-up deletes the other in a later round.
+
+## 5. Push (send my changes)
 
 1. Debounced 1.5 s after the last local change (and on "Sync now").
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
-3. Upload `log/<device_id>/<seq>.json`, never overwriting: Drive allows duplicate names, so the
-   transport looks for the name first (safe, since only this device writes it).
+3. Upload `log/<device_id>/<seq>.json`, never overwriting: a number in the round's listing is
+   taken; for one that isn't, the transport still looks the name up on Drive first, since an
+   earlier upload whose reply was lost may have landed after the listing (Drive allows duplicate
+   names; the lookup is safe because only this device writes these names).
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
    changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
    gives up after 60 s (30 s for the token endpoint), so a stalled connection can't stall sync.
@@ -84,16 +95,16 @@ What stays visible to Google is listed in ADR 0012.
    outbox does now, so it never counts as sent; changes it repeats merge harmlessly.
 5. Then pull immediately.
 
-A push can't be "rejected": conflicts are found and merged when pulling (§6).
+A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
-## 5. Pull (get other devices' changes)
+## 6. Pull (get other devices' changes)
 
 1. Every 30 s while the app is open or visible, on window focus, on Android resume, on
    "Sync now" and after each push. Back off exponentially to 5 min while offline or on HTTP 429
    (always honor `Retry-After`).
-2. List `log/` to find the other devices' folders. (No change feed is needed: batch numbers say
-   what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
-3. For each other device, list `log/<other>/` and download the batches after `read[other]` in
+2. Find the other devices' `log/<other>/` names in the round's listing (§4). (No change feed is
+   needed: batch numbers say what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
+3. For each other device, download the batches after `read[other]` in
    order, until one is missing. If the first one it needs is gone (cleaned up while this device
    was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
    Batches are applied **per device in `seq` order**. A batch, snapshot or envelope that doesn't
@@ -117,7 +128,7 @@ then pull logs as usual. With no snapshot yet, read every log from `seq` 1. If t
 `log/<device_id>/` folder or snapshot already exists (its sync state was reset), its next batch
 number goes past them, so it never reuses a number other devices have already read.
 
-## 6. Merging (no server to decide)
+## 7. Merging (no server to decide)
 
 Merging is a pure function in `sync/merge.ts`. It must give **the same result on every device,
 in any order** changes arrive, applied once or many times.
@@ -148,7 +159,7 @@ in any order** changes arrive, applied once or many times.
 - After merging an entity that has a pending outbox entry, the outbox entry is rewritten with
   the merged envelope and a new HLC.
 
-## 7. Clean-up (done by the devices, no scheduled job)
+## 8. Clean-up (done by the devices, no scheduled job)
 
 - A device is **active** if its `last_seen_at` is under 90 days old.
 - About once a day each device writes its own snapshot.
@@ -168,7 +179,7 @@ in any order** changes arrive, applied once or many times.
 - Version history doesn't depend on old log batches: each device keeps its own copies of
   earlier note bodies (ADR 0011), so logs are cleaned up exactly as above.
 
-## 8. Clock skew
+## 9. Clock skew
 
 The HLC (CLAUDE.md §6.3) keeps ordering correct when device clocks differ. Drive API responses carry
 a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning, and
@@ -177,9 +188,10 @@ ahead would win every merge until real time caught up. Stamps are never capped w
 arrive: a device that already stored a far-future stamp must keep stamping above it, or its
 later changes would lose to its own older ones.
 
-## 9. Other storage providers
+## 10. Other storage providers
 
-The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list a folder,
-read a file, create a new file, overwrite own file, delete own file). Google Drive
+The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list the whole
+folder with ids and modified times, read a file by id, create a new file, overwrite own file,
+delete own file by id). Google Drive
 (`gdrive.ts`) is the implementation. OneDrive was the first one and can come back from Git
 history as a second provider. One device syncs with one provider at a time.

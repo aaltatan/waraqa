@@ -91,9 +91,9 @@ const note = (content: string, color = "yellow") => ({
 });
 
 function world() {
-  const cloud = memoryTransport();
-
   let time = 1_000_000;
+
+  const cloud = memoryTransport(new Map(), () => time);
 
   const device = (id: string, name = { value: id }) => {
     const local = memoryStore();
@@ -163,6 +163,60 @@ describe("sync engine", () => {
     expect(visible(b.rows)).toEqual(visible(a.rows));
 
     expect(w.cloud.files.has("log/" + A + "/0000000001.json")).toBe(true);
+  });
+
+  it("lists the app folder once per round, and reads nothing when nothing changed", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const c = w.device(C);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await c.engine.sync();
+
+    const calls = { list: 0, read: 0 };
+
+    const { list, read } = w.cloud;
+
+    w.cloud.list = async () => (calls.list++, list());
+
+    w.cloud.read = async (id) => (calls.read++, read(id));
+
+    const round = async (run: () => Promise<unknown>) => {
+      calls.list = 0;
+
+      calls.read = 0;
+
+      await run();
+
+      return { ...calls };
+    };
+
+    // Quiet: one listing, no reads.
+    expect(await round(() => b.engine.sync())).toEqual({ list: 1, read: 0 });
+
+    // Pushing a change: still one listing.
+    b.rows.set("n2", note("two"));
+
+    expect((await round(() => b.engine.sync())).list).toBe(1);
+
+    // A day later the round also writes a snapshot and cleans up: still one listing.
+    w.tick(2 * 24 * 3_600_000);
+
+    expect((await round(() => a.engine.sync())).list).toBe(1);
+
+    // The device list reads only status files that changed since it last read them.
+    await a.engine.devices();
+
+    expect((await round(() => a.engine.devices())).read).toBe(0);
   });
 
   it("converges after concurrent edits, keeping the losing body as a conflict", async () => {

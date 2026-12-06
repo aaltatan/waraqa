@@ -1,19 +1,26 @@
+/** One file in the app folder: its storage id, its relative path, when it last changed (epoch ms). */
+export type CloudFile = { id: string; path: string; modifiedAt: number };
+
 /**
- * Cloud storage as the sync engine sees it: plain files under the app folder, addressed by relative
- * path (`log/<device>/<seq>.json`). Google Drive (gdrive.ts) is the implementation; OneDrive was the
- * first one and can come back from Git history (ADR 0014).
+ * Cloud storage as the sync engine sees it: plain files under the app folder, with relative paths
+ * (`log/<device>/<seq>.json`). The engine lists the folder once per round and then reads, replaces
+ * and deletes files by id, so a quiet round costs one request. Google Drive (gdrive.ts) is the
+ * implementation; OneDrive was the first one and can come back from Git history (ADR 0014).
  */
 export interface Transport {
-  /** Names of the files or folders directly inside `folder`; empty if the folder doesn't exist. */
-  list(folder: string): Promise<string[]>;
-  /** The file's text, or null if it doesn't exist. */
-  read(path: string): Promise<string | null>;
-  /** Creates a new file, never overwriting: "exists" if the name is already taken. */
-  create(path: string, body: string): Promise<"created" | "exists">;
-  /** Creates or replaces a file (only ever one this device owns). */
-  put(path: string, body: string): Promise<void>;
+  /** Every file in the app folder. */
+  list(): Promise<CloudFile[]>;
+  /** A file's text, or null if it's gone. */
+  read(id: string): Promise<string | null>;
+  /**
+   * Creates a new file, never overwriting: "exists" if storage already has the path (an earlier
+   * upload whose reply was lost may have landed after the listing, so this asks storage itself).
+   */
+  create(path: string, body: string): Promise<CloudFile | "exists">;
+  /** Replaces file `id` (only ever one this device owns); creates the file if there's no id or it's gone. */
+  put(path: string, body: string, id?: string): Promise<CloudFile>;
   /** Deletes a file; fine if it's already gone. */
-  remove(path: string): Promise<void>;
+  remove(id: string): Promise<void>;
 }
 
 /** Thrown when storage asks us to slow down (HTTP 429/503); the caller waits `seconds`. */
@@ -39,27 +46,32 @@ export function nextDelay(e: unknown, failures: number): number {
   return Math.min(e instanceof RetryLater ? e.seconds * 1000 : POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
 }
 
-/** In-memory storage, for tests. */
-export function memoryTransport(files = new Map<string, string>()): Transport & { files: Map<string, string> } {
-  const children = (folder: string) =>
-    new Set(
-      [...files.keys()].filter((p) => p.startsWith(`${folder}/`)).map((p) => p.slice(folder.length + 1).split("/")[0]),
-    );
+/** In-memory storage, for tests: a file's id is its path. `now` stamps `modifiedAt`. */
+export function memoryTransport(
+  files = new Map<string, string>(),
+  now: () => number = Date.now,
+): Transport & { files: Map<string, string> } {
+  const modified = new Map<string, number>();
+
+  let last = 0;
+
+  const write = (path: string, body: string): CloudFile => {
+    // Every write gets a later time, as on Drive (its times have ms precision), even if the clock didn't move.
+    last = Math.max(now(), last + 1);
+
+    files.set(path, body);
+
+    modified.set(path, last);
+
+    return { id: path, path, modifiedAt: last };
+  };
 
   return {
     files,
-    list: async (folder) => [...children(folder)],
-    read: async (path) => files.get(path) ?? null,
-    async create(path, body) {
-      if (files.has(path)) {
-        return "exists";
-      }
-
-      files.set(path, body);
-
-      return "created";
-    },
-    put: async (path, body) => void files.set(path, body),
-    remove: async (path) => void files.delete(path),
+    list: async () => [...files.keys()].map((path) => ({ id: path, path, modifiedAt: modified.get(path) ?? 0 })),
+    read: async (id) => files.get(id) ?? null,
+    create: async (path, body) => (files.has(path) ? "exists" : write(path, body)),
+    put: async (path, body) => write(path, body),
+    remove: async (id) => void files.delete(id),
   };
 }
