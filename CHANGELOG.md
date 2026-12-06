@@ -1,0 +1,123 @@
+# Changelog
+
+What changed in each version of Waraqa, newest first. Downloads are on the
+[Releases page](https://github.com/aaltatan/waraqa/releases).
+
+## 0.1.8 — 2026-12-06
+
+### Added
+
+- Android: a home-screen widget that shows the open group's notes as a stack you can swipe, with
+  a + button for a new note.
+- Android: touch and hold a note card to open its menu.
+
+### Changed
+
+- Clearer empty states, bigger touch targets on phones, and slimmer scrollbars.
+- Windows: the font and size pickers in a note's toolbar are now plain text buttons like the rest
+  of the row.
+
+### Fixed
+
+- Checkboxes and dropdowns look the same on Windows and Android.
+
+## 0.1.7 — 2026-12-06
+
+### Added
+
+- Sync runs when a window gets focus, when Android leaves the app, before quitting, and when the
+  device is back online.
+- Android: pull the note list down to sync now.
+- A conflict notice says which device the other version came from, and when.
+
+### Changed
+
+- A quiet sync round is a single request to Google Drive.
+- Calmer sync status line with short error messages.
+- Old deletes are left out of snapshots.
+
+### Fixed
+
+- Changes are never dropped after an upload whose reply was lost.
+- A note edited while a sync round runs is no longer overwritten.
+- An edit made after a permanent delete on another device brings the note back.
+- No more false conflicts after several edits in a row.
+- Everything uploads again if the app's Drive folder was deleted.
+- Changes get Google's time when the device clock is wrong.
+- Stalled requests time out, dropped reads are retried, and the app says when it is offline.
+- A damaged batch or an unknown entity type no longer blocks sync.
+
+## 0.1.6 — 2026-12-06
+
+### Fixed
+
+- Bullets, numbers and checkboxes sit on the right for Arabic list items.
+
+## 0.1.5 — 2026-12-06
+
+### Added
+
+- Command palette (`Ctrl+Alt+K`) with seven search methods.
+- Editor: find and replace, VS Code-style keys, code blocks with syntax colors, note commands.
+- Quick capture: a new note from the clipboard (`Ctrl+Alt+V`).
+- Import notes from Google Keep and Windows Sticky Notes.
+- Daily automatic backups, keeping the last 7.
+- Settings: devices list, device name and pending uploads.
+- Checklists: progress badge, uncheck all, move checked items to the bottom.
+- Android: share text from other apps into a new note.
+- Windows: note edges snap while resizing.
+
+### Changed
+
+- Windows: notes reopen faster on startup.
+
+### Fixed
+
+- Files over 4 MB upload to Google Drive.
+- Importing a backup keeps the current settings.
+- Sync resumes after signing in again and catches up after log clean-up.
+
+## 0.1.4 — 2026-12-04
+
+### Added
+
+- Tables in notes, bundled fonts, and right-click menus in the Notes Manager.
+- Each release is submitted to winget.
+
+## 0.1.3 — 2026-12-04
+
+### Added
+
+- Windows: notes snap to screen edges and to each other while dragged.
+
+### Fixed
+
+- Notes with empty text pieces load correctly.
+
+## 0.1.2 — 2026-12-04
+
+### Added
+
+- Windows: the sidebar picks the group shown on the desktop, and notes can be dragged onto
+  groups.
+
+### Fixed
+
+- Windows: the app rebuilds when its icons change.
+
+## 0.1.1 — 2026-12-04
+
+### Added
+
+- Icons on every button, and a confirm dialog before permanent deletes.
+- Custom app icon.
+
+### Fixed
+
+- Windows: the show/hide hotkey shows every note, or opens the Notes Manager, when no note is on
+  the desktop.
+
+## 0.1.0 — 2026-12-04
+
+First release: floating notes on the Windows desktop, the Android app, sync through Google Drive,
+reminders, tags, search, backup, version history, end-to-end encryption, dark mode and templates.

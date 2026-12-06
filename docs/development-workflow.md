@@ -113,7 +113,8 @@ attached, so people can download them from the
 2. Build both apps: [Windows](install-desktop.md) (`pnpm tauri build`) and
    [Android](install-android.md) (`pnpm tauri android build --apk --target aarch64`, signed
    with your key).
-3. Commit the version change on `main` and push it.
+3. Add the new version's section at the top of `CHANGELOG.md` (what was added, changed and
+   fixed, in plain words), then commit it with the version change on `main` and push it.
 4. From the repository folder, give the APK a readable name and create the release with the
    GitHub CLI (`gh`):
 
@@ -125,8 +126,8 @@ gh release create "v$v" --title "Waraqa $v" --generate-notes `
 Remove-Item "Waraqa_$v.apk"
 ```
 
-`--generate-notes` lists the commits since the last release; edit the text on GitHub afterwards
-if you like. The documentation site updates by itself whenever `docs/` changes on `main`.
+`--generate-notes` lists the commits since the last release; to use the changelog text instead,
+replace it with `--notes "..."` or paste that version's section on GitHub afterwards. The documentation site updates by itself whenever `docs/` changes on `main`.
 
 5. Nothing to do for winget: publishing the release starts the **winget** workflow on GitHub
    (Actions tab), which opens the pull request that adds the new version to winget, so
