@@ -2,15 +2,15 @@ import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { rustCipher } from "../../crypto/cipher";
-import { createClock } from "../../lib/hlc";
+import { createClock, hlcNode } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
 import type { DeviceStatus } from "../../sync/files";
-import { RetryLater } from "../../sync/transport/transport";
+import { nextDelay } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
-import { deviceId, newestHlc, sqliteStore } from "./store";
+import { deviceId, newestHlc, saveDeviceNames, sqliteStore } from "./store";
 
 // The one sync loop on this device: in the manager window on Windows, in the app's only window on Android.
 
@@ -32,8 +32,6 @@ export const useSyncStatus = create<SyncStatus>(() => ({
 
 const POLL_MS = 30_000;
 
-const MAX_BACKOFF_MS = 5 * 60_000;
-
 /** Local edits are collected for this long before uploading. */
 const PUSH_DELAY_MS = 1_500;
 
@@ -46,6 +44,9 @@ let running = false;
 let again = false;
 
 let failures = 0;
+
+/** The device names last saved for the conflict banner, as JSON. */
+let savedNames = "";
 
 function schedule(ms: number) {
   clearTimeout(timer);
@@ -73,7 +74,19 @@ async function run() {
   let next = POLL_MS;
 
   try {
-    await engine.sync();
+    const { skipped, devices } = await engine.sync();
+
+    if (skipped > 0) {
+      void logError(`Sync skipped ${skipped} damaged or unknown item(s)`);
+    }
+
+    const names = Object.fromEntries(devices.map((d) => [hlcNode(d.device_id), d.name]));
+
+    if (JSON.stringify(names) !== savedNames) {
+      savedNames = JSON.stringify(names);
+
+      await saveDeviceNames(names);
+    }
 
     failures = 0;
 
@@ -94,12 +107,15 @@ async function run() {
 
     failures++;
 
-    // Offline or failing: back off to at most 5 minutes; Drive's Retry-After always wins.
-    next = e instanceof RetryLater ? e.seconds * 1000 : Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+    // Offline or failing: back off to at most 5 minutes.
+    next = nextDelay(e, failures);
 
     useSyncStatus.setState({ state: "error", error: message });
 
-    void logError(`Sync failed: ${message}`);
+    // The details (Drive's reply, the network error) go to the log only.
+    const cause = e instanceof Error && e.cause !== undefined ? `: ${String(e.cause)}` : "";
+
+    void logError(`Sync failed: ${message}${cause}`);
   }
 
   running = false;
@@ -121,7 +137,12 @@ export async function startSync() {
 
   const id = await deviceId();
 
-  const clock = createClock(id);
+  // Google's time minus this device's, once it's more than 2 minutes off (the Date header is only
+  // accurate to a second or so). Stamps then use Google's time: a device whose clock is a year ahead
+  // would otherwise win every merge, and push every other device's clock ahead too.
+  let skew = 0;
+
+  const clock = createClock(id, () => Date.now() + skew);
 
   const newest = await newestHlc();
 
@@ -133,7 +154,13 @@ export async function startSync() {
     transport: googleDriveTransport({
       fetch,
       token: accessToken,
-      onSkew: (ms) => useSyncStatus.setState({ clockOff: Math.abs(ms) > 2 * 60_000 }),
+      onSkew: (ms) => {
+        const off = Math.abs(ms) > 2 * 60_000;
+
+        skew = off ? ms : 0;
+
+        useSyncStatus.setState({ clockOff: off });
+      },
     }),
     store: sqliteStore,
     cipher: rustCipher,
@@ -142,6 +169,9 @@ export async function startSync() {
     deviceName: () => useSettings.getState().device.deviceName.trim() || (isMobile ? "Android" : "Windows"),
     platform: isMobile ? "android" : "windows",
   });
+
+  // Back online: sync now instead of waiting out the backoff. (The same listener is only added once.)
+  window.addEventListener("online", syncNow);
 
   schedule(0);
 }
@@ -157,6 +187,8 @@ export async function encryptionChanged() {
 
 export function stop() {
   clearTimeout(timer);
+
+  failures = 0;
 
   engine = null;
 
@@ -181,6 +213,36 @@ export function syncSoon() {
 
 export function syncNow() {
   request(0);
+}
+
+/** A window got focus: the user is back, so sync unless that happened moments ago (clicking between notes). */
+export function syncOnFocus() {
+  const { lastSyncAt } = useSyncStatus.getState();
+
+  if (lastSyncAt === null || Date.now() - lastSyncAt > 10_000) {
+    syncNow();
+  }
+}
+
+/** Before quitting: one more round, so edits from the last moments go up; waits at most `ms`. */
+export async function flushSync(ms: number) {
+  if (!engine) {
+    return;
+  }
+
+  const flushed = (async () => {
+    // Let a round that's running finish: it may have recorded edits before the latest ones.
+    while (running) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    // From here to run() setting `running` nothing awaits, so no scheduled round can start in between.
+    clearTimeout(timer);
+
+    await run();
+  })();
+
+  await Promise.race([flushed, new Promise((resolve) => setTimeout(resolve, ms))]);
 }
 
 /** Every device syncing with this account, as their status files say; empty while not syncing. */

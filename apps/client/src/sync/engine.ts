@@ -1,12 +1,13 @@
-import type { Clock } from "../lib/hlc";
+import type { z } from "zod";
+import { hlcTime, type Clock } from "../lib/hlc";
 import { DeviceStatus, Envelope, fromEnvelope, isEntityType, LogBatch, logPath, Snapshot, toEnvelope } from "./files";
-import { merge, recordLocal, type Conflict, type Doc, type EntityType } from "./merge";
-import type { Transport } from "./transport/transport";
+import { docHlc, merge, recordLocal, type Conflict, type Doc, type EntityType } from "./merge";
+import type { CloudFile, Transport } from "./transport/transport";
 
 /** One entity as this device has it. */
 export type Entry = { type: EntityType; doc: Doc };
 
-/** What the expanded tables hold now: an entity's synced fields without `deleted` and `contentBase`. */
+/** What the expanded tables hold now: an entity's synced fields without `deleted` and `contentBase(s)`. */
 export type Row = { type: EntityType; fields: Record<string, unknown> };
 
 export type Applied = { id: string; type: EntityType; doc: Doc; conflict: Conflict | null };
@@ -108,7 +109,7 @@ export function createEngine({
       }
 
       // A row that is gone means the entity was deleted for good: keep its last values in the tombstone.
-      const { contentBase, ...last } = entry?.doc.fields ?? {};
+      const { contentBase, contentBases, ...last } = entry?.doc.fields ?? {};
 
       const current = row ? { ...row.fields, deleted: false } : { ...last, deleted: true };
 
@@ -172,10 +173,25 @@ export function createEngine({
         return;
       }
 
-      const body: LogBatch = { device_id: deviceId, seq: state.nextSeq, created_at: now(), changes: batch };
+      const body = (seq: number): string =>
+        JSON.stringify({ device_id: deviceId, seq, created_at: now(), changes: batch } satisfies LogBatch);
 
-      // "exists" means an earlier upload of this batch landed but its reply was lost: it's sent.
-      await transport.create(logPath(deviceId, state.nextSeq), JSON.stringify(body));
+      // A taken number means an earlier upload under it landed but its reply was lost. That batch may
+      // hold fewer changes than this one, so send this one under the next number (merging the changes
+      // it repeats again is harmless).
+      for (;;) {
+        const path = logPath(deviceId, state.nextSeq);
+
+        const created = folder.has(path) ? "exists" : await transport.create(path, body(state.nextSeq));
+
+        if (created !== "exists") {
+          folder.set(path, created);
+
+          break;
+        }
+
+        state.nextSeq++;
+      }
 
       await store.sent(batch);
 
@@ -203,6 +219,54 @@ export function createEngine({
     await flush();
   }
 
+  /**
+   * The app folder by path: listed once at the start of a round (one request), then kept up to date
+   * with this device's own writes, so files are read and written by id without looking names up.
+   */
+  let folder = new Map<string, CloudFile>();
+
+  /** By path; of two files with one name (a lost reply), the newer one, as the listing is oldest first. */
+  const byPath = (files: CloudFile[]) => new Map(files.map((f) => [f.path, f]));
+
+  /** Names directly inside `dir`: files, or the "folders" of deeper paths. */
+  function namesIn(dir: string, files = folder): string[] {
+    const prefix = `${dir}/`;
+
+    const names = [...files.keys()]
+      .filter((p) => p.startsWith(prefix))
+      .map((p) => p.slice(prefix.length).split("/")[0]);
+
+    return [...new Set(names)];
+  }
+
+  async function readPath(path: string) {
+    const file = folder.get(path);
+
+    return file ? transport.read(file.id) : null;
+  }
+
+  async function putPath(path: string, body: string) {
+    folder.set(path, await transport.put(path, body, folder.get(path)?.id));
+  }
+
+  /** Files and envelopes this round could not read (damaged, or from a newer app version). */
+  let skipped = 0;
+
+  /** The parsed file, or null if it is missing or damaged; a damaged one is counted and skipped. */
+  function parsed<T>(schema: z.ZodType<T>, text: string | null): T | null {
+    if (text === null) {
+      return null;
+    }
+
+    try {
+      return schema.parse(JSON.parse(text));
+    } catch {
+      skipped++;
+
+      return null;
+    }
+  }
+
   async function apply(envelopes: Envelope[]): Promise<number> {
     // The keyring goes first: it is what unlocks the rest (and a locked device needs it to ask).
     const keyrings = envelopes.filter((e) => e.type === "keyring");
@@ -211,21 +275,35 @@ export function createEngine({
       return (await apply(keyrings)) + (await apply(envelopes.filter((e) => e.type !== "keyring")));
     }
 
+    // Edits saved since the round started (it spent seconds on the network) become versions first, so
+    // the merge sees them instead of overwriting them.
+    await recordLocalChanges();
+
     const entries = await store.entries();
 
     const applied = new Map<string, Applied>();
 
     for (const envelope of await unseal(envelopes)) {
-      // Types from a newer app version are skipped, not fatal.
+      // Types from a newer app version, and payloads that don't parse, are skipped, not fatal.
       if (!isEntityType(envelope.type)) {
+        skipped++;
+
         continue;
       }
 
       const type = envelope.type;
 
-      clock.see(envelope.hlc);
+      let remote: Doc;
 
-      const remote = fromEnvelope({ ...envelope, type });
+      try {
+        remote = fromEnvelope({ ...envelope, type });
+      } catch {
+        skipped++;
+
+        continue;
+      }
+
+      clock.see(envelope.hlc);
 
       const local = applied.get(envelope.id)?.doc ?? entries.get(envelope.id)?.doc ?? null;
 
@@ -241,50 +319,72 @@ export function createEngine({
       }
     }
 
+    // A note deleted for good on one device but edited later on another comes back (losing the edit
+    // would be worse). This is a new local change with a fresh clock, not a merge rule, so devices on an
+    // older app version, whose merge still says "deleted", take it as well.
+    const revived: Applied[] = [];
+
+    for (const change of applied.values()) {
+      const { deleted, contentBase, contentBases, ...fields } = change.doc.fields;
+
+      const deletedAt = change.doc.clocks.deleted ?? "";
+
+      const editedLater = Object.entries(change.doc.clocks).some(([key, c]) => key !== "deleted" && c > deletedAt);
+
+      if (change.type === "note" && deleted === true && editedLater) {
+        change.doc = recordLocal("note", change.doc, { ...fields, deleted: false }, clock.now) ?? change.doc;
+
+        revived.push(change);
+      }
+    }
+
     if (applied.size > 0) {
       await store.applyRemote([...applied.values()]);
+    }
+
+    if (revived.length > 0) {
+      await store.saveLocal(revived.map(({ id, type, doc }) => ({ id, envelope: toEnvelope(id, type, doc), doc })));
     }
 
     return applied.size;
   }
 
-  /** Own log batch numbers on storage, oldest first. */
-  async function seqsOf(device: string) {
-    return (await transport.list(`log/${device}`))
+  /** A device's log batch numbers on storage, oldest first. */
+  function seqsOf(device: string) {
+    return namesIn(`log/${device}`)
       .map((name) => Number(name.replace(".json", "")))
       .filter((seq) => Number.isInteger(seq) && seq > 0)
       .sort((x, y) => x - y);
   }
 
   async function readSnapshot(device: string) {
-    const text = await transport.read(`snapshots/${device}.json`);
-
-    return text === null ? null : Snapshot.parse(JSON.parse(text));
+    return parsed(Snapshot, await readPath(`snapshots/${device}.json`));
   }
 
   /** A new device starts from the newest snapshot instead of reading every log from the start. */
   async function start(state: SyncState) {
-    let newest: Snapshot | null = null;
+    const own = await readSnapshot(deviceId);
 
     // Batch numbers this device id already used (its state was reset, e.g. signed in again): never reuse
-    // one, or `create` would answer "exists" and the change would be dropped as already sent.
-    let ownSeq = (await seqsOf(deviceId)).at(-1) ?? 0;
-
-    for (const name of await transport.list("snapshots")) {
-      const text = await transport.read(`snapshots/${name}`);
-
-      const snap = text === null ? null : Snapshot.parse(JSON.parse(text));
-
-      if (snap?.device_id === deviceId) {
-        ownSeq = Math.max(ownSeq, snap.seq);
-      }
-
-      if (snap && (!newest || snap.created_at > newest.created_at)) {
-        newest = snap;
-      }
-    }
+    // one, so other devices never skip a batch as already read.
+    const ownSeq = Math.max(seqsOf(deviceId).at(-1) ?? 0, own?.seq ?? 0);
 
     state.nextSeq = Math.max(state.nextSeq, ownSeq + 1);
+
+    // Only the newest snapshot is downloaded (they can be megabytes); an older one if it doesn't read.
+    const snapshots = [...folder.values()]
+      .filter((f) => f.path.startsWith("snapshots/"))
+      .sort((x, y) => y.modifiedAt - x.modifiedAt);
+
+    let newest: Snapshot | null = null;
+
+    for (const file of snapshots) {
+      newest = file.path === `snapshots/${deviceId}.json` ? own : parsed(Snapshot, await transport.read(file.id));
+
+      if (newest) {
+        break;
+      }
+    }
 
     if (newest) {
       await apply(newest.entities);
@@ -304,12 +404,12 @@ export function createEngine({
 
     let locked = false;
 
-    for (const other of await transport.list("log")) {
+    for (const other of namesIn("log")) {
       if (other === deviceId) {
         continue;
       }
 
-      const seqs = await seqsOf(other);
+      const seqs = seqsOf(other);
 
       let from = (state.read[other] ?? 0) + 1;
 
@@ -325,18 +425,27 @@ export function createEngine({
 
       const batches: LogBatch[] = [];
 
-      // Read this device's batches in order; a missing one ends the run until the next pull.
+      let last = from - 1;
+
+      // Read this device's batches in order; a missing one ends the run until the next pull. A damaged
+      // one is skipped for good: reading it again would fail the same way and block every later batch.
       for (let seq = from; seqs.includes(seq); seq++) {
-        const text = await transport.read(logPath(other, seq));
+        const text = await readPath(logPath(other, seq));
 
         if (text === null) {
           break;
         }
 
-        batches.push(LogBatch.parse(JSON.parse(text)));
+        const batch = parsed(LogBatch, text);
+
+        if (batch) {
+          batches.push(batch);
+        }
+
+        last = seq;
       }
 
-      if (batches.length === 0 && !caughtUp) {
+      if (last < from && !caughtUp) {
         continue;
       }
 
@@ -354,7 +463,7 @@ export function createEngine({
       }
 
       // Saved after applying: a crash in between only means the same (idempotent) work is redone.
-      state.read[other] = batches.at(-1)?.seq ?? from - 1;
+      state.read[other] = last;
 
       await store.saveState(state);
     }
@@ -366,38 +475,58 @@ export function createEngine({
     return changed;
   }
 
-  /** Every device's status file that parses (this one included). */
-  async function devices(): Promise<DeviceStatus[]> {
+  /** Status files read so far, by file id, with the modified time they were read at. */
+  const statuses = new Map<string, { modifiedAt: number; status: DeviceStatus | null }>();
+
+  /** Every device's status file in `files` that parses (this one included); unchanged ones aren't read again. */
+  async function devicesIn(files: Map<string, CloudFile>): Promise<DeviceStatus[]> {
     const found: DeviceStatus[] = [];
 
-    for (const name of await transport.list("devices")) {
-      const text = await transport.read(`devices/${name}`);
+    for (const name of namesIn("devices", files)) {
+      const file = files.get(`devices/${name}`);
 
-      const status = text === null ? null : DeviceStatus.safeParse(JSON.parse(text)).data;
+      if (!file) {
+        continue;
+      }
 
-      if (status) {
-        found.push(status);
+      // This device knows what it wrote; no need to read it back.
+      if (written && name === `${deviceId}.json`) {
+        found.push(written);
+
+        continue;
+      }
+
+      let known = statuses.get(file.id);
+
+      if (known?.modifiedAt !== file.modifiedAt) {
+        known = { modifiedAt: file.modifiedAt, status: parsed(DeviceStatus, await transport.read(file.id)) };
+
+        statuses.set(file.id, known);
+      }
+
+      if (known.status) {
+        found.push(known.status);
       }
     }
 
     return found;
   }
 
-  /** The name last written to this device's status file (none yet this run). */
-  let writtenName: string | null = null;
+  /** What this device last wrote to its status file (nothing yet this run). */
+  let written: DeviceStatus | null = null;
 
   async function writeStatus(state: SyncState) {
-    writtenName = deviceName();
-
     const status: DeviceStatus = {
       device_id: deviceId,
-      name: writtenName,
+      name: deviceName(),
       platform,
       last_seen_at: now(),
-      read: state.read,
+      read: { ...state.read },
     };
 
-    await transport.put(`devices/${deviceId}.json`, JSON.stringify(status));
+    await putPath(`devices/${deviceId}.json`, JSON.stringify(status));
+
+    written = status;
 
     state.lastStatusAt = now();
   }
@@ -408,51 +537,70 @@ export function createEngine({
 
     const seq = state.nextSeq - 1;
 
+    // A delete is left out once every active device has had time to see it (90 days) and no log batch
+    // that could still hold the live entity remains: then a new device can't get the entity from
+    // anywhere, so it needs no tombstone. (Tombstones keep the last values, so they aren't small.)
+    const logTimes = [...folder.values()].filter((f) => f.path.startsWith("log/")).map((f) => f.modifiedAt);
+
+    const forgetBefore = Math.min(now() - ACTIVE_DAYS * DAY, ...logTimes);
+
+    const kept = [...entries].filter(
+      ([, e]) => !(e.doc.fields.deleted === true && hlcTime(docHlc(e.doc)) < forgetBefore),
+    );
+
     const snapshot: Snapshot = {
       device_id: deviceId,
       created_at: now(),
       seq,
       read: state.read,
-      entities: await seal([...entries].map(([id, e]) => toEnvelope(id, e.type, e.doc))),
+      entities: await seal(kept.map(([id, e]) => toEnvelope(id, e.type, e.doc))),
     };
 
-    await transport.put(`snapshots/${deviceId}.json`, JSON.stringify(snapshot));
+    await putPath(`snapshots/${deviceId}.json`, JSON.stringify(snapshot));
 
     state.lastSnapshotAt = now();
 
     // The newest batch always stays, so a device that fell behind sees the gap and catches up (pull).
     let keepAfter = seq - 1;
 
-    for (const status of await devices()) {
+    for (const status of await devicesIn(folder)) {
       if (status.device_id !== deviceId && status.last_seen_at > now() - ACTIVE_DAYS * DAY) {
         keepAfter = Math.min(keepAfter, status.read[deviceId] ?? 0);
       }
     }
 
-    for (const name of await transport.list(`log/${deviceId}`)) {
-      if (Number(name.replace(".json", "")) <= keepAfter) {
-        await transport.remove(`log/${deviceId}/${name}`);
+    for (const seq of seqsOf(deviceId)) {
+      const file = folder.get(logPath(deviceId, seq));
+
+      if (file && seq <= keepAfter) {
+        await transport.remove(file.id);
+
+        folder.delete(file.path);
       }
     }
+  }
+
+  /** Queues every entity for upload again. */
+  async function requeueAll() {
+    await recordLocalChanges();
+
+    const entries = await store.entries();
+
+    await store.saveLocal([...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })));
   }
 
   return {
     recordLocalChanges,
 
-    devices,
+    /** Every device's status file (for Settings): one listing, and only changed files are read. */
+    devices: async () => devicesIn(byPath(await transport.list())),
 
     /**
      * After encryption is turned on or unlocked here: queue every entity again (it goes up
      * encrypted) and rewrite this device's snapshot soon, replacing its plain-text copy.
      */
     async encryptAll() {
-      await recordLocalChanges();
-
-      const entries = await store.entries();
-
-      await store.saveLocal(
-        [...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })),
-      );
+      await requeueAll();
 
       const state = await store.state();
 
@@ -462,14 +610,27 @@ export function createEngine({
     },
 
     /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
-    async sync(): Promise<{ pulled: number }> {
+    async sync(): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
+      skipped = 0;
+
       await recordLocalChanges();
+
+      folder = byPath(await transport.list());
 
       const state = await store.state();
 
       // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
       if (!state.started) {
         await start(state);
+      } else if (state.lastStatusAt > 0 && !folder.has(`devices/${deviceId}.json`)) {
+        // This device wrote its status file before and it's gone: the app's Drive folder was deleted
+        // (Drive → Settings → Manage apps). Upload everything again from here, under new batch numbers
+        // (the old ones may still be in other devices' read vectors), and write a new snapshot.
+        await requeueAll();
+
+        state.lastStatusAt = 0;
+
+        state.lastSnapshotAt = 0;
       }
 
       // Encryption is on but this device can't encrypt: upload nothing rather than plain text.
@@ -487,7 +648,7 @@ export function createEngine({
         pulled > 0 ||
         now() - state.lastStatusAt > HOUR ||
         JSON.stringify(state.read) !== before ||
-        deviceName() !== writtenName
+        deviceName() !== written?.name
       ) {
         await writeStatus(state);
       }
@@ -498,7 +659,10 @@ export function createEngine({
 
       await store.saveState(state);
 
-      return { pulled };
+      // Usually no request: status files are read again only when they changed.
+      const devices = await devicesIn(folder);
+
+      return { pulled, skipped, devices };
     },
   };
 }

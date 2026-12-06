@@ -100,6 +100,23 @@ async function writeKey(table: "settings" | "sync_state", key: string, value: st
   );
 }
 
+/**
+ * Device names by the device part of their clock stamps (hlcNode), so a conflict banner can say where
+ * the other version came from. The syncing window writes it; note windows only read it.
+ */
+export async function deviceNames(): Promise<Record<string, string>> {
+  const raw = await readKey("sync_state", "device_names");
+
+  return z
+    .record(z.string(), z.string())
+    .catch({})
+    .parse(raw === null ? {} : JSON.parse(raw));
+}
+
+export async function saveDeviceNames(names: Record<string, string>) {
+  await writeKey("sync_state", "device_names", JSON.stringify(names));
+}
+
 /** This install's id, made on first use (a reinstall is a new device). */
 export async function deviceId(): Promise<string> {
   const existing = await readKey("sync_state", "device_id");
@@ -155,6 +172,56 @@ async function writeRow(type: TableType, id: string, fields: Record<string, unkn
       }
     }
   }
+}
+
+/**
+ * Keeps a note body aside and flags the note, so its banner offers it. `hlc` is the clock of the body
+ * kept aside; empty for one typed on this device that was never recorded.
+ */
+export async function saveConflict(noteId: string, content: string, contentText: string, hlc: string) {
+  await execute(
+    `INSERT INTO local_revisions (id, note_id, content, content_text, hlc, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [uuidv7(), noteId, content, contentText, hlc, Date.now()],
+  );
+
+  await execute("UPDATE notes SET has_conflict = 1 WHERE id = $1", [noteId]);
+}
+
+const NoteBody = z.object({ title: z.string(), content: z.string(), content_text: z.string() });
+
+/**
+ * A body saved while this round was applying (the editor saves as you type) isn't in the entity copy
+ * yet, and writing the incoming version would erase it. If the incoming version keeps the old body,
+ * keep the saved one instead (the next round records it as an edit); if it brings a new body, keep the
+ * saved one aside as a conflict.
+ */
+async function keepTyped(id: string, fields: Record<string, unknown>) {
+  const [row] = await select(NoteBody, "SELECT title, content, content_text FROM notes WHERE id = $1", [id]);
+
+  const [old] = await select(EntityRow, "SELECT id, type, doc FROM sync_entities WHERE id = $1", [id]);
+
+  if (!row || !old) {
+    return;
+  }
+
+  const recorded = Doc.parse(JSON.parse(old.doc)).fields.content;
+
+  if (row.content === recorded || row.content === fields.content) {
+    return;
+  }
+
+  if (fields.content === recorded) {
+    fields.title = row.title;
+
+    fields.content = row.content;
+
+    fields.contentText = row.content_text;
+
+    return;
+  }
+
+  await saveConflict(id, row.content, row.content_text, "");
 }
 
 export const sqliteStore: Store = {
@@ -233,7 +300,7 @@ export const sqliteStore: Store = {
     for (const { id, type, doc, conflict } of changes) {
       const envelope = toEnvelope(id, type, doc);
 
-      const { deleted, contentBase, ...fields } = doc.fields;
+      const { deleted, contentBase, contentBases, ...fields } = doc.fields;
 
       // Tables first, entity copy second: if the app stops in between, the next scan only re-sends values.
       if (type === "settings") {
@@ -253,6 +320,10 @@ export const sqliteStore: Store = {
           await execute("DELETE FROM local_revisions WHERE note_id = $1", [id]);
         }
       } else {
+        if (type === "note") {
+          await keepTyped(id, fields);
+        }
+
         if (type === "note" && typeof fields.content === "string") {
           await keepVersion(id, fields.content);
         }
@@ -261,13 +332,7 @@ export const sqliteStore: Store = {
       }
 
       if (conflict) {
-        await execute(
-          `INSERT INTO local_revisions (id, note_id, content, content_text, hlc, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [uuidv7(), id, String(conflict.content), String(conflict.contentText), conflict.clock, Date.now()],
-        );
-
-        await execute("UPDATE notes SET has_conflict = 1 WHERE id = $1", [id]);
+        await saveConflict(id, String(conflict.content), String(conflict.contentText), conflict.clock);
       }
 
       await execute("INSERT OR REPLACE INTO sync_entities (id, type, hlc, deleted, doc) VALUES ($1, $2, $3, $4, $5)", [

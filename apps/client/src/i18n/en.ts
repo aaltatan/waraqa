@@ -222,6 +222,7 @@ export const en = {
   "sync.syncing": "Syncing…",
   "sync.synced": "Synced {time}",
   "sync.error": "Sync problem: {error}",
+  "sync.offline": "Can't reach Google Drive. Will try again soon.",
   "sync.notConfigured": "This copy of Waraqa isn't registered with Google yet (see docs/google-drive-setup.md).",
   "sync.signedOut": "You were signed out. Sign in again to keep syncing.",
   "sync.locked": "Your notes in Google Drive are encrypted: enter your passphrase in Settings → Google Drive sync.",
@@ -242,6 +243,8 @@ export const en = {
   "sync.clockOff":
     "This computer's clock is more than 2 minutes off. Set it right in Windows settings so edits keep the right order.",
   "conflict.banner": "This note was also changed on another device.",
+  "conflict.bannerFrom": "This note was also changed on {device} ({time}).",
+  "conflict.anotherDevice": "another device",
   "conflict.show": "Show other version",
   "conflict.use": "Use this version",
   "conflict.keep": "Keep current",

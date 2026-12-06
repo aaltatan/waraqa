@@ -43,7 +43,7 @@ function memoryStore() {
           outbox.set(c.id, toEnvelope(c.id, c.type, c.doc));
         }
 
-        const { deleted, contentBase, ...fields } = c.doc.fields;
+        const { deleted, contentBase, contentBases, ...fields } = c.doc.fields;
 
         if (deleted) {
           rows.delete(c.id);
@@ -91,9 +91,9 @@ const note = (content: string, color = "yellow") => ({
 });
 
 function world() {
-  const cloud = memoryTransport();
-
   let time = 1_000_000;
+
+  const cloud = memoryTransport(new Map(), () => time);
 
   const device = (id: string, name = { value: id }) => {
     const local = memoryStore();
@@ -165,6 +165,63 @@ describe("sync engine", () => {
     expect(w.cloud.files.has("log/" + A + "/0000000001.json")).toBe(true);
   });
 
+  it("lists the app folder once per round, and reads nothing when nothing changed", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const c = w.device(C);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await c.engine.sync();
+
+    // B reads C's new status file once; after that nothing changed.
+    await b.engine.sync();
+
+    const calls = { list: 0, read: 0 };
+
+    const { list, read } = w.cloud;
+
+    w.cloud.list = async () => (calls.list++, list());
+
+    w.cloud.read = async (id) => (calls.read++, read(id));
+
+    const round = async (run: () => Promise<unknown>) => {
+      calls.list = 0;
+
+      calls.read = 0;
+
+      await run();
+
+      return { ...calls };
+    };
+
+    // Quiet: one listing, no reads.
+    expect(await round(() => b.engine.sync())).toEqual({ list: 1, read: 0 });
+
+    // Pushing a change: still one listing.
+    b.rows.set("n2", note("two"));
+
+    expect((await round(() => b.engine.sync())).list).toBe(1);
+
+    // A day later the round also writes a snapshot and cleans up: still one listing.
+    w.tick(2 * 24 * 3_600_000);
+
+    expect((await round(() => a.engine.sync())).list).toBe(1);
+
+    // The device list reads only status files that changed since it last read them.
+    await a.engine.devices();
+
+    expect((await round(() => a.engine.devices())).read).toBe(0);
+  });
+
   it("converges after concurrent edits, keeping the losing body as a conflict", async () => {
     const w = world();
 
@@ -197,6 +254,92 @@ describe("sync engine", () => {
     expect(a.conflicts.length + b.conflicts.length).toBeGreaterThan(0);
   });
 
+  it("still uploads a change made after an upload whose reply was lost", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const create = w.cloud.create;
+
+    let lose = true;
+
+    // The batch lands on Drive, but the reply never comes back.
+    w.cloud.create = async (path, body) => {
+      const result = await create(path, body);
+
+      if (lose && path.startsWith(`log/${A}/`)) {
+        lose = false;
+
+        throw new Error("timeout");
+      }
+
+      return result;
+    };
+
+    a.rows.set("n1", note("one"));
+
+    await expect(a.engine.sync()).rejects.toThrow("timeout");
+
+    a.rows.set("n2", note("two"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(true);
+
+    expect(b.rows.has("n2")).toBe(true);
+
+    expect(w.cloud.files.has(logPath(A, 2))).toBe(true);
+  });
+
+  it("keeps an edit made while the round was downloading another device's changes", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("base"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    b.rows.set("n1", note("base", "pink"));
+
+    await b.engine.sync();
+
+    const read = w.cloud.read;
+
+    // A saves a new body after its round started, before B's batch is applied.
+    w.cloud.read = async (path) => {
+      if (path.startsWith(`log/${B}/`) && a.rows.get("n1")?.fields.content === "base") {
+        w.tick(10);
+
+        a.rows.set("n1", note("typed on A", "pink"));
+      }
+
+      return read(path);
+    };
+
+    await a.engine.sync();
+
+    expect(a.rows.get("n1")?.fields.content).toBe("typed on A");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.get("n1")?.fields).toEqual(a.rows.get("n1")?.fields);
+
+    expect(b.rows.get("n1")?.fields.color).toBe("pink");
+  });
+
   it("passes a permanent delete on as a tombstone", async () => {
     const w = world();
 
@@ -217,6 +360,213 @@ describe("sync engine", () => {
     await b.engine.sync();
 
     expect(b.rows.has("n1")).toBe(false);
+  });
+
+  it("brings back a note deleted on one device but edited later on another", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("first"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    // B hasn't heard of the delete yet and keeps writing.
+    w.tick(10);
+
+    b.rows.set("n1", note("written later on B"));
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(a.rows.get("n1")?.fields.content).toBe("written later on B");
+
+    expect(b.rows.get("n1")?.fields.content).toBe("written later on B");
+
+    // Settled: more rounds change nothing.
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(visible(a.rows)).toEqual(visible(b.rows));
+
+    expect(a.rows.has("n1")).toBe(true);
+  });
+
+  it("still deletes a note whose last edit came before the delete", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("first"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(10);
+
+    b.rows.set("n1", note("edited on B"));
+
+    // Recorded at once (each round records edits before it goes online), but not uploaded yet.
+    await b.engine.recordLocalChanges();
+
+    w.tick(10);
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    expect(a.rows.has("n1")).toBe(false);
+
+    expect(b.rows.has("n1")).toBe(false);
+  });
+
+  it("uploads everything again after the app's Drive folder was deleted", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    // Real clocks are far past "0 = never written"; so is this one.
+    w.tick(2 * 24 * 3_600_000);
+
+    a.rows.set("n1", note("from A"));
+
+    b.rows.set("n2", note("from B"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    // The user removed the app's data in Drive → Settings → Manage apps.
+    w.cloud.files.clear();
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(w.cloud.files.has(`devices/${A}.json`)).toBe(true);
+
+    const c = w.device(C);
+
+    await c.engine.sync();
+
+    expect(visible(c.rows)).toEqual(visible(a.rows));
+
+    expect(c.rows.has("n1") && c.rows.has("n2")).toBe(true);
+  });
+
+  it("drops old deletes from its snapshot once no log batch could still bring the note back", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const day = 24 * 3_600_000;
+
+    w.tick(2 * day);
+
+    a.rows.set("n1", note("gone soon"));
+
+    a.rows.set("n2", note("stays"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    // Over 90 days later A writes again; its next daily rounds clean up the old batches, then drop the tombstone.
+    w.tick(100 * day);
+
+    a.rows.set("n3", note("new"));
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    const snapshot = w.cloud.files.get(`snapshots/${A}.json`) ?? "";
+
+    expect(snapshot).not.toContain('"id":"n1"');
+
+    expect(snapshot).toContain('"id":"n2"');
+
+    const c = w.device(C);
+
+    await c.engine.sync();
+
+    expect(c.rows.has("n1")).toBe(false);
+
+    expect(visible(c.rows)).toEqual(visible(a.rows));
+  });
+
+  it("keeps an old delete while a log batch that may hold the live note is still on storage", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const d = w.device("019a0000-0000-7000-8000-00000000000d");
+
+    const day = 24 * 3_600_000;
+
+    w.tick(2 * day);
+
+    // D wrote the note long ago and went away; its batch stays (only D cleans up its own files).
+    d.rows.set("n1", note("from D"));
+
+    await d.engine.sync();
+
+    await a.engine.sync();
+
+    a.rows.delete("n1");
+
+    await a.engine.sync();
+
+    w.tick(100 * day);
+
+    a.rows.set("n2", note("new"));
+
+    await a.engine.sync();
+
+    w.tick(2 * day);
+
+    await a.engine.sync();
+
+    expect(w.cloud.files.get(`snapshots/${A}.json`)).toContain('"id":"n1"');
   });
 
   it("cleans up read logs, and a new device starts from the snapshot", async () => {
@@ -365,6 +715,41 @@ describe("sync engine", () => {
     await b.engine.sync();
 
     expect(b.rows.has("n2")).toBe(true);
+  });
+
+  it("skips a damaged batch and an unknown entity type instead of stopping every later pull", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    // Batch 1 doesn't parse; batch 2 holds a type from a newer app version next to a note.
+    w.cloud.files.set(logPath(B, 1), '{"garbage":');
+
+    const n1 = toEnvelope("n1", "note", {
+      fields: { ...note("fine").fields, contentBase: null, deleted: false },
+      clocks: { content: "0000001000000-0000-b" },
+    });
+
+    const sticker = { ...n1, id: "s1", type: "sticker", payload: "{}" };
+
+    w.cloud.files.set(logPath(B, 2), JSON.stringify({ device_id: B, seq: 2, created_at: 1, changes: [sticker, n1] }));
+
+    const { skipped } = await a.engine.sync();
+
+    expect(skipped).toBe(2);
+
+    expect(a.rows.get("n1")?.fields.content).toBe("fine");
+
+    // Read past both, so the next round doesn't trip over them again.
+    b.rows.set("n2", note("later"));
+
+    await b.engine.sync();
+
+    expect((await a.engine.sync()).skipped).toBe(0);
+
+    expect(a.rows.has("n2")).toBe(true);
   });
 
   it("catches up from the snapshot when the log batches it still needs were cleaned up", async () => {

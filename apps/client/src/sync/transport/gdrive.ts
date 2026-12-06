@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { RetryLater, type Transport } from "./transport";
+import { Offline, RetryLater, type CloudFile, type Transport } from "./transport";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 
 const FileList = z.object({
-  files: z.array(z.object({ id: z.string(), name: z.string() })),
+  files: z.array(z.object({ id: z.string(), name: z.string(), modifiedTime: z.string() })),
   nextPageToken: z.string().optional(),
 });
 
@@ -16,6 +16,10 @@ const Created = z.object({ id: z.string() });
 const SIMPLE_MAX_BYTES = 4_000_000;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+const TIMEOUT_MS = 60_000;
+
+const RETRY_MS = 1_000;
 
 export type GoogleDriveOptions = {
   fetch: typeof globalThis.fetch;
@@ -35,10 +39,35 @@ const quote = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'
  */
 export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOptions): Transport {
   async function call(url: string, init: RequestInit = {}, retried = false): Promise<Response> {
-    const res = await fetch(url, {
-      ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${await token(retried)}` },
-    });
+    const authorization = `Bearer ${await token(retried)}`;
+
+    // Gives up on a stalled connection, or the sync loop would wait forever. The timer is left to run
+    // so it also covers reading the body; aborting a finished request does nothing.
+    // shortcut: one limit for every call; give big snapshot uploads their own if slow links hit it.
+    const timeout = new AbortController();
+
+    setTimeout(() => timeout.abort(new Error("Google Drive did not answer in time")), TIMEOUT_MS);
+
+    const send = () =>
+      fetch(url, { ...init, signal: timeout.signal, headers: { ...init.headers, Authorization: authorization } });
+
+    let res: Response;
+
+    try {
+      res = await send().catch(async (e: unknown) => {
+        // Phones drop connections often (waking up, switching Wi-Fi/mobile): try reads once more. Uploads
+        // aren't repeated here, as the first one may have landed.
+        if (timeout.signal.aborted || !["GET", "DELETE", undefined].includes(init.method)) {
+          throw e;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+
+        return send();
+      });
+    } catch (e) {
+      throw timeout.signal.aborted ? e : new Offline(e);
+    }
 
     const date = res.headers.get("Date");
 
@@ -64,7 +93,8 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
   async function ok(res: Response, what: string) {
     if (!res.ok) {
-      throw new Error(`Google Drive ${what} failed: HTTP ${res.status} ${await res.text()}`);
+      // Drive's reply goes to the log (cause), not on screen: it's long JSON with URLs.
+      throw new Error(`Google Drive ${what} failed: HTTP ${res.status}`, { cause: await res.text() });
     }
 
     return res;
@@ -79,7 +109,7 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
     do {
       const params = new URLSearchParams({
         spaces: "appDataFolder",
-        fields: "nextPageToken,files(id,name)",
+        fields: "nextPageToken,files(id,name,modifiedTime)",
         pageSize: "1000",
         orderBy: "createdTime",
       });
@@ -108,7 +138,7 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
    * Bigger bodies (a snapshot of many notes) go up as a resumable upload: start a session, then send
    * the whole body to it in one PUT. `target` is the file to overwrite, or null to create one.
    */
-  async function resumable(target: string | null, path: string, body: string) {
+  async function resumable(target: string | null, path: string, body: string): Promise<CloudFile> {
     const start = await ok(
       await call(target ? `${UPLOAD}/${target}?uploadType=resumable` : `${UPLOAD}?uploadType=resumable`, {
         method: target ? "PATCH" : "POST",
@@ -124,10 +154,17 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
       throw new Error("Google Drive upload failed: no upload session");
     }
 
-    await ok(await call(session, { method: "PUT", headers: { "Content-Type": "application/json" }, body }), "upload");
+    const res = await call(session, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+
+    return written(path, await ok(res, "upload"));
   }
 
-  async function upload(path: string, body: string) {
+  /** The file an upload answered with. Its time is this device's: only compared with other own writes. */
+  async function written(path: string, res: Response): Promise<CloudFile> {
+    return { id: Created.parse(await res.json()).id, path, modifiedAt: Date.now() };
+  }
+
+  async function upload(path: string, body: string): Promise<CloudFile> {
     if (bytes(body) > SIMPLE_MAX_BYTES) {
       return resumable(null, path, body);
     }
@@ -144,30 +181,36 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
         `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
     });
 
-    Created.parse(await (await ok(res, "upload")).json());
+    return written(path, await ok(res, "upload"));
+  }
+
+  async function replace(id: string, path: string, body: string): Promise<CloudFile> {
+    if (bytes(body) > SIMPLE_MAX_BYTES) {
+      return resumable(id, path, body);
+    }
+
+    const res = await call(`${UPLOAD}/${id}?uploadType=media&fields=id`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+
+    return written(path, await ok(res, "upload"));
   }
 
   return {
-    async list(folder) {
-      // shortcut: lists every file in the app folder and filters here (Drive can't query by name
-      // prefix). Fine while clean-up keeps it to a few hundred files.
-      const prefix = `${folder}/`;
-
-      const names = (await find("trashed = false"))
-        .filter((f) => f.name.startsWith(prefix))
-        .map((f) => f.name.slice(prefix.length).split("/")[0]);
-
-      return [...new Set(names)];
+    async list() {
+      // Drive can't query by name prefix, so the engine lists the whole folder once per round; clean-up
+      // keeps it to a few hundred files. Oldest first, so of two files with one name the newer wins.
+      return (await find("trashed = false")).map((f) => ({
+        id: f.id,
+        path: f.name,
+        modifiedAt: Date.parse(f.modifiedTime),
+      }));
     },
 
-    async read(path) {
-      const [file] = await byName(path);
-
-      if (!file) {
-        return null;
-      }
-
-      const res = await call(`${API}/${file.id}?alt=media`);
+    async read(id) {
+      const res = await call(`${API}/${id}?alt=media`);
 
       if (res.status === 404) {
         return null;
@@ -183,42 +226,21 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
         return "exists";
       }
 
-      await upload(path, body);
-
-      return "created";
+      return upload(path, body);
     },
 
-    async put(path, body) {
-      const [file] = await byName(path);
+    async put(path, body, id) {
+      // Not in the listing: look the name up anyway, so a lost reply can't leave two copies.
+      const target = id ?? (await byName(path))[0]?.id;
 
-      if (!file) {
-        await upload(path, body);
-
-        return;
-      }
-
-      if (bytes(body) > SIMPLE_MAX_BYTES) {
-        return resumable(file.id, path, body);
-      }
-
-      await ok(
-        await call(`${UPLOAD}/${file.id}?uploadType=media&fields=id`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body,
-        }),
-        "upload",
-      );
+      return target ? replace(target, path, body) : upload(path, body);
     },
 
-    async remove(path) {
-      // Every copy, in case an upload that timed out had landed after all.
-      for (const file of await byName(path)) {
-        const res = await call(`${API}/${file.id}`, { method: "DELETE" });
+    async remove(id) {
+      const res = await call(`${API}/${id}`, { method: "DELETE" });
 
-        if (res.status !== 404) {
-          await ok(res, "delete");
-        }
+      if (res.status !== 404) {
+        await ok(res, "delete");
       }
     },
   };

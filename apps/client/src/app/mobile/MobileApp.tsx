@@ -31,6 +31,7 @@ import { SettingsView } from "../../features/settings/SettingsView";
 import { useSettings, useT, type Template } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
+import { syncNow, useSyncStatus } from "../../features/sync/sync";
 import { TagChips } from "../../features/tags/TagEditor";
 import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton } from "../../lib/ConfirmButton";
@@ -132,6 +133,92 @@ function useBackButton(depth: number, closeTop: () => void) {
 
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+}
+
+/** How far (px) the list must be pulled down past its top to start a sync. */
+const PULL_TRIGGER = 70;
+
+/**
+ * A scrolling area that syncs when pulled down from its top, with a spinner while pulling and while
+ * that sync runs. Pulling does nothing while sync is off (signed out).
+ */
+function PullToSync({ className, children }: { className: string; children: ReactNode }) {
+  const t = useT();
+
+  const start = useRef<number | null>(null);
+
+  const [distance, setDistance] = useState(0);
+
+  const [waiting, setWaiting] = useState(false);
+
+  function sync() {
+    setWaiting(true);
+
+    // Spin until the round this starts is over (or until the current one is, if one is running).
+    let started = useSyncStatus.getState().state === "syncing";
+
+    const unsubscribe = useSyncStatus.subscribe(({ state }) => {
+      if (state === "syncing") {
+        started = true;
+      } else if (started) {
+        unsubscribe();
+
+        setWaiting(false);
+      }
+    });
+
+    syncNow();
+  }
+
+  const shown = waiting ? PULL_TRIGGER : distance;
+
+  return (
+    <main
+      className={className}
+      onTouchStart={(e) => {
+        const off = useSyncStatus.getState().state === "off";
+
+        start.current = !off && !waiting && e.currentTarget.scrollTop === 0 ? e.touches[0].clientY : null;
+      }}
+      onTouchMove={(e) => {
+        if (start.current !== null) {
+          // Damped, so the spinner trails the finger like a rubber band.
+          setDistance(Math.max(0, Math.min((e.touches[0].clientY - start.current) / 2, PULL_TRIGGER * 1.4)));
+        }
+      }}
+      onTouchEnd={() => {
+        if (distance >= PULL_TRIGGER) {
+          sync();
+        }
+
+        start.current = null;
+
+        setDistance(0);
+      }}
+    >
+      {shown > 0 && (
+        <div
+          role="status"
+          aria-label={t("sync.syncing")}
+          style={{ height: shown }}
+          className="flex items-center justify-center overflow-hidden text-gray-500"
+        >
+          <span
+            className={`flex size-9 items-center justify-center rounded-full bg-white shadow ring-1 ring-black/10 ${waiting ? "animate-spin" : ""}`}
+            style={
+              waiting
+                ? undefined
+                : { rotate: `${(distance / PULL_TRIGGER) * 270}deg`, opacity: distance / PULL_TRIGGER }
+            }
+          >
+            <Icon name="sync" className="size-5" />
+          </span>
+        </div>
+      )}
+
+      {children}
+    </main>
+  );
 }
 
 export default function MobileApp() {
@@ -300,7 +387,7 @@ export default function MobileApp() {
         )}
       </header>
 
-      <main className="min-h-0 flex-1 overflow-auto p-3">
+      <PullToSync className="min-h-0 flex-1 overflow-auto p-3">
         {screen.kind === "settings" && <SettingsView />}
 
         {(screen.kind === "notes" || screen.kind === "archive") && (
@@ -318,7 +405,7 @@ export default function MobileApp() {
         {screen.kind === "notes" && (
           <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"), "note")} {...cards} />
         )}
-      </main>
+      </PullToSync>
 
       {screen.kind === "notes" && (
         <button
@@ -587,7 +674,12 @@ function Drawer(props: {
         </div>
       </nav>
 
-      <button type="button" aria-label={t("mobile.back")} className="drawer-scrim flex-1 bg-black/30" onClick={props.onClose} />
+      <button
+        type="button"
+        aria-label={t("mobile.back")}
+        className="drawer-scrim flex-1 bg-black/30"
+        onClick={props.onClose}
+      />
     </div>
   );
 }
@@ -707,6 +799,15 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
   const [isDue, setIsDue] = useState(false);
 
   useEffect(() => () => save.flush(), [save]);
+
+  // Leaving the app: save what was just typed, so the sync that runs on the way out can send it.
+  useEffect(() => {
+    const flush = () => document.visibilityState === "hidden" && save.flush();
+
+    document.addEventListener("visibilitychange", flush);
+
+    return () => document.removeEventListener("visibilitychange", flush);
+  }, [save]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;

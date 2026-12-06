@@ -89,7 +89,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Trash and deleting:** **Move to trash** (right-click a card, or the note menu) is always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
   first opens a box that says exactly what will happen; nothing is deleted until you press its
-  red button. Esc or **Cancel** backs out.
+  red button. Esc or **Cancel** backs out. With sync on, a note you deleted forever comes back
+  (in the trash) if another device changed it after you deleted it, so that change isn't lost.
 - **Note cards:** right-click a card for **Show on desktop**, **Pin**, **Duplicate**, **Archive**
   and **Move to trash**, without opening the note. In Archive and Trash the menu has
   **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse
@@ -129,10 +130,14 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
-  and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
-  **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
+  and come back. Notes then sync about every 30 seconds, shortly after each edit, and when you
+  click into the manager or a note after being away (tray → **Sync now** to do it at once).
+  **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
+  the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
-  time, it shows a banner: look at the other version and pick one.
+  time, it shows a banner saying on which device and when the other version was written: look
+  at it and pick one. Either choice clears the banner and drops the version you didn't keep
+  (the note's version history still has earlier versions).
 - **Devices:** the same section lists every device that syncs with your account and when each
   last synced (greyed out after 90 days away). Give this device a name there, such as "Office
   PC", so you can tell your devices apart. "N changes waiting to upload" means this device
@@ -147,6 +152,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Google there to sync).
+- **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.
+  Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
   archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
   history. Color, text color, font and size are in the formatting bar under the note; swipe it

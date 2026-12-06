@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createClock, hlcTime } from "./hlc";
+import { createClock, hlcNode, hlcNodeOf, hlcTime } from "./hlc";
 
 const A = "019a0000-0000-7000-8000-00000000000a";
 
@@ -54,5 +54,13 @@ describe("hlc", () => {
     clock.see("0000000001000-9999-ffffffff");
 
     expect(clock.now()).toBe("0000000001001-0000-0000000a");
+  });
+});
+
+describe("hlcNode", () => {
+  it("names the device that made a stamp", () => {
+    expect(hlcNodeOf(createClock(A, () => 5).now())).toBe(hlcNode(A));
+
+    expect(hlcNodeOf("")).toBe("");
   });
 });

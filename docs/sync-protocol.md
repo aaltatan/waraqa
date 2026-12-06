@@ -69,34 +69,57 @@ key is **locked**: it stops before pushing and asks for the passphrase. Turning 
 unlocking re-queues every entity and writes a new snapshot, so the cloud copy becomes encrypted.
 What stays visible to Google is listed in ADR 0012.
 
-## 4. Push (send my changes)
+## 4. One listing per round
+
+Each round starts by listing the whole app folder once (Drive can't list by name prefix): every
+file's id, name and modified time. Everything else in the round works from that listing and
+addresses files by id: which batches are new, which snapshot is newest, whether a status file
+changed. A quiet round is therefore **one request**. The listing is kept up to date with the
+round's own writes. Of two files with one name (an upload whose reply was lost), the newer one
+counts, and clean-up deletes the other in a later round.
+
+## 5. Push (send my changes)
 
 1. Debounced 1.5 s after the last local change (and on "Sync now").
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
-3. Upload `log/<device_id>/<seq>.json`, never overwriting: Drive allows duplicate names, so the
-   transport looks for the name first (safe, since only this device writes it).
+3. Upload `log/<device_id>/<seq>.json`, never overwriting: a number in the round's listing is
+   taken; for one that isn't, the transport still looks the name up on Drive first, since an
+   earlier upload whose reply was lost may have landed after the listing (Drive allows duplicate
+   names; the lookup is safe because only this device writes these names).
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
-   changed meanwhile). On failure: keep them, show the error, retry with backoff. If the upload
-   might have landed (timeout), re-uploading the same `seq` fails harmlessly with a clash, which
-   counts as sent.
+   changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
+   gives up after 60 s (30 s for the token endpoint), so a stalled connection can't stall sync.
+   If an upload landed but its reply was lost, the next push finds that `seq` taken and sends
+   its batch under the next number instead. The batch there may hold fewer changes than the
+   outbox does now, so it never counts as sent; changes it repeats merge harmlessly.
 5. Then pull immediately.
 
-A push can't be "rejected": conflicts are found and merged when pulling (§6).
+A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
-## 5. Pull (get other devices' changes)
+## 6. Pull (get other devices' changes)
 
-1. Every 30 s while the app is open or visible, on window focus, on Android resume, on
-   "Sync now" and after each push. Back off exponentially to 5 min while offline or on HTTP 429
+1. Every 30 s while the app is open or visible, on window focus (the manager, or a note window,
+   which asks the manager with a `sync:focus` event; skipped if the last round was under 10 s
+   ago), on Android resume, when the network comes back, on "Sync now" and after each push. A round also runs when Android
+   sends the app to the background, and before the desktop app quits (waiting at most 5 s). Back off exponentially to 5 min while offline or on HTTP 429
    (always honor `Retry-After`).
-2. List `log/` to find the other devices' folders. (No change feed is needed: batch numbers say
-   what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
-3. For each other device, list `log/<other>/` and download the batches after `read[other]` in
+2. Find the other devices' `log/<other>/` names in the round's listing (§4). (No change feed is
+   needed: batch numbers say what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
+3. For each other device, download the batches after `read[other]` in
    order, until one is missing. If the first one it needs is gone (cleaned up while this device
    was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
-   Batches are applied **per device in `seq` order**.
+   Batches are applied **per device in `seq` order**. A batch, snapshot or envelope that doesn't
+   parse (damaged, or an entity type from a newer app version) is skipped and logged, never
+   retried, so one bad file can't stop every later pull. A payload that can't be decrypted still
+   stops the round: that is a key problem, and skipping it would hide lost notes.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
-   crash halfway only means some work is redone.
+   crash halfway only means some work is redone. Right before merging, local edits saved since
+   the round started are recorded, so the merge sees them. A note body saved in the moment
+   between that and writing the merged note is kept too: as the note's body if the incoming
+   version didn't change the body, otherwise as a conflict copy. An open editor doesn't swap in
+   an incoming body while it has focus; it shows it on blur, or keeps it as a conflict copy if
+   the user's next save replaces it.
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
    older than an hour.
 
@@ -107,7 +130,7 @@ then pull logs as usual. With no snapshot yet, read every log from `seq` 1. If t
 `log/<device_id>/` folder or snapshot already exists (its sync state was reset), its next batch
 number goes past them, so it never reuses a number other devices have already read.
 
-## 6. Merging (no server to decide)
+## 7. Merging (no server to decide)
 
 Merging is a pure function in `sync/merge.ts`. It must give **the same result on every device,
 in any order** changes arrive, applied once or many times.
@@ -118,43 +141,72 @@ in any order** changes arrive, applied once or many times.
   own clock `clocks["tag:<tagId>"]`. Removing a tag drops the field but keeps (bumps) its clock,
   so per-tag last-writer-wins merges tags added and removed on different devices one by one.
   Tags themselves are `tag` entities (`name`, `color`, `createdAt`, `updatedAt`).
-- **Body (`content`)**: each edit records `clocks.content` (when it was written) and
-  `contentBase` (the `clocks.content` of the body it was edited from). For a local body L and an
+- **Body (`content`)**: each edit records `clocks.content` (when it was written),
+  `contentBase` (the `clocks.content` of the body it was edited from) and `contentBases` (that
+  one plus the clocks of the 9 bodies before it, newest first). For a local body L and an
   incoming body R:
-  - `R.contentBase == L.clocks.content` → R is a follow-up of L: take R.
-  - `L.contentBase == R.clocks.content` → L is already newer: keep L.
+  - `L.clocks.content` is R's `contentBase` or in R's `contentBases` → R was edited from L (maybe
+    a few edits later): take R.
+  - the reverse → L is already newer: keep L.
   - same clock → nothing to do.
+  The list matters when a device edits a body twice while another device, still on the first
+  body, changes only the color: one step of history would call that a conflict.
+  `contentBases` is missing from older app versions; they compare `contentBase` only.
   - otherwise they're concurrent: keep the one with the higher `clocks.content`, save the other
     to `local_revisions` and set the non-synced `hasConflict` flag so the UI shows "Another
-    version was edited on <device> — view / restore". Both devices reach the same winner.
+    version was edited on <device> — view / restore". Both devices reach the same winner. The
+    device name comes from the device part of the kept copy's clock, matched against the status
+    files; the syncing window saves that name map locally so note windows can show it. Settling
+    the conflict either way deletes the copies kept aside.
 - **Tombstones**: `deleted` is a scalar with its own clock, so a later restore beats an earlier
-  delete and vice versa.
+  delete and vice versa. A tombstone keeps the note's last values.
+- **An edit after a permanent delete wins**: if a merged note is deleted but any of its other
+  clocks is newer than `clocks.deleted` (another device edited it after the delete, not having
+  seen it yet), the device brings it back as a new local change (`deleted: false` with a fresh
+  clock) and uploads that. It's a new change rather than a merge rule, so devices on an older
+  app version, whose merge still says "deleted", take it too. The note comes back where it was
+  (usually the trash).
 - After merging an entity that has a pending outbox entry, the outbox entry is rewritten with
   the merged envelope and a new HLC.
 
-## 7. Clean-up (done by the devices, no scheduled job)
+## 8. Clean-up (done by the devices, no scheduled job)
 
 - A device is **active** if its `last_seen_at` is under 90 days old.
 - About once a day each device writes its own snapshot.
 - A device may delete **its own** log batch once every active device's `read` for it is at or
   past that `seq`, and its newest snapshot covers it. Its newest batch always stays, so a device
   that fell behind can see that batches are missing.
-- Tombstones are kept in snapshots for now. (Later: drop those older than 90 days that every
-  active device has read past.)
+- A snapshot leaves out a tombstone once it is older than 90 days **and** older than every log
+  batch still in the folder. Every active device has seen it by then, and no batch remains that
+  could hand a new device the live entity. Devices keep their own tombstones locally, so the
+  first rule (an edit after a delete brings the note back) still works on them. A device that
+  was away longer than 90 days may keep a note the others deleted, on its own screen only,
+  until it is deleted there too; editing it brings it back everywhere, like any edit after a
+  delete.
 - A device that comes back after more than 90 days catches up from the other devices' snapshots
   (step 3 of the pull) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
+- **If the app folder is deleted** (Drive → Settings → Manage apps → Delete hidden app data), a
+  device notices at its next round that its own `devices/<device_id>.json` is gone although it
+  wrote one before. It then queues every entity again, uploads them under its next batch number
+  (numbers are never reused, since other devices may still have read the old ones) and writes a
+  new snapshot. Each device does this, so the folder fills up again from their local copies.
 - Version history doesn't depend on old log batches: each device keeps its own copies of
   earlier note bodies (ADR 0011), so logs are cleaned up exactly as above.
 
-## 8. Clock skew
+## 9. Clock skew
 
 The HLC (CLAUDE.md §6.3) keeps ordering correct when device clocks differ. Drive API responses carry
-a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning.
+a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning, and
+new stamps use Google's time instead of the device's. Otherwise a device whose clock is far
+ahead would win every merge until real time caught up. Stamps are never capped when they
+arrive: a device that already stored a far-future stamp must keep stamping above it, or its
+later changes would lose to its own older ones.
 
-## 9. Other storage providers
+## 10. Other storage providers
 
-The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list a folder,
-read a file, create a new file, overwrite own file, delete own file). Google Drive
+The engine depends on a `Transport` interface (`sync/transport/transport.ts`: list the whole
+folder with ids and modified times, read a file by id, create a new file, overwrite own file,
+delete own file by id). Google Drive
 (`gdrive.ts`) is the implementation. OneDrive was the first one and can come back from Git
 history as a second provider. One device syncs with one provider at a time.

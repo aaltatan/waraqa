@@ -177,5 +177,15 @@ pub fn all() -> Vec<Migration> {
             WHERE key = 'all';
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 6,
+        description: "drop settled conflict copies",
+        sql: "
+            -- Settling a conflict now deletes the copies kept aside; drop those of conflicts settled before.
+            DELETE FROM local_revisions
+            WHERE kind = 'conflict' AND note_id IN (SELECT id FROM notes WHERE has_conflict = 0);
+        ",
+        kind: MigrationKind::Up,
     }]
 }

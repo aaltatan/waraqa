@@ -139,7 +139,7 @@ type Envelope = {
 ```
 
 Payloads, each validated with Zod:
-- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
+- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `contentBases?` (that clock and the 9 before it, newest first; missing from older app versions), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.
@@ -174,7 +174,7 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
 - Every local mutation is written to SQLite and broadcast to the other windows as a Tauri event. Each sync round first compares the tables with `sync_entities` and queues whatever changed in `outbox` ([ADR 0007](docs/decisions/0007-onedrive-sync-implementation.md)).
 - **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
-- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. List `log/` and read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- **Pull**: every 30 s while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Each round lists the app folder **once** (ids + modified times) and then works by file id, so a quiet round is one request. Read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
 - Pull applies changes, then saves the `read` vector. Applying changes must be idempotent (there are no transactions, so a crash only means work is redone).
 - A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
@@ -183,14 +183,14 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 
 ### 6.4 Merge rules (pure functions in `sync/merge.ts`, heavily unit tested)
 There is no server to decide who was first, so merging must give **the same result on every device in any order, applied once or many times** (test this with shuffled and repeated inputs).
-- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …).
+- **Field-level last-writer-wins** using `payload.clocks[field]` for every scalar field (title, color, font, group, pinned, archivedAt, trashedAt, deleted, reminder fields, …). Exception: a note deleted for good but edited later elsewhere (any clock newer than `clocks.deleted`) is brought back as a new local change, so the edit isn't lost.
 - **Sets** (tags): one field and one clock per element (`tag:<tagId>`), so elements merge one by one (last writer per element).
-- **Body (`content`)**: if the incoming `contentBase` equals the local `clocks.content`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
+- **Body (`content`)**: if the local `clocks.content` is the incoming `contentBase` or in its `contentBases`, it's a follow-up edit: take it (and the reverse: keep local). Otherwise the edits were concurrent: keep the body with the newer `clocks.content`, save the other to `local_revisions`, and flag the note with a non-synced `hasConflict` marker so the UI shows "Another version was edited on <device> — view / restore".
 - Merging happens on the client, so it still works after E2EE (storage never reads payloads).
 
 ### 6.5 Google Drive notes
 - Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
-- Drive addresses files by id and allows duplicate names: `create` checks the name first (safe because of one writer per file), `remove` deletes every copy.
+- Drive addresses files by id and allows duplicate names: `create` (and `put` without a known id) still checks the name first, since a lost reply's upload may land after the round's listing (safe because of one writer per file). Of two files with one name the newer counts; clean-up removes the other later.
 - Keep each log batch under 3 MB (multipart upload limit is 5 MB). Respect throttling (429/503, or 403 `rateLimitExceeded`, + `Retry-After`).
 - The folder is hidden from the user (Drive → Settings → Manage apps can delete it). If it's deleted, devices re-upload from their local copies.
 - No scheduled jobs anywhere: clean-up is done by each device on its own files.
@@ -248,6 +248,7 @@ cd src-tauri && cargo clippy && cargo test
 - Never put device-local window fields into a synced payload. Add a test that enforces this.
 - Cloud storage only ever holds opaque envelopes; nothing outside the client's merge code reads `payload` (it must work identically once E2EE is on).
 - A device writes only its own files in the app folder (one writer per file). Never write or delete another device's files.
+- A sync round lists the app folder once and then works by file id; don't add per-file name lookups or listings to a round (a quiet round is one request, a test checks it; [ADR 0016](docs/decisions/0016-sync-hardening.md)).
 - OAuth tokens live only in OS secure storage, handled in Rust. Never in SQLite, logs, the UI or Git.
 - Database changes always go through new Rust migrations. Never edit an applied migration.
 - Small, focused commits. Conventional commit messages (`feat(sync): …`, `fix(desktop): …`).

@@ -22,6 +22,17 @@ export function hlcTime(hlc: Hlc): number {
   return parse(hlc).wall;
 }
 
+/** The device part of the stamps `deviceId`'s clock makes. */
+export function hlcNode(deviceId: string): string {
+  // The UUIDv7's last characters are random; its first ones are a timestamp, the same on devices made together.
+  return deviceId.replace(/-/g, "").slice(-8);
+}
+
+/** The device part of a stamp. */
+export function hlcNodeOf(hlc: Hlc): string {
+  return hlc.split("-")[2] ?? "";
+}
+
 export type Clock = {
   /** A new stamp, greater than every stamp made or seen before. */
   now(): Hlc;
@@ -30,8 +41,7 @@ export type Clock = {
 };
 
 export function createClock(deviceId: string, physical: () => number = Date.now): Clock {
-  // The UUIDv7's last characters are random; its first ones are a timestamp, the same on devices made together.
-  const node = deviceId.replace(/-/g, "").slice(-8);
+  const node = hlcNode(deviceId);
 
   let wall = 0;
 

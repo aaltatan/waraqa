@@ -41,7 +41,8 @@ with Google, which is free and simple, and chose to replace OneDrive rather than
   policy URL on the Branding page; until there is one, the app stays in Testing with the owner as
   a test user and signs in again weekly.
 - Listing a "folder" lists the whole app folder and filters by prefix (a `shortcut:` in
-  `gdrive.ts`). That's fine while clean-up keeps the folder to a few hundred files.
+  `gdrive.ts`). That's fine while clean-up keeps the folder to a few hundred files. (Since
+  [ADR 0016](0016-sync-hardening.md): once per sync round, and files are then used by id.)
 - Users can't browse the synced files (`appDataFolder` is hidden). They can delete them in Drive
   → Settings → Manage apps.
 - If Google ever turns off custom-scheme redirects for Android completely, the phone needs the

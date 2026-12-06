@@ -86,6 +86,74 @@ describe("merge", () => {
     expect(merge("note", v2, v1).conflict).toBeNull();
   });
 
+  it("sees no conflict when one side edited the body twice and the other only changed the color", () => {
+    const a = createClock(A, () => 1);
+
+    const b = createClock(B, () => 2);
+
+    const v1 = recordLocal("note", null, note("one"), a.now) as Doc;
+
+    b.see(v1.clocks.content);
+
+    // A types twice; B, still on v1, only recolors.
+    const v2 = recordLocal("note", v1, note("one two"), a.now) as Doc;
+
+    const v3 = recordLocal("note", v2, note("one two three"), a.now) as Doc;
+
+    const pink = recordLocal("note", v1, note("one", { color: "pink" }), b.now) as Doc;
+
+    for (const [local, remote] of [
+      [v3, pink],
+      [pink, v3],
+    ]) {
+      const result = merge("note", local, remote);
+
+      expect(result.conflict).toBeNull();
+
+      expect(result.doc.fields.content).toBe("one two three");
+
+      expect(result.doc.fields.color).toBe("pink");
+    }
+  });
+
+  it("still sees a conflict when a device without body history (an older app version) edited concurrently", () => {
+    const a = createClock(A, () => 1);
+
+    const b = createClock(B, () => 2);
+
+    const v1 = recordLocal("note", null, note("one"), a.now) as Doc;
+
+    b.see(v1.clocks.content);
+
+    const v2 = recordLocal("note", v1, note("one from A"), a.now) as Doc;
+
+    const old = recordLocal("note", v1, note("one from B"), b.now) as Doc;
+
+    delete old.fields.contentBases;
+
+    expect(merge("note", v2, old).conflict).not.toBeNull();
+
+    expect(merge("note", old, v2).conflict).not.toBeNull();
+  });
+
+  it("keeps the ten latest body clocks", () => {
+    const a = createClock(A, () => 1);
+
+    let doc = recordLocal("note", null, note("0"), a.now) as Doc;
+
+    const clocks = [doc.clocks.content];
+
+    for (let i = 1; i <= 12; i++) {
+      doc = recordLocal("note", doc, note(String(i)), a.now) as Doc;
+
+      clocks.unshift(doc.clocks.content);
+    }
+
+    expect(doc.fields.contentBases).toEqual(clocks.slice(1, 11));
+
+    expect(doc.fields.contentBase).toBe(clocks[1]);
+  });
+
   it("keeps the newer of two concurrent bodies and reports the other", () => {
     const a = createClock(A, () => 1);
 

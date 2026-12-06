@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { Icon } from "../../lib/Icon";
 import { useSettings, useT } from "../settings/settings";
@@ -9,7 +9,29 @@ import { startSync, stop, syncNow, useSyncStatus } from "./sync";
 
 const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
-const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+const primary =
+  "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+
+/** True once `on` has stayed true for `ms`. */
+function useAfter(on: boolean, ms: number) {
+  const [after, setAfter] = useState(false);
+
+  useEffect(() => {
+    if (!on) {
+      return;
+    }
+
+    const timer = setTimeout(() => setAfter(true), ms);
+
+    return () => {
+      clearTimeout(timer);
+
+      setAfter(false);
+    };
+  }, [on, ms]);
+
+  return on && after;
+}
 
 /** One line saying how sync is doing; empty when this device isn't syncing at all. */
 export function SyncStatusLine({ className = "" }: { className?: string }) {
@@ -19,6 +41,9 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
 
   const { state, lastSyncAt, error, clockOff } = useSyncStatus();
 
+  // A quiet round takes a moment every 30 s: say "Syncing…" only for one that takes a while.
+  const slow = useAfter(state === "syncing", 1_000);
+
   const message =
     error === "signed_out"
       ? t("sync.signedOut")
@@ -26,26 +51,32 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
         ? t("sync.locked")
         : error === "not_configured"
           ? t("sync.notConfigured")
-          : state === "syncing"
+          : slow
             ? t("sync.syncing")
-            : state === "error"
-              ? t("sync.error", { error: error ?? "" })
-              : state === "idle" && lastSyncAt
-                ? t("sync.synced", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastSyncAt) })
-                : null;
+            : error === "offline"
+              ? t("sync.offline")
+              : state === "error"
+                ? t("sync.error", { error: error ?? "" })
+                : state !== "off" && lastSyncAt
+                  ? t("sync.synced", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(lastSyncAt) })
+                  : null;
 
   if (!message && !clockOff) {
     return null;
   }
 
+  // No network isn't a problem to fix: it says so quietly and sync retries by itself.
+  const problem = state !== "syncing" && error !== null && error !== "offline";
+
   return (
     <div className={`space-y-1 text-sm ${className}`}>
       {/* An icon as well as the color, so a problem doesn't rely on seeing red. */}
       {message && (
-        <p className={`flex items-start gap-1.5 ${state === "error" || error ? "text-red-700" : "text-gray-500"}`}>
-          <Icon name={state === "error" || error ? "warning" : "sync"} className="mt-0.5 size-3.5" />
+        <p className={`flex items-start gap-1.5 ${problem ? "text-red-700" : "text-gray-500"}`}>
+          <Icon name={problem ? "warning" : "sync"} className="mt-0.5 size-3.5 shrink-0" />
 
-          {message}
+          {/* Raw errors can hold long URLs: wrap them anywhere and cap the height. */}
+          <span className="line-clamp-3 min-w-0 wrap-anywhere">{message}</span>
         </p>
       )}
 

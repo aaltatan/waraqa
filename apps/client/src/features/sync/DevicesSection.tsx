@@ -5,7 +5,7 @@ import { saveDevice, useSettings, useT } from "../settings/settings";
 import { deviceId, pendingCount } from "./store";
 import { listDevices, syncSoon, useSyncStatus } from "./sync";
 
-/** A device not seen for this long no longer holds back log clean-up (docs/sync-protocol.md §7). */
+/** A device not seen for this long no longer holds back log clean-up (docs/sync-protocol.md §8). */
 const INACTIVE_MS = 90 * 24 * 3_600_000;
 
 /** Settings → sync: this device's name, every device on the account, and uploads still waiting. */
