@@ -58,7 +58,10 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   to take it off. **Archive** takes a note off the desktop and out of the list; find it under
   **Archive** in the manager. Rename or delete tags in Settings → Tags.
 - **Backup:** Settings → Backup → **Export backup…** saves everything to one `.json` file;
-  **Import backup…** brings notes back from one (it adds and updates, never deletes).
+  **Import backup…** brings notes back from one (it adds and updates, never deletes; your current
+  settings stay as they are). Waraqa also makes a backup by itself once a day and keeps the last
+  7 (Settings → Backup shows when and where; untick **Back up automatically** to stop it). To
+  restore one, use **Import backup…** and pick it from that folder.
 - **Version history:** note menu → **Version history** lists earlier versions of the text (one
   is kept when you start editing after a pause, at most every 10 minutes, and for edits that
   arrive from your other devices). **Restore** brings one back; the text it replaces is kept

@@ -1,12 +1,14 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { appDataDir, join } from "@tauri-apps/api/path";
+import { BaseDirectory, mkdir, readDir, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
+import { error as logError } from "@tauri-apps/plugin-log";
 import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { GroupRow } from "../groups/groups";
 import { NoteRow } from "../notes/notes";
 import { ReminderRow } from "../reminders/reminders";
-import { Prefs, savePrefs, useSettings } from "../settings/settings";
+import { Prefs, saveDevice, savePrefs, useSettings } from "../settings/settings";
 import { TagRow } from "../tags/tags";
 
 /** has_conflict is device-local, so it stays out of backups. */
@@ -133,4 +135,65 @@ export async function importBackup(): Promise<number | null> {
   await applyBackup(backup);
 
   return backup.notes.length;
+}
+
+const BACKUP_DIR = "backups";
+
+/** Daily automatic backups kept on this device; older ones are deleted. */
+const KEEP_BACKUPS = 7;
+
+const DAY = 24 * 3_600_000;
+
+const BACKUP_NAME = /^waraqa-\d{4}-\d{2}-\d{2}\.json$/;
+
+/** Automatic backups to delete: every one but the newest `keep` (names sort by date). */
+export function staleBackups(names: string[], keep: number): string[] {
+  return names
+    .filter((n) => BACKUP_NAME.test(n))
+    .sort()
+    .reverse()
+    .slice(keep);
+}
+
+let backingUp: Promise<void> | null = null;
+
+/**
+ * Once a day (when on in Settings): a full backup into the app's data folder, keeping the last
+ * week. Insurance against a sync or merge bug, or a note deleted by mistake on another device.
+ */
+export function autoBackup(): Promise<void> {
+  backingUp ??= (async () => {
+    const { autoBackup: on, lastBackupAt } = useSettings.getState().device;
+
+    if (!on || Date.now() - lastBackupAt < DAY) {
+      return;
+    }
+
+    const baseDir = BaseDirectory.AppData;
+
+    await mkdir(BACKUP_DIR, { baseDir, recursive: true });
+
+    const day = new Date().toLocaleDateString("sv");
+
+    await writeTextFile(`${BACKUP_DIR}/waraqa-${day}.json`, JSON.stringify(await buildBackup()), { baseDir });
+
+    const names = (await readDir(BACKUP_DIR, { baseDir })).filter((e) => e.isFile).map((e) => e.name);
+
+    for (const name of staleBackups(names, KEEP_BACKUPS)) {
+      await remove(`${BACKUP_DIR}/${name}`, { baseDir });
+    }
+
+    await saveDevice({ lastBackupAt: Date.now() });
+  })()
+    .catch((e: unknown) => void logError(`Automatic backup failed: ${String(e)}`))
+    .finally(() => {
+      backingUp = null;
+    });
+
+  return backingUp;
+}
+
+/** Where the automatic backups are, to show in Settings. */
+export async function backupFolder() {
+  return join(await appDataDir(), BACKUP_DIR);
 }

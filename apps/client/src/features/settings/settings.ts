@@ -56,6 +56,9 @@ export const DeviceSettings = z.object({
   account: z.object({ id: z.string(), name: z.string() }).nullable().catch(null),
   /** Shown to the other devices (Settings → Google Drive sync); empty = "Windows" or "Android". */
   deviceName: z.string().catch(""),
+  /** A daily backup into the app's data folder (features/backup); the last one, epoch ms. */
+  autoBackup: z.boolean().catch(true),
+  lastBackupAt: z.number().catch(0),
 });
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;

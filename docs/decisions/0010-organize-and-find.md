@@ -30,6 +30,10 @@ prefixes; a backup needs a real save/open dialog on Windows and Android.
   edits. Imported rows sync like any local change. Settings have no `updated_at`, so the device's
   current settings are kept and only the backup's missing templates are added (`mergePrefs`):
   restoring an old backup for one note must not turn back language, theme or defaults everywhere.
+- **Automatic backups** (added later): once a day, when on (default), the same file goes to
+  `<app data>/backups/waraqa-YYYY-MM-DD.json` and all but the newest 7 are deleted. It's insurance
+  against a sync or merge bug, so it stays local and doesn't depend on Google Drive. The fs
+  permissions for mkdir, readDir and remove are scoped to `$APPDATA/backups` only.
 
 ## Consequences
 

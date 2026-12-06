@@ -5,6 +5,7 @@ import { z } from "zod";
 import * as desktop from "../../features/desktop/desktop";
 import { applyHotkeys } from "../../features/desktop/hotkeys";
 import { refreshTray, type TrayActions } from "../../features/desktop/tray";
+import { autoBackup } from "../../features/backup/backup";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { loadSettings, useSettings } from "../../features/settings/settings";
 import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
@@ -120,6 +121,11 @@ export async function startDesktop() {
   });
 
   void startSync();
+
+  // Checked hourly; it only writes once a day.
+  void autoBackup();
+
+  setInterval(() => void autoBackup(), 3_600_000);
 
   await listen("reminder:due", (e) => {
     const fired = Fired.safeParse(e.payload);

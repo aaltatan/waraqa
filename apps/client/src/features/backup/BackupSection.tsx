@@ -1,13 +1,25 @@
-import { useState } from "react";
-import { useT } from "../settings/settings";
-import { exportBackup, importBackup } from "./backup";
+import { useEffect, useState } from "react";
+import { saveDevice, useSettings, useT } from "../settings/settings";
+import { autoBackup, backupFolder, exportBackup, importBackup } from "./backup";
 import { Icon } from "../../lib/Icon";
 
-/** Settings: save everything to one JSON file, or bring a file back. */
+/** Settings: save everything to one JSON file, or bring a file back; daily automatic backups. */
 export function BackupSection() {
   const t = useT();
 
+  const lang = useSettings((s) => s.prefs.language);
+
+  const auto = useSettings((s) => s.device.autoBackup);
+
+  const lastBackupAt = useSettings((s) => s.device.lastBackupAt);
+
   const [message, setMessage] = useState("");
+
+  const [folder, setFolder] = useState("");
+
+  useEffect(() => {
+    void backupFolder().then(setFolder, () => undefined);
+  }, []);
 
   const run = (job: () => Promise<number | null>, done: "backup.exported" | "backup.imported") => {
     setMessage("");
@@ -45,6 +57,26 @@ export function BackupSection() {
       </div>
 
       {message && <p role="status">{message}</p>}
+
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={auto}
+          onChange={(e) => void saveDevice({ autoBackup: e.target.checked }).then(() => autoBackup())}
+        />
+
+        {t("backup.auto")}
+      </label>
+
+      {auto && (
+        <p className="text-sm text-gray-500">
+          {lastBackupAt > 0 &&
+            t("backup.lastAuto", {
+              time: new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(lastBackupAt),
+            })}{" "}
+          {folder && <bdi className="break-all">{t("backup.folder", { path: folder })}</bdi>}
+        </p>
+      )}
     </section>
   );
 }

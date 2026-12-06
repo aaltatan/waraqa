@@ -1,3 +1,4 @@
+import { autoBackup } from "../../features/backup/backup";
 import { loadSettings } from "../../features/settings/settings";
 import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
 import { debounce } from "../../lib/debounce";
@@ -35,8 +36,12 @@ export async function startMobile() {
 
       // Clears notifications of reminders finished elsewhere while the app slept.
       reschedule();
+
+      void autoBackup();
     }
   });
 
   void startSync();
+
+  void autoBackup();
 }

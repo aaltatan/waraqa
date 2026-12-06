@@ -7,7 +7,11 @@ vi.mock("@tauri-apps/plugin-fs", () => ({}));
 
 vi.mock("../../db", () => ({}));
 
-const { mergePrefs } = await import("./backup");
+vi.mock("@tauri-apps/plugin-log", () => ({}));
+
+vi.mock("@tauri-apps/api/path", () => ({}));
+
+const { mergePrefs, staleBackups } = await import("./backup");
 
 const { Prefs } = await import("../settings/settings");
 
@@ -19,6 +23,22 @@ const template = (id: string) => ({
   color: "yellow",
   fontFamily: "JetBrains Mono",
   fontSize: 14,
+});
+
+describe("staleBackups", () => {
+  it("deletes all but the newest automatic backups, and never other files", () => {
+    const names = [
+      "waraqa-2026-12-01.json",
+      "waraqa-2026-12-03.json",
+      "waraqa-2026-12-02.json",
+      "notes-i-saved.json",
+      "waraqa-2026-11-30.json",
+    ];
+
+    expect(staleBackups(names, 2)).toEqual(["waraqa-2026-12-01.json", "waraqa-2026-11-30.json"]);
+
+    expect(staleBackups(names.slice(0, 2), 7)).toEqual([]);
+  });
 });
 
 describe("mergePrefs", () => {
