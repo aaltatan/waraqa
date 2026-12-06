@@ -88,7 +88,7 @@ pub fn run() {
             crypto::crypto_encrypt,
             crypto::crypto_decrypt,
             crypto::crypto_forget,
-            share::take_shared_text,
+            share::take_incoming,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
@@ -104,8 +104,8 @@ pub fn run() {
 
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {
-                        match share::shared_text(&url) {
-                            Some(text) => share::receive(&handle, text),
+                        match share::incoming(&url) {
+                            Some(request) => share::receive(&handle, request),
                             None => auth::deep_link(&handle.state::<auth::Auth>(), url),
                         }
                     }

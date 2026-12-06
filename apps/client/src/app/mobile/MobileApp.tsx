@@ -28,7 +28,7 @@ import { FilterBar } from "../../features/search/FilterBar";
 import { closePalette, openPalette, Palette, usePalette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
 import { SettingsView } from "../../features/settings/SettingsView";
-import { useSettings, useT, type Template } from "../../features/settings/settings";
+import { saveDevice, useSettings, useT, type Template } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { SyncStatusLine } from "../../features/sync/SyncSection";
 import { syncNow, useSyncStatus } from "../../features/sync/sync";
@@ -244,19 +244,43 @@ export default function MobileApp() {
     return () => void listener.then((l) => l.unregister());
   }, []);
 
-  // Share → Waraqa from another app: each shared text becomes a new note, opened in the editor.
-  // Taken on start too: a share that launched the app arrived before this page was listening.
+  // Links from outside: Share → Waraqa (text for a new note) and the home-screen widget (open a
+  // note, or + for a new one in the group open here). Taken on start too: a link that launched the
+  // app arrived before this page was listening.
   useEffect(() => {
     const take = async () => {
-      const { prefs } = useSettings.getState();
+      // A link that started the app comes before the settings (default color, open group) load.
+      await new Promise<void>((resolve) => {
+        if (useSettings.getState().loaded) {
+          resolve();
 
-      for (const text of await invoke<string[]>("take_shared_text")) {
+          return;
+        }
+
+        const stop = useSettings.subscribe((s) => {
+          if (s.loaded) {
+            stop();
+
+            resolve();
+          }
+        });
+      });
+
+      const { prefs, device } = useSettings.getState();
+
+      for (const request of Incoming.array().parse(await invoke("take_incoming"))) {
+        if (request.kind === "open") {
+          setEditing(request.id);
+
+          continue;
+        }
+
         const id = await createNote({
           color: prefs.noteColor,
           font_family: prefs.noteFontFamily,
           font_size: prefs.noteFontSize,
-          group_id: null,
-          ...fromText(text),
+          group_id: request.kind === "new" ? device.visibleGroup : null,
+          ...(request.kind === "text" && fromText(request.text)),
         });
 
         setEditing(id);
@@ -265,10 +289,36 @@ export default function MobileApp() {
 
     void take();
 
-    const unlisten = listen("share:text", () => void take());
+    const unlisten = listen("share:incoming", () => void take());
 
     return () => void unlisten.then((f) => f());
   }, []);
+
+  const loaded = useSettings((s) => s.loaded);
+
+  // The home-screen widget shows the group open here (NotesWidget.kt), so remember it as
+  // visibleGroup, and open it again when the app starts. Ungrouped counts as all notes.
+  useEffect(
+    () =>
+      useSettings.subscribe((s, prev) => {
+        if (s.loaded && !prev.loaded && s.device.visibleGroup !== null) {
+          setScreen({ kind: "notes", group: s.device.visibleGroup });
+        }
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!loaded || screen.kind !== "notes") {
+      return;
+    }
+
+    const group = typeof screen.group === "string" ? screen.group : null;
+
+    if (group !== useSettings.getState().device.visibleGroup) {
+      void saveDevice({ visibleGroup: group });
+    }
+  }, [loaded, screen]);
 
   const atHome = screen.kind === "notes" && screen.group === undefined;
 
@@ -443,6 +493,13 @@ export default function MobileApp() {
 }
 
 const TapExtra = z.object({ noteId: z.string() });
+
+/** A request from a link into the app (src-tauri/src/share.rs). */
+const Incoming = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("text"), text: z.string() }),
+  z.object({ kind: z.literal("new") }),
+  z.object({ kind: z.literal("open"), id: z.string() }),
+]);
 
 /** Answered (or put off) once per app start, so it doesn't come back on every change. */
 let promptDone = false;

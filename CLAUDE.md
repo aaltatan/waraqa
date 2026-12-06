@@ -112,7 +112,7 @@ waraqa/
 - Duplicate note, note templates, export/import (JSON full backup, Markdown/TXT per note), print.
 - Dark mode (note colors get dark variants), snap notes to screen edges and to each other.
 - Markdown-style input rules in the editor (`- `, `[] `, `# `, `**bold**`).
-- Later backlog: images/attachments, Android home-screen widget (needs native Kotlin), word count. Done: Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`).
+- Later backlog: images/attachments, word count. Done: Android home-screen widget (swipeable stack of the open group's notes with a + button: `NotesWidget.kt` + `NotesWidgetService.kt` read `notes.db` read-only; taps are `com.waraqa.app://note?id=` and `://new` deep links, `share.rs`), Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`).
 
 ### 4.3 Arabic / RTL rules
 - Every block node gets `dir="auto"`, so each paragraph takes its direction from its first strong character (use TipTap's text-direction support, or a small extension that adds the attribute).
@@ -262,4 +262,3 @@ cd src-tauri && cargo clippy && cargo test
 - Bring OneDrive back as a second provider (its transport is in Git history)?
 - When to add Google Drive as a second storage provider.
 - Whether to ship images/attachments (would need file storage plus encrypted blobs).
-- Android home-screen widget (native Kotlin plugin) priority.

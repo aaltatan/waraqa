@@ -30,6 +30,16 @@ class MainActivity : TauriActivity() {
     super.onNewIntent(shareAsDeepLink(intent))
   }
 
+  override fun onStop() {
+    super.onStop()
+
+    // Leaving the app: show its edits on the home-screen widget. Again a moment later, since the
+    // page may still be saving the last keystrokes.
+    NotesWidget.refresh(this)
+
+    window.decorView.postDelayed({ NotesWidget.refresh(this) }, 2000)
+  }
+
   /**
    * "Share → Waraqa" from another app arrives as ACTION_SEND, but the deep-link plugin only passes
    * on VIEW links: turn it into com.waraqa.app://share?text=… (handled in share.rs).

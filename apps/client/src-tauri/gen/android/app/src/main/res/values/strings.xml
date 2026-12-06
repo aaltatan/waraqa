@@ -1,4 +1,7 @@
 <resources>
     <string name="app_name">"Waraqa"</string>
     <string name="main_activity_title">"Waraqa"</string>
+    <string name="widget_description">Swipe through the notes of the group open in the app</string>
+    <string name="widget_empty">No notes here yet. Tap + to add one.</string>
+    <string name="widget_new_note">New note</string>
 </resources>
