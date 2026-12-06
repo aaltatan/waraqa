@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Icon, type IconName } from "./Icon";
+import { isMobile } from "./platform";
 
 export type MenuItem = {
   label: string;
@@ -91,7 +92,8 @@ function ContextMenu(props: Menu & { onClose: () => void }) {
           key={item.label}
           type="button"
           role="menuitem"
-          className={`flex w-full items-center gap-2 px-3 py-1.5 text-start hover:bg-gray-100 focus:bg-gray-100 focus:outline-none ${item.danger ? "text-red-700" : ""}`}
+          // Finger-sized rows on Android (touch and hold opens this menu there).
+          className={`flex w-full items-center gap-2 text-start ${isMobile ? "min-h-12 px-4 text-base" : "px-3 py-1.5"} hover:bg-gray-100 focus:bg-gray-100 focus:outline-none ${item.danger ? "text-red-700" : ""}`}
           onClick={() => {
             onClose();
 

@@ -20,6 +20,7 @@ import {
 } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
+import { useCardMenu } from "../../features/notes/useCardMenu";
 import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
@@ -445,11 +446,21 @@ export default function MobileApp() {
         )}
 
         {screen.kind === "trash" && (
-          <Cards notes={trashed} empty={<Empty icon="trash" text={t("manager.trashEmpty")} />} {...cards} trash />
+          <Cards
+            notes={trashed}
+            empty={<Empty icon="trash" text={t("manager.trashEmpty")} />}
+            {...cards}
+            mode="trash"
+          />
         )}
 
         {screen.kind === "archive" && (
-          <Cards notes={list.apply(archived)} empty={empty(t("manager.archiveEmpty"), "archive")} {...cards} />
+          <Cards
+            notes={list.apply(archived)}
+            empty={empty(t("manager.archiveEmpty"), "archive")}
+            {...cards}
+            mode="archive"
+          />
         )}
 
         {screen.kind === "notes" && (
@@ -741,101 +752,118 @@ function Drawer(props: {
   );
 }
 
-/** Masonry of colored cards: tap opens the note; in the trash, restore or delete instead. */
+/**
+ * Masonry of colored cards: tap opens the note; in the trash, restore or delete instead. Touch and
+ * hold opens the same card menu as a right-click in the desktop Notes Manager.
+ */
 function Cards({
   notes,
   empty,
   tags,
   noteTags,
-  trash = false,
+  mode = "notes",
   onOpen,
 }: {
   notes: Note[];
   empty: ReactNode;
   tags: Tag[];
   noteTags: Map<string, string[]>;
-  trash?: boolean;
+  mode?: "notes" | "archive" | "trash";
   onOpen: (id: string) => void;
 }) {
   const dark = useSettings((s) => s.dark);
 
   const t = useT();
 
+  const trash = mode === "trash";
+
+  // Android's WebView turns a touch and hold into a contextmenu event.
+  const menu = useCardMenu(mode, {
+    open: onOpen,
+    archive: async (id) => void (await updateNote(id, { archived_at: Date.now() })),
+    trash: async (id) => void (await updateNote(id, { trashed_at: Date.now() })),
+  });
+
   if (notes.length === 0) {
     return empty;
   }
 
   return (
-    <ul className="columns-2 gap-3 pb-20">
-      {notes.map((note) => {
-        const background = colorHex(note.color, dark);
+    <>
+      <ul className="columns-2 gap-3 pb-20">
+        {notes.map((note) => {
+          const background = colorHex(note.color, dark);
 
-        return (
-          <li
-            key={note.id}
-            className="mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10"
-            style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
-          >
-            <button
-              type="button"
-              disabled={trash}
-              onClick={() => onOpen(note.id)}
-              className="block w-full p-3 text-start enabled:active:bg-black/5"
+          return (
+            <li
+              key={note.id}
+              onContextMenu={(e) => menu.open(e, note)}
+              className="mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10 select-none"
+              style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
-              <span className="flex items-center gap-1">
-                {note.pinned === 1 && (
-                  <span title={t("note.pinned")} aria-label={t("note.pinned")}>
-                    <Icon name="pin" className="size-4 shrink-0" />
+              <button
+                type="button"
+                disabled={trash}
+                onClick={() => onOpen(note.id)}
+                className="block w-full p-3 text-start enabled:active:bg-black/5"
+              >
+                <span className="flex items-center gap-1">
+                  {note.pinned === 1 && (
+                    <span title={t("note.pinned")} aria-label={t("note.pinned")}>
+                      <Icon name="pin" className="size-4 shrink-0" />
+                    </span>
+                  )}
+
+                  <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
+                    {note.title || t("note.untitled")}
                   </span>
-                )}
 
-                <span dir="auto" className="min-w-0 flex-1 truncate font-semibold">
-                  {note.title || t("note.untitled")}
+                  <TaskBadge content={note.content} />
                 </span>
 
-                <TaskBadge content={note.content} />
-              </span>
+                {previewLines(note.content_text).map((line, i) => (
+                  <span key={i} dir="auto" className="mt-0.5 block truncate text-sm opacity-80">
+                    {line}
+                  </span>
+                ))}
 
-              {previewLines(note.content_text).map((line, i) => (
-                <span key={i} dir="auto" className="mt-0.5 block truncate text-sm opacity-80">
-                  {line}
+                <span className="mt-1 block">
+                  <TagChips ids={noteTags.get(note.id)} tags={tags} />
                 </span>
-              ))}
+              </button>
 
-              <span className="mt-1 block">
-                <TagChips ids={noteTags.get(note.id)} tags={tags} />
-              </span>
-            </button>
+              {trash && (
+                <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
+                    onClick={() => void updateNote(note.id, { trashed_at: null })}
+                  >
+                    <Icon name="restore" className="size-4" />
 
-            {trash && (
-              <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
-                  onClick={() => void updateNote(note.id, { trashed_at: null })}
-                >
-                  <Icon name="restore" className="size-4" />
+                    {t("manager.restore")}
+                  </button>
 
-                  {t("manager.restore")}
-                </button>
+                  <ConfirmButton
+                    className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
+                    title={t("confirm.deleteNote.title")}
+                    message={t("confirm.deleteNote.message")}
+                    action={t("manager.deleteForever")}
+                    onConfirm={() => void deleteNoteForever(note.id)}
+                  >
+                    <Icon name="trash" className="size-4" />
 
-                <ConfirmButton
-                  className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
-                  title={t("confirm.deleteNote.title")}
-                  message={t("confirm.deleteNote.message")}
-                  action={t("manager.deleteForever")}
-                  onConfirm={() => void deleteNoteForever(note.id)}
-                >
-                  <Icon name="trash" className="size-4" />
+                    {t("manager.deleteForever")}
+                  </ConfirmButton>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
-                  {t("manager.deleteForever")}
-                </ConfirmButton>
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+      {menu.element}
+    </>
   );
 }
 

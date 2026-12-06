@@ -2,16 +2,9 @@ import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { archiveNote, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import {
-  deleteNoteForever,
-  duplicateNote,
-  emptyTrash,
-  listNotes,
-  previewLines,
-  updateNote,
-  type Note,
-} from "../../features/notes/notes";
+import { emptyTrash, listNotes, previewLines, updateNote, type Note } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
+import { useCardMenu } from "../../features/notes/useCardMenu";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { isFiltered } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
@@ -384,7 +377,12 @@ export default function Manager() {
               )}
             </header>
 
-            <NoteGrid notes={trashed} empty={<Empty icon="trash" text={t("manager.trashEmpty")} />} {...cards} mode="trash" />
+            <NoteGrid
+              notes={trashed}
+              empty={<Empty icon="trash" text={t("manager.trashEmpty")} />}
+              {...cards}
+              mode="trash"
+            />
           </>
         )}
 
@@ -503,58 +501,7 @@ function NoteGrid({
 
   const dark = useSettings((s) => s.dark);
 
-  const menu = useContextMenu();
-
-  const confirm = useConfirm();
-
-  const askDeleteForever = (note: Note) =>
-    confirm.ask({
-      title: t("confirm.deleteNote.title"),
-      message: t("confirm.deleteNote.message"),
-      action: t("manager.deleteForever"),
-      onConfirm: () => void deleteNoteForever(note.id),
-    });
-
-  const trashItem = (note: Note): MenuItem => ({
-    label: t("note.trash"),
-    icon: "trash",
-    danger: true,
-    onSelect: () =>
-      confirm.ask({
-        title: t("confirm.trashNote.title"),
-        message: t("confirm.trashNote.message"),
-        action: t("note.trash"),
-        onConfirm: () => void trashNote(note.id),
-      }),
-  });
-
-  // The right-click menu of a card: what can be done to a note without opening it.
-  const cardMenu = (note: Note): MenuItem[] =>
-    trash
-      ? [
-          { label: t("manager.restore"), icon: "restore", onSelect: () => void updateNote(note.id, { trashed_at: null }) },
-          { label: t("manager.deleteForever"), icon: "trash", danger: true, onSelect: () => askDeleteForever(note) },
-        ]
-      : mode === "archive"
-        ? [
-            {
-              label: t("note.unarchive"),
-              icon: "restore",
-              onSelect: () => void updateNote(note.id, { archived_at: null }),
-            },
-            trashItem(note),
-          ]
-        : [
-            { label: t("manager.open"), icon: "open", onSelect: () => void openNote(note.id) },
-            {
-              label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
-              icon: "pin",
-              onSelect: () => void updateNote(note.id, { pinned: note.pinned === 1 ? 0 : 1 }),
-            },
-            { label: t("note.duplicate"), icon: "copy", onSelect: () => void duplicateNote(note) },
-            { label: t("note.archive"), icon: "archive", onSelect: () => void archiveNote(note.id) },
-            trashItem(note),
-          ];
+  const menu = useCardMenu(mode, { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote });
 
   if (notes.length === 0) {
     return empty;
@@ -577,7 +524,7 @@ function NoteGrid({
               key={note.id}
               // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
               draggable={mode === "notes"}
-              onContextMenu={(e) => menu.open(e, cardMenu(note))}
+              onContextMenu={(e) => menu.open(e, note)}
               onDragStart={(e) => {
                 e.dataTransfer.setData(NOTE_DRAG, note.id);
 
@@ -651,7 +598,7 @@ function NoteGrid({
                       className={cardButton}
                       title={t("manager.deleteForever")}
                       aria-label={t("manager.deleteForever")}
-                      onClick={() => askDeleteForever(note)}
+                      onClick={() => menu.askDeleteForever(note)}
                     >
                       <Icon name="trash" className="size-4" />
                     </button>
@@ -676,8 +623,6 @@ function NoteGrid({
       </ul>
 
       {menu.element}
-
-      {confirm.element}
     </>
   );
 }
