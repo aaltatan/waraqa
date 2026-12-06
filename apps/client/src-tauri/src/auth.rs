@@ -179,7 +179,11 @@ async fn redeem(form: &[(&str, &str)]) -> Result<TokenReply, String> {
     #[cfg(desktop)]
     form.push(("client_secret", CLIENT_SECRET));
 
-    let res = Client::new()
+    // Without a timeout a stalled connection would hold the token lock, and every sync, forever.
+    let res = Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?
         .post(TOKEN)
         .form(&form)
         .send()

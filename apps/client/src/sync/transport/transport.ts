@@ -23,6 +23,22 @@ export class RetryLater extends Error {
   }
 }
 
+/** Storage couldn't be reached (no network, DNS, dropped connection); `cause` has the details for the log. */
+export class Offline extends Error {
+  constructor(cause: unknown) {
+    super("offline", { cause });
+  }
+}
+
+const POLL_MS = 30_000;
+
+const MAX_BACKOFF_MS = 5 * 60_000;
+
+/** How long to wait after the `failures`-th failed round in a row: Drive's Retry-After, else exponential, at most 5 min. */
+export function nextDelay(e: unknown, failures: number): number {
+  return Math.min(e instanceof RetryLater ? e.seconds * 1000 : POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+}
+
 /** In-memory storage, for tests. */
 export function memoryTransport(files = new Map<string, string>()): Transport & { files: Map<string, string> } {
   const children = (folder: string) =>

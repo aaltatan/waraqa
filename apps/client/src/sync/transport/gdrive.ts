@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RetryLater, type Transport } from "./transport";
+import { Offline, RetryLater, type Transport } from "./transport";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 
@@ -16,6 +16,10 @@ const Created = z.object({ id: z.string() });
 const SIMPLE_MAX_BYTES = 4_000_000;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+const TIMEOUT_MS = 60_000;
+
+const RETRY_MS = 1_000;
 
 export type GoogleDriveOptions = {
   fetch: typeof globalThis.fetch;
@@ -35,10 +39,35 @@ const quote = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'
  */
 export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOptions): Transport {
   async function call(url: string, init: RequestInit = {}, retried = false): Promise<Response> {
-    const res = await fetch(url, {
-      ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${await token(retried)}` },
-    });
+    const authorization = `Bearer ${await token(retried)}`;
+
+    // Gives up on a stalled connection, or the sync loop would wait forever. The timer is left to run
+    // so it also covers reading the body; aborting a finished request does nothing.
+    // shortcut: one limit for every call; give big snapshot uploads their own if slow links hit it.
+    const timeout = new AbortController();
+
+    setTimeout(() => timeout.abort(new Error("Google Drive did not answer in time")), TIMEOUT_MS);
+
+    const send = () =>
+      fetch(url, { ...init, signal: timeout.signal, headers: { ...init.headers, Authorization: authorization } });
+
+    let res: Response;
+
+    try {
+      res = await send().catch(async (e: unknown) => {
+        // Phones drop connections often (waking up, switching Wi-Fi/mobile): try reads once more. Uploads
+        // aren't repeated here, as the first one may have landed.
+        if (timeout.signal.aborted || !["GET", "DELETE", undefined].includes(init.method)) {
+          throw e;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+
+        return send();
+      });
+    } catch (e) {
+      throw timeout.signal.aborted ? e : new Offline(e);
+    }
 
     const date = res.headers.get("Date");
 

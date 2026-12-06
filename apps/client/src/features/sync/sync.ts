@@ -7,7 +7,7 @@ import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
 import type { DeviceStatus } from "../../sync/files";
-import { RetryLater } from "../../sync/transport/transport";
+import { nextDelay, Offline } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
 import { deviceId, newestHlc, sqliteStore } from "./store";
@@ -31,8 +31,6 @@ export const useSyncStatus = create<SyncStatus>(() => ({
 }));
 
 const POLL_MS = 30_000;
-
-const MAX_BACKOFF_MS = 5 * 60_000;
 
 /** Local edits are collected for this long before uploading. */
 const PUSH_DELAY_MS = 1_500;
@@ -98,12 +96,12 @@ async function run() {
 
     failures++;
 
-    // Offline or failing: back off to at most 5 minutes; Drive's Retry-After always wins.
-    next = e instanceof RetryLater ? e.seconds * 1000 : Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+    // Offline or failing: back off to at most 5 minutes.
+    next = nextDelay(e, failures);
 
     useSyncStatus.setState({ state: "error", error: message });
 
-    void logError(`Sync failed: ${message}`);
+    void logError(`Sync failed: ${e instanceof Offline ? String(e.cause) : message}`);
   }
 
   running = false;
@@ -161,6 +159,8 @@ export async function encryptionChanged() {
 
 export function stop() {
   clearTimeout(timer);
+
+  failures = 0;
 
   engine = null;
 

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { googleDriveTransport } from "./gdrive";
-import { RetryLater } from "./transport";
+import { nextDelay, Offline, RetryLater } from "./transport";
 
 /** Just enough of the Drive v3 API for the transport: files by id, names may repeat. */
 function fakeDrive() {
@@ -10,7 +10,7 @@ function fakeDrive() {
 
   const sessions = new Map<string, { name: string } | { id: string }>();
 
-  const state = { calls: [] as string[], expireOnce: false, throttle: false };
+  const state = { calls: [] as string[], expireOnce: false, throttle: false, hang: false, drops: 0, dropWrites: false };
 
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), { status, headers: { Date: new Date().toUTCString() } });
@@ -23,6 +23,20 @@ function fakeDrive() {
     const auth = new Headers(init.headers).get("Authorization");
 
     state.calls.push(`${method} ${url.pathname}`);
+
+    // A connection that never answers: only the caller's abort signal ends it.
+    if (state.hang) {
+      return new Promise<Response>((_, reject) =>
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error)),
+      );
+    }
+
+    // The next `drops` requests fail like a lost network does in Tauri's fetch.
+    if (state.drops > 0 || (state.dropWrites && method !== "GET")) {
+      state.drops = Math.max(0, state.drops - 1);
+
+      throw new Error(`error sending request for url (${url.href})`);
+    }
 
     if (state.throttle) {
       return new Response("", { status: 429, headers: { "Retry-After": "7" } });
@@ -45,7 +59,9 @@ function fakeDrive() {
 
       return new Response(null, {
         status: 200,
-        headers: { Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${session}` },
+        headers: {
+          Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${session}`,
+        },
       });
     }
 
@@ -58,7 +74,10 @@ function fakeDrive() {
 
       const fileId = "id" in target ? target.id : `f${++next}`;
 
-      files.set(fileId, { name: "id" in target ? (files.get(fileId)?.name ?? "") : target.name, body: String(init.body) });
+      files.set(fileId, {
+        name: "id" in target ? (files.get(fileId)?.name ?? "") : target.name,
+        body: String(init.body),
+      });
 
       return json({ id: fileId });
     }
@@ -216,5 +235,87 @@ describe("googleDriveTransport", () => {
     drive.state.throttle = true;
 
     await expect(transport.read("a.json")).rejects.toEqual(new RetryLater(7));
+  });
+
+  it("tries a read again once after a dropped connection", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { drive, transport } = setup();
+
+      drive.state.drops = 1;
+
+      const list = transport.list("log");
+
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(await list).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a lost network as Offline, without the request URL", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { drive, transport } = setup();
+
+      drive.state.drops = 2;
+
+      const list = transport.list("log");
+
+      const failed = expect(list).rejects.toBeInstanceOf(Offline);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      await failed;
+
+      await expect(list).rejects.toThrow(/^offline$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't repeat an upload whose connection dropped", async () => {
+    const { drive, transport } = setup();
+
+    drive.state.dropWrites = true;
+
+    await expect(transport.create("log/dev1/0000000001.json", "{}")).rejects.toBeInstanceOf(Offline);
+
+    expect(drive.state.calls.filter((c) => !c.startsWith("GET")).length).toBe(1);
+  });
+
+  it("gives up on a connection that never answers", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { drive, transport } = setup();
+
+      drive.state.hang = true;
+
+      const read = transport.read("a.json");
+
+      const failed = expect(read).rejects.toThrow("did not answer in time");
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("nextDelay", () => {
+  it("backs off exponentially to 5 minutes and caps a long Retry-After too", () => {
+    expect([1, 2, 3, 4, 5].map((failures) => nextDelay(new Error("offline"), failures) / 1000)).toEqual([
+      60, 120, 240, 300, 300,
+    ]);
+
+    expect(nextDelay(new RetryLater(7), 1)).toBe(7000);
+
+    expect(nextDelay(new RetryLater(3600), 1)).toBe(300_000);
   });
 });
