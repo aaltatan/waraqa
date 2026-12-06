@@ -171,7 +171,11 @@ in any order** changes arrive, applied once or many times.
 ## 8. Clock skew
 
 The HLC (CLAUDE.md §6.3) keeps ordering correct when device clocks differ. Drive API responses carry
-a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning.
+a `Date` header; if it differs from the device clock by more than 2 minutes, show a warning, and
+new stamps use Google's time instead of the device's. Otherwise a device whose clock is far
+ahead would win every merge until real time caught up. Stamps are never capped when they
+arrive: a device that already stored a far-future stamp must keep stamping above it, or its
+later changes would lose to its own older ones.
 
 ## 9. Other storage providers
 

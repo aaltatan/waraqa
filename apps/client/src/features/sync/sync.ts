@@ -123,7 +123,12 @@ export async function startSync() {
 
   const id = await deviceId();
 
-  const clock = createClock(id);
+  // Google's time minus this device's, once it's more than 2 minutes off (the Date header is only
+  // accurate to a second or so). Stamps then use Google's time: a device whose clock is a year ahead
+  // would otherwise win every merge, and push every other device's clock ahead too.
+  let skew = 0;
+
+  const clock = createClock(id, () => Date.now() + skew);
 
   const newest = await newestHlc();
 
@@ -135,7 +140,13 @@ export async function startSync() {
     transport: googleDriveTransport({
       fetch,
       token: accessToken,
-      onSkew: (ms) => useSyncStatus.setState({ clockOff: Math.abs(ms) > 2 * 60_000 }),
+      onSkew: (ms) => {
+        const off = Math.abs(ms) > 2 * 60_000;
+
+        skew = off ? ms : 0;
+
+        useSyncStatus.setState({ clockOff: off });
+      },
     }),
     store: sqliteStore,
     cipher: rustCipher,
