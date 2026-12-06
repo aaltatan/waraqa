@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Main window, Windows only: global hotkeys, start with Windows, read the clipboard (quick capture)",
+  "description": "Main window, Windows only: global hotkeys, start with Windows, read the clipboard (quick capture), copy Windows Sticky Notes' database to import it",
   "platforms": [
     "windows",
     "macOS",
@@ -16,6 +16,22 @@
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
-    "clipboard-manager:allow-read-text"
+    "clipboard-manager:allow-read-text",
+    "fs:allow-exists",
+    "fs:allow-copy-file",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        {
+          "path": "$LOCALDATA/Packages/Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe/LocalState/plum.sqlite*"
+        },
+        {
+          "path": "$APPCONFIG/import"
+        },
+        {
+          "path": "$APPCONFIG/import/**"
+        }
+      ]
+    }
   ]
 }

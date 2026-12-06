@@ -74,6 +74,15 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   settings stay as they are). Waraqa also makes a backup by itself once a day and keeps the last
   7 (Settings → Backup shows when and where; untick **Back up automatically** to stop it). To
   restore one, use **Import backup…** and pick it from that folder.
+- **Bring notes from another app** (Settings → Backup). The notes are added as new notes in the
+  Notes Manager (not opened on the desktop); importing the same notes again adds nothing.
+  - **Google Keep:** at [takeout.google.com](https://takeout.google.com) choose only **Keep**,
+    download and unzip it, then press **Google Keep…** and select all the `.json` files in the
+    `Takeout/Keep` folder (`Ctrl+A`). Title, text, checklists, color, pinned, archived and labels
+    (as tags) come along; notes in Keep's trash and pictures don't.
+  - **Windows Sticky Notes** (Windows only): press the button; Waraqa reads the notes of the
+    Sticky Notes app built into Windows on this computer. Text and color come along; formatting
+    such as bold doesn't.
 - **Version history:** note menu → **Version history** lists earlier versions of the text (one
   is kept when you start editing after a pause, at most every 10 minutes, and for edits that
   arrive from your other devices). **Restore** brings one back; the text it replaces is kept
