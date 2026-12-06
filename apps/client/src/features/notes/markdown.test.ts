@@ -8,6 +8,12 @@ const p = (...content: object[]) => ({ type: "paragraph", content });
 const doc = (...content: object[]) => JSON.stringify({ type: "doc", content });
 
 describe("toMarkdown", () => {
+  it("keeps a code block's language", () => {
+    const code = (language: string | null) => ({ type: "codeBlock", attrs: { language }, content: [text("a = 1")] });
+
+    expect(toMarkdown(doc(code("python"), code(null)))).toBe("```python\na = 1\n```\n\n```\na = 1\n```\n");
+  });
+
   it("writes headings, marks, links and paragraphs", () => {
     const link = { type: "text", text: "site", marks: [{ type: "link", attrs: { href: "https://example.com" } }] };
 

@@ -5,7 +5,15 @@ describe("parseContent", () => {
   it("drops empty text nodes, which the editor refuses to load", () => {
     const doc = {
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "a" }, { type: "text", text: "" }] }],
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "a" },
+            { type: "text", text: "" },
+          ],
+        },
+      ],
     };
 
     expect(parseContent(JSON.stringify(doc))).toEqual({

@@ -28,6 +28,8 @@ export const Prefs = z.object({
   noteColor: z.string().catch("yellow"),
   noteFontFamily: z.string().catch("JetBrains Mono"),
   noteFontSize: z.number().catch(14),
+  /** Rounded corners on desktop note windows. */
+  roundedNotes: z.boolean().catch(true),
   // shortcut: one synced field for the whole list, so templates added on two devices at the same
   // time keep only one device's list; give templates their own entity if that starts to matter.
   templates: z.array(Template).catch([]),

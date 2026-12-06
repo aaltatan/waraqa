@@ -35,8 +35,11 @@ export function SettingsView() {
   }
 
   return (
-    <div className="max-w-xl space-y-8">
+    // Sections are set apart here, once, so each section file only says what it holds.
+    <div className="max-w-xl [&>section]:space-y-3 [&>section+section]:border-t [&>section+section]:border-gray-200 [&>section+section]:pt-6 [&>section]:pb-6 [&>section>h2]:text-base [&>section>h2]:font-semibold">
       <section className="space-y-3">
+        <h2 className="font-semibold">{t("settings.general")}</h2>
+
         <label className="flex items-center gap-3">
           <span className="w-32">{t("settings.language")}</span>
 
@@ -66,6 +69,18 @@ export function SettingsView() {
             <option value="dark">{t("settings.themeDark")}</option>
           </select>
         </label>
+
+        {!isMobile && (
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={prefs.roundedNotes}
+              onChange={(e) => void savePrefs({ roundedNotes: e.target.checked })}
+            />
+
+            {t("settings.roundedNotes")}
+          </label>
+        )}
       </section>
 
       <section className="space-y-3">

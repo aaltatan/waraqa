@@ -69,7 +69,7 @@ pub fn run() {
             #[cfg(desktop)]
             windows::hide_notes,
             #[cfg(desktop)]
-            windows::any_note_shown,
+            windows::note_focused,
             #[cfg(desktop)]
             windows::bring_notes_to_front,
             #[cfg(desktop)]

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../notes/notes";
-import { filterNotes, ftsQuery, NO_FILTERS, sortNotes } from "./filter";
+import { filterNotes, ftsQuery, isFiltered, NO_FILTERS, sortNotes } from "./filter";
+
+describe("isFiltered", () => {
+  it("treats a search typed and then cleared as no filter", () => {
+    expect(isFiltered({ ...NO_FILTERS, query: "  " })).toBe(false);
+
+    expect(isFiltered({ ...NO_FILTERS, query: "milk" })).toBe(true);
+
+    expect(isFiltered({ ...NO_FILTERS, color: "blue" })).toBe(true);
+  });
+});
 
 const note = (id: string, extra: Partial<Note> = {}): Note => ({
   id,

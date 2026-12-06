@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { onChange } from "../../lib/events";
-import { previewLines, titleFromText, updateNote } from "../notes/notes";
+import { previewLines, updateNote } from "../notes/notes";
 import { useSettings, useT } from "../settings/settings";
 import { keepVersion, listVersions, type Version } from "./history";
 import { Icon } from "../../lib/Icon";
@@ -33,11 +33,7 @@ export function HistoryList({ noteId, onRestored }: { noteId: string; onRestored
     // The current body becomes a version too, so a restore can be undone.
     await keepVersion(noteId, v.content, true);
 
-    await updateNote(noteId, {
-      content: v.content,
-      content_text: v.content_text,
-      title: titleFromText(v.content_text),
-    });
+    await updateNote(noteId, { content: v.content, content_text: v.content_text });
 
     onRestored();
   }
@@ -77,11 +73,13 @@ export function HistoryList({ noteId, onRestored }: { noteId: string; onRestored
                 </button>
               </div>
 
-              {[titleFromText(v.content_text), ...previewLines(v.content_text).slice(0, 2)].map((line, i) => (
-                <span key={i} dir="auto" className="block truncate opacity-80">
-                  {line}
-                </span>
-              ))}
+              {previewLines(v.content_text)
+                .slice(0, 3)
+                .map((line, i) => (
+                  <span key={i} dir="auto" className="block truncate opacity-80">
+                    {line}
+                  </span>
+                ))}
             </li>
           ))}
         </ul>

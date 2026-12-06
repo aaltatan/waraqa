@@ -64,11 +64,11 @@ export function hideAll() {
 }
 
 /**
- * The show/hide-all hotkey: hides the notes on the desktop, or brings them back. When no note was
- * on the desktop, it shows every note (in the shown group).
+ * The show/hide-all hotkey: hides the notes when one of them has focus, otherwise brings them to the
+ * front (covered or hidden). When no note was on the desktop, it shows every note (in the shown group).
  */
 export async function toggleAll() {
-  if (await invoke<boolean>("any_note_shown")) {
+  if (await invoke<boolean>("note_focused")) {
     await hideAll();
 
     return;

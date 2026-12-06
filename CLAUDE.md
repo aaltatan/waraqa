@@ -28,7 +28,7 @@
 |---|---|
 | Client shell | **Tauri 2** (Rust), targets: Windows + Android |
 | Client UI | **React + TypeScript (strict) + Vite + Tailwind CSS** |
-| Editor | **TipTap** (ProseMirror): StarterKit, TaskList/TaskItem, Underline, TextStyle, Color, Highlight, FontFamily, Link, Placeholder, Table (TableKit) |
+| Editor | **TipTap** (ProseMirror): StarterKit, TaskList/TaskItem, Underline, TextStyle, Color, Highlight, FontFamily, Link, Placeholder, Table (TableKit), CodeBlockLowlight + `lowlight` (code syntax colors) |
 | Client storage | **SQLite** via `tauri-plugin-sql` (migrations defined in Rust), FTS5 for search |
 | Client state | Zustand (UI state) + repository layer over SQLite (source of truth) |
 | Validation | **Zod** schemas for every synced payload |

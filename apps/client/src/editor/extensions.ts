@@ -1,16 +1,24 @@
+import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import Highlight from "@tiptap/extension-highlight";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
+import { Extension } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { common, createLowlight } from "lowlight";
+import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
+import { MultiCursor } from "./multiCursor";
+import { VscodeKeys } from "./vscodeKeys";
 
 /** Editor setup shared by every note. Paragraph direction comes from the editor's `textDirection: "auto"`. */
 export function noteExtensions(placeholder: () => string) {
   return [
     // shortcut: links aren't opened on click (the webview would navigate away); opening them in the browser needs the opener plugin.
-    StarterKit.configure({ link: { openOnClick: false } }),
+    StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
+    // ```js + Enter (or just ```) makes a code block; with no language the code is auto-detected.
+    CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
     TaskList,
     TaskItem.configure({ nested: true }),
     TextStyle,
@@ -19,5 +27,44 @@ export function noteExtensions(placeholder: () => string) {
     Placeholder.configure({ placeholder }),
     TableKit.configure({ table: { resizable: false } }),
     GridTable,
+    TabIndent,
+    VscodeKeys,
+    MultiCursor,
+    FindHighlight,
   ];
 }
+
+/**
+ * Tab inserts a tab character instead of leaving the editor; Shift+Tab removes one. Lowest priority,
+ * so lists (indent / outdent the item) and tables (next / previous cell) handle them first.
+ */
+const TabIndent = Extension.create({
+  name: "tabIndent",
+  priority: 0,
+  addKeyboardShortcuts() {
+    return {
+      Tab: () => this.editor.commands.insertContent({ type: "text", text: "\t" }),
+      "Shift-Tab": () =>
+        this.editor.commands.command(({ state, tr, dispatch }) => {
+          const { $from, empty } = state.selection;
+
+          // The tab just before the cursor, else the one at the start of the line.
+          const before = empty && $from.parentOffset > 0 ? $from.pos - 1 : null;
+
+          const at =
+            before !== null && state.doc.textBetween(before, $from.pos) === "\t"
+              ? before
+              : $from.parent.textContent.startsWith("\t")
+                ? $from.start()
+                : null;
+
+          if (at !== null && dispatch) {
+            tr.delete(at, at + 1);
+          }
+
+          // Handled either way, so focus stays in the note.
+          return true;
+        }),
+    };
+  },
+});

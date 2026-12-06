@@ -1,7 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Icon, type IconName } from "./Icon";
 
-export type MenuItem = { label: string; icon: IconName; danger?: boolean; onSelect: () => void };
+export type MenuItem = {
+  label: string;
+  icon: IconName;
+  danger?: boolean;
+  /** Shown at the end of the row, e.g. "Ctrl+D" (the caller handles the key itself). */
+  shortcut?: string;
+  onSelect: () => void;
+};
 
 type Menu = { x: number; y: number; items: MenuItem[] };
 
@@ -76,7 +83,7 @@ function ContextMenu(props: Menu & { onClose: () => void }) {
       role="menu"
       // Mouse coordinates are physical, so this uses left/top rather than logical start/end.
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-50 min-w-40 rounded-md bg-white py-1 text-sm text-gray-900 shadow-lg ring-1 ring-black/10"
+      className="fixed z-50 max-h-screen min-w-40 overflow-y-auto rounded-md bg-white py-1 text-sm text-gray-900 shadow-lg ring-1 ring-black/10"
       onContextMenu={(e) => e.preventDefault()}
     >
       {props.items.map((item) => (
@@ -93,7 +100,13 @@ function ContextMenu(props: Menu & { onClose: () => void }) {
         >
           <Icon name={item.icon} />
 
-          {item.label}
+          <span className="flex-1">{item.label}</span>
+
+          {item.shortcut && (
+            <span dir="ltr" className="ps-4 text-xs text-gray-500">
+              {item.shortcut}
+            </span>
+          )}
         </button>
       ))}
     </div>

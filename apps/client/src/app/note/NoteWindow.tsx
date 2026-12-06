@@ -1,17 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent } from "@tiptap/react";
+import { FindBar } from "../../editor/FindBar";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import { archiveNote, openNote, trashNote } from "../../features/desktop/desktop";
+import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import { getNote, type Note } from "../../features/notes/notes";
+import { exportNote } from "../../features/notes/markdown";
+import { duplicateNote, getNote, updateNote, type Note } from "../../features/notes/notes";
+import { RenameDialog } from "../../features/notes/RenameDialog";
+import { saveAsTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
+import { Menu, MenuItem as NativeMenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
+import type { MenuItem } from "../../lib/ContextMenu";
 import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
 import { NoteMenu } from "./NoteMenu";
@@ -64,6 +71,10 @@ function NoteView({ note }: { note: Note }) {
 
   const dark = useSettings((s) => s.dark);
 
+  const rounded = useSettings((s) => s.prefs.roundedNotes);
+
+  const [renaming, setRenaming] = useState(false);
+
   const rolled = useRef(false);
 
   const expanded = useRef<PhysicalSize | null>(null);
@@ -79,6 +90,9 @@ function NoteView({ note }: { note: Note }) {
   const [focused, setFocused] = useState(document.hasFocus());
 
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // The find bar: null when closed; `at` changes on every Ctrl+F / Ctrl+H so the box takes focus again.
+  const [find, setFind] = useState<{ replace: boolean; at: number } | null>(null);
 
   const [reminder, setReminder] = useState<Reminder | null>(null);
 
@@ -221,6 +235,145 @@ function NoteView({ note }: { note: Note }) {
     await win.close();
   }
 
+  const exportAs = (kind: "md" | "txt") => void exportNote(note, kind).catch((e: unknown) => window.alert(String(e)));
+
+  // The note's commands: in the title bar's context menu (and the menu button), and as keyboard shortcuts.
+  const openFind = (replace: boolean) => {
+    void setRolled(false);
+
+    setMenuOpen(false);
+
+    setFind({ replace, at: Date.now() });
+  };
+
+  const items: MenuItem[] = [
+    { label: t("find.find"), icon: "search", shortcut: "Ctrl+F", onSelect: () => openFind(false) },
+    { label: t("find.findReplace"), icon: "search", shortcut: "Ctrl+H", onSelect: () => openFind(true) },
+    {
+      label: t("note.rename"),
+      icon: "edit",
+      shortcut: "F2",
+      onSelect: () => {
+        void setRolled(false);
+
+        setRenaming(true);
+      },
+    },
+    {
+      label: t("note.options"),
+      icon: "folder",
+      shortcut: "Alt+O",
+      onSelect: () => {
+        void setRolled(false);
+
+        setMenuOpen(true);
+      },
+    },
+    {
+      label: t("note.toChecklist"),
+      icon: "checklist",
+      shortcut: "Alt+Shift+L",
+      onSelect: () => editor?.chain().focus().selectAll().toggleTaskList().run(),
+    },
+    {
+      label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
+      icon: "pin",
+      shortcut: "Alt+Shift+P",
+      onSelect: () => void updateNote(id, { pinned: note.pinned === 1 ? 0 : 1 }),
+    },
+    { label: t("note.onTop"), icon: "layers", shortcut: "Alt+T", onSelect: () => void toggleOnTop() },
+    {
+      label: t("note.duplicate"),
+      icon: "copy",
+      shortcut: "Alt+D",
+      onSelect: () => void duplicateNote(note).then(openNote),
+    },
+    {
+      label: t("template.save"),
+      icon: "template",
+      shortcut: "Alt+Shift+S",
+      onSelect: () => void saveAsTemplate(note, note.title || t("note.untitled")),
+    },
+    { label: t("note.exportMarkdown"), icon: "download", shortcut: "Alt+Shift+M", onSelect: () => exportAs("md") },
+    { label: t("note.exportText"), icon: "download", shortcut: "Alt+Shift+T", onSelect: () => exportAs("txt") },
+    {
+      label: t("note.print"),
+      icon: "print",
+      shortcut: "Alt+P",
+      onSelect: () => {
+        setMenuOpen(false);
+
+        // After the menu closes, so the page shows the note.
+        setTimeout(() => window.print(), 50);
+      },
+    },
+    {
+      label: t("note.archive"),
+      icon: "archive",
+      shortcut: "Alt+Shift+A",
+      onSelect: () => {
+        save.flush();
+
+        void archiveNote(id);
+      },
+    },
+    {
+      label: t("note.trash"),
+      icon: "trash",
+      danger: true,
+      shortcut: "Alt+Shift+Delete",
+      onSelect: () => {
+        save.flush();
+
+        void trashNote(id);
+      },
+    },
+  ];
+
+  // Re-registered every render so the handler sees the current items; capture phase runs before the editor's keys.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) {
+        return;
+      }
+
+      const keys = acceleratorFromEvent(e);
+
+      const item = items.find((i) => i.shortcut === keys);
+
+      if (item) {
+        e.preventDefault();
+
+        e.stopPropagation();
+
+        item.onSelect();
+      }
+    };
+
+    window.addEventListener("keydown", onKey, true);
+
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+
+  // A native popup menu, so it can reach past the note window's edges (a small note would clip an HTML one).
+  // shortcut: each open makes a new menu whose resources live until the window closes; reuse one if that matters.
+  const openMenu = (e: MouseEvent) => {
+    e.preventDefault();
+
+    void (async () => {
+      const entries: (NativeMenuItem | PredefinedMenuItem)[] = await Promise.all(
+        items.map((item) =>
+          NativeMenuItem.new({ text: item.label, accelerator: item.shortcut, action: item.onSelect }),
+        ),
+      );
+
+      // Keep Move to trash apart from the rest.
+      entries.splice(entries.length - 1, 0, await PredefinedMenuItem.new({ item: "Separator" }));
+
+      await (await Menu.new({ items: entries })).popup();
+    })();
+  };
+
   const background = colorHex(note.color, dark);
 
   const textColor = note.text_color ?? readableTextColor(background);
@@ -234,7 +387,7 @@ function NoteView({ note }: { note: Note }) {
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden rounded-md print:h-auto print:overflow-visible print:border-0"
+      className={`flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible print:border-0 ${rounded ? "rounded-md" : ""}`}
       style={{
         backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`,
         color: textColor,
@@ -269,20 +422,15 @@ function NoteView({ note }: { note: Note }) {
             void setRolled(!rolled.current);
           }
         }}
+        onContextMenu={openMenu}
       >
         <button
           type="button"
           className={iconButton}
           title={t("note.menu")}
           aria-label={t("note.menu")}
-          aria-expanded={menuOpen}
-          onClick={() => {
-            if (rolled.current) {
-              void setRolled(false);
-            }
-
-            setMenuOpen((open) => !open);
-          }}
+          aria-haspopup="menu"
+          onClick={openMenu}
         >
           <Icon name="menu" />
         </button>
@@ -349,20 +497,26 @@ function NoteView({ note }: { note: Note }) {
 
                 void archiveNote(id);
               }}
-              onDuplicated={(copy) => void openNote(copy)}
+              actions={false}
             />
           )}
 
           {/* Kept mounted (just hidden) while the menu is open, so menu commands still reach the editor. */}
+          {editor && find && !menuOpen && (
+            <FindBar editor={editor} replace={find.replace} focusKey={find.at} onClose={() => setFind(null)} />
+          )}
+
           <EditorContent
             editor={editor}
             className={`flex-1 overflow-auto px-3 py-2 print:overflow-visible ${menuOpen ? "hidden" : ""}`}
             style={{ fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`, fontSize: note.font_size }}
           />
 
-          {editor && focused && !menuOpen && <Toolbar editor={editor} />}
+          {editor && focused && !menuOpen && <Toolbar editor={editor} note={note} />}
         </>
       )}
+
+      {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
     </div>
   );
 }

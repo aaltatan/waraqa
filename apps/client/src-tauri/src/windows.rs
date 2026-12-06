@@ -141,11 +141,13 @@ pub fn hide_notes(app: AppHandle) {
     }
 }
 
+/// True when a note window has focus. Visible alone isn't enough: notes covered by another app
+/// count as visible, so the toggle hotkey would hide them instead of bringing them up.
 #[tauri::command]
-pub fn any_note_shown(app: AppHandle) -> bool {
+pub fn note_focused(app: AppHandle) -> bool {
     note_windows(&app)
         .iter()
-        .any(|w| w.is_visible().unwrap_or(false))
+        .any(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
 }
 
 #[tauri::command]

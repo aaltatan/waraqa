@@ -85,6 +85,52 @@ html.mobile #root {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+/* Entrances: the Android drawer slides in from the start side, dialogs fade and settle. Opening only;
+   closing is instant so it never delays the next tap. */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-panel {
+    animation: slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .drawer-scrim,
+  dialog[open]::backdrop {
+    animation: fade-in 180ms ease-out;
+  }
+
+  dialog[open] {
+    animation: dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    translate: -100% 0;
+  }
+}
+
+[dir="rtl"] .drawer-panel {
+  animation-name: slide-in-rtl;
+}
+
+@keyframes slide-in-rtl {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
 /* Note windows are transparent: the note itself paints the background. */
 html.note,
 html.note body {
@@ -107,6 +153,30 @@ html.note body {
   min-height: 100%;
   /* Keeps the paragraphs' margins inside, so an empty note doesn't overflow and show a scrollbar. */
   display: flow-root;
+}
+
+/* Extra cursors and selections (editor/multiCursor.ts). */
+.mc-caret {
+  display: inline-block;
+  width: 0;
+  height: 1.1em;
+  margin-inline-end: -2px;
+  border-inline-start: 2px solid currentColor;
+  vertical-align: text-bottom;
+  pointer-events: none;
+}
+.mc-selection {
+  background: color-mix(in srgb, Highlight 45%, transparent);
+}
+
+/* Find bar matches (editor/find.ts). */
+.find-match {
+  background: color-mix(in srgb, #facc15 45%, transparent);
+  border-radius: 2px;
+}
+.find-current {
+  background: #f59e0b;
+  color: #000;
 }
 
 .ProseMirror p {
@@ -185,6 +255,84 @@ html.note body {
 .ProseMirror mark {
   color: inherit;
   border-radius: 2px;
+}
+
+/* Code blocks: one dark look on every note color (VS Code Dark+ colors), always left-to-right. */
+.ProseMirror pre {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.5em 0.75em;
+  border-radius: 6px;
+  margin: 0.4em 0;
+  overflow-x: auto;
+  direction: ltr;
+  text-align: left;
+  tab-size: 4;
+}
+
+.ProseMirror pre code {
+  background: none;
+  color: inherit;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #6a9955;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-link,
+.hljs-tag,
+.hljs-name {
+  color: #569cd6;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: #ce9178;
+}
+
+.hljs-number,
+.hljs-bullet {
+  color: #b5cea8;
+}
+
+.hljs-title,
+.hljs-title.function_ {
+  color: #dcdcaa;
+}
+
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in {
+  color: #4ec9b0;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params,
+.hljs-property,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: #9cdcfe;
+}
+
+.hljs-meta,
+.hljs-symbol {
+  color: #c586c0;
+}
+
+.hljs-deletion {
+  color: #f48771;
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {

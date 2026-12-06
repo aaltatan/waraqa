@@ -39,9 +39,22 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
 
   return (
     <div className={`space-y-1 text-sm ${className}`}>
-      {message && <p className={state === "error" || error ? "text-red-700" : "text-gray-500"}>{message}</p>}
+      {/* An icon as well as the color, so a problem doesn't rely on seeing red. */}
+      {message && (
+        <p className={`flex items-start gap-1.5 ${state === "error" || error ? "text-red-700" : "text-gray-500"}`}>
+          <Icon name={state === "error" || error ? "warning" : "sync"} className="mt-0.5 size-3.5" />
 
-      {clockOff && <p className="text-amber-700">{t("sync.clockOff")}</p>}
+          {message}
+        </p>
+      )}
+
+      {clockOff && (
+        <p className="flex items-start gap-1.5 text-amber-700">
+          <Icon name="warning" className="mt-0.5 size-3.5" />
+
+          {t("sync.clockOff")}
+        </p>
+      )}
     </div>
   );
 }

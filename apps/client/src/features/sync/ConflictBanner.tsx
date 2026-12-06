@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { keepVersion } from "../history/history";
-import { titleFromText, updateNote } from "../notes/notes";
+import { updateNote } from "../notes/notes";
 import { useT } from "../settings/settings";
 import { Icon } from "../../lib/Icon";
 
@@ -39,11 +39,7 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
     // The replaced body goes into the note's version history.
     await keepVersion(noteId, other.content, true);
 
-    await updateNote(noteId, {
-      content: other.content,
-      content_text: other.content_text,
-      title: titleFromText(other.content_text),
-    });
+    await updateNote(noteId, { content: other.content, content_text: other.content_text });
 
     await clearConflict(noteId);
   }

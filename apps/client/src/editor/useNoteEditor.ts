@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useEditor, type Editor } from "@tiptap/react";
-import { titleFromText, updateNote, type Note } from "../features/notes/notes";
+import { updateNote, type Note } from "../features/notes/notes";
 import { useSettings } from "../features/settings/settings";
 import { translate } from "../i18n";
 import { debounce } from "../lib/debounce";
@@ -24,11 +24,7 @@ export function useNoteEditor(note: Note) {
 
         shownContent.current = content;
 
-        void updateNote(id, {
-          content,
-          content_text: text,
-          title: titleFromText(text),
-        });
+        void updateNote(id, { content, content_text: text });
       }, 400),
     [id],
   );

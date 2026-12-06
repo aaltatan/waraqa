@@ -141,16 +141,11 @@ export async function emptyTrash() {
   await notifyChange({ type: "note" });
 }
 
-/** Up to five body lines under the title (the title is the first non-empty line). */
+/** Up to five non-empty body lines. */
 export function previewLines(text: string) {
   return text
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(1, 6);
-}
-
-/** First non-empty line, used as the note title. */
-export function titleFromText(text: string): string {
-  return (text.split("\n").find((line) => line.trim()) ?? "").trim().slice(0, 120);
+    .slice(0, 5);
 }
