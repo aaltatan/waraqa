@@ -130,8 +130,10 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
-  and come back. Notes then sync about every 30 seconds and shortly after each edit (tray →
-  **Sync now** to do it at once). The manager's sidebar shows when it last synced. Where notes
+  and come back. Notes then sync about every 30 seconds, shortly after each edit, and when you
+  click into the manager or a note after being away (tray → **Sync now** to do it at once).
+  **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
+  the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
   time, it shows a banner: look at the other version and pick one.
 - **Devices:** the same section lists every device that syncs with your account and when each

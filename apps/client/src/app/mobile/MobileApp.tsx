@@ -800,6 +800,15 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
 
   useEffect(() => () => save.flush(), [save]);
 
+  // Leaving the app: save what was just typed, so the sync that runs on the way out can send it.
+  useEffect(() => {
+    const flush = () => document.visibilityState === "hidden" && save.flush();
+
+    document.addEventListener("visibilitychange", flush);
+
+    return () => document.removeEventListener("visibilitychange", flush);
+  }, [save]);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 

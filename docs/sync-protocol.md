@@ -99,8 +99,10 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
 ## 6. Pull (get other devices' changes)
 
-1. Every 30 s while the app is open or visible, on window focus, on Android resume, on
-   "Sync now" and after each push. Back off exponentially to 5 min while offline or on HTTP 429
+1. Every 30 s while the app is open or visible, on window focus (the manager, or a note window,
+   which asks the manager with a `sync:focus` event; skipped if the last round was under 10 s
+   ago), on Android resume, on "Sync now" and after each push. A round also runs when Android
+   sends the app to the background, and before the desktop app quits (waiting at most 5 s). Back off exponentially to 5 min while offline or on HTTP 429
    (always honor `Retry-After`).
 2. Find the other devices' `log/<other>/` names in the round's listing (§4). (No change feed is
    needed: batch numbers say what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)

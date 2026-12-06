@@ -198,6 +198,36 @@ export function syncNow() {
   request(0);
 }
 
+/** A window got focus: the user is back, so sync unless that happened moments ago (clicking between notes). */
+export function syncOnFocus() {
+  const { lastSyncAt } = useSyncStatus.getState();
+
+  if (lastSyncAt === null || Date.now() - lastSyncAt > 10_000) {
+    syncNow();
+  }
+}
+
+/** Before quitting: one more round, so edits from the last moments go up; waits at most `ms`. */
+export async function flushSync(ms: number) {
+  if (!engine) {
+    return;
+  }
+
+  const flushed = (async () => {
+    // Let a round that's running finish: it may have recorded edits before the latest ones.
+    while (running) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    // From here to run() setting `running` nothing awaits, so no scheduled round can start in between.
+    clearTimeout(timer);
+
+    await run();
+  })();
+
+  await Promise.race([flushed, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
+
 /** Every device syncing with this account, as their status files say; empty while not syncing. */
 export async function listDevices(): Promise<DeviceStatus[]> {
   return engine ? engine.devices() : [];

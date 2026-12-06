@@ -38,6 +38,9 @@ export async function startMobile() {
       reschedule();
 
       void autoBackup();
+    } else {
+      // Leaving the app: upload the last edits now, before Android freezes it (best effort).
+      syncNow();
     }
   });
 

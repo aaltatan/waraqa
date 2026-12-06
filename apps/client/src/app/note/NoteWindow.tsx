@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent, type JSONContent } from "@tiptap/react";
 import { FindBar } from "../../editor/FindBar";
@@ -138,7 +138,10 @@ function NoteView({ note }: { note: Note }) {
       win.onFocusChanged(({ payload }) => {
         setFocused(payload);
 
-        if (!payload) {
+        if (payload) {
+          // Only the manager window syncs: ask it to.
+          void emit("sync:focus");
+        } else {
           save.flush();
         }
       }),

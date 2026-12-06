@@ -9,7 +9,7 @@ import { autoBackup } from "../../features/backup/backup";
 import { openPalette } from "../../features/search/Palette";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { loadSettings, useSettings } from "../../features/settings/settings";
-import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
+import { flushSync, startSync, syncNow, syncOnFocus, syncSoon } from "../../features/sync/sync";
 import { translate } from "../../i18n";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -46,7 +46,12 @@ const actions: TrayActions = {
 
     return showManager();
   },
-  quit: () => invoke("quit"),
+  quit: async () => {
+    // Edits from the last moments go up first (at most a few seconds' wait).
+    await flushSync(5_000);
+
+    return invoke("quit");
+  },
 };
 
 async function scheduleReminders() {
@@ -129,6 +134,11 @@ export async function startDesktop() {
   });
 
   void startSync();
+
+  // Coming back to the app syncs: the manager or a note window (which asks with an event) gets focus.
+  await getCurrentWindow().onFocusChanged(({ payload }) => payload && syncOnFocus());
+
+  await listen("sync:focus", syncOnFocus);
 
   // Checked hourly; it only writes once a day.
   void autoBackup();
