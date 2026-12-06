@@ -163,6 +163,8 @@ export const ar: Record<keyof typeof en, string> = {
   "hotkey.bringToFront": "إحضار كل الملاحظات إلى المقدمة",
   "hotkey.manager": "فتح مدير الملاحظات",
   "hotkey.search": "البحث عن ملاحظة",
+  "hotkey.quickCapture": "ملاحظة جديدة من الحافظة",
+  "tray.quickCapture": "ملاحظة جديدة من الحافظة",
   "tray.showAll": "إظهار كل الملاحظات",
   "tray.hideAll": "إخفاء كل الملاحظات",
   "tray.bringToFront": "إحضار الكل إلى المقدمة",

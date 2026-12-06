@@ -13,6 +13,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
+- **New note from the clipboard:** copy some text anywhere (`Ctrl+C`), then press `Ctrl+Alt+V`
+  (or tray → **New note from clipboard**): it becomes a new note, its first line the title.
 - **Find a note:** `Ctrl+Alt+K` from anywhere (or `Ctrl+K` in the manager, or the search button
   on Android) opens a box: type, use the arrow keys, press Enter to open the note. Write `!word`
   to leave out notes with that word. The list next to the box picks how words match:

@@ -7,6 +7,7 @@ import { useSettings } from "../settings/settings";
 
 export type TrayActions = {
   newNote: () => unknown;
+  quickCapture: () => unknown;
   showAll: () => unknown;
   hideAll: () => unknown;
   bringToFront: () => unknown;
@@ -53,6 +54,7 @@ export async function refreshTray(actions: TrayActions) {
   const menu = await Menu.new({
     items: [
       await item(t("manager.newNote"), actions.newNote),
+      await item(t("tray.quickCapture"), actions.quickCapture),
       await separator(),
       await item(t("tray.showAll"), actions.showAll),
       await item(t("tray.hideAll"), actions.hideAll),

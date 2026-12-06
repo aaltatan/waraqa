@@ -34,7 +34,7 @@
 | Validation | **Zod** schemas for every synced payload |
 | Encryption | Rust crates `chacha20poly1305` (XChaCha20-Poly1305) and `argon2` (Argon2id), see [ADR 0012](docs/decisions/0012-e2ee.md) |
 | HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
-| Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), window-state **not used** (own geometry table), os, log |
+| Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
 | Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage. Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
@@ -200,10 +200,10 @@ There is no server to decide who was first, so merging must give **the same resu
 - Custom title bar with `data-tauri-drag-region`: color dot/menu, title, roll-up, pin-on-top, close. Double-click toggles roll-up (the window height shrinks to the title bar height; store the expanded height).
 - Opacity is done with CSS (background alpha on a transparent window), not a native API.
 - Save geometry on `moved`/`resized` events, debounced 300 ms, into `note_windows`. On startup restore visible notes; if a saved position falls outside every current monitor (monitor unplugged), clamp it onto the primary monitor.
-- Tray menu: New note · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
-- Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager, `Ctrl+Alt+K` find a note (command palette, [ADR 0015](docs/decisions/0015-command-palette.md)). Hotkeys are registered from TypeScript (`features/desktop/hotkeys.ts`); Settings lists every key of the `Hotkeys` schema.
+- Tray menu: New note · New note from clipboard · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
+- Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+M` manager, `Ctrl+Alt+V` new note from the clipboard, `Ctrl+Alt+K` find a note (command palette, [ADR 0015](docs/decisions/0015-command-palette.md)). Hotkeys are registered from TypeScript (`features/desktop/hotkeys.ts`); Settings lists every key of the `Hotkeys` schema.
 - Reminders on desktop: `reminders.rs` keeps the next due times in memory (reloaded when reminders change), fires a notification and shows and focuses the note window.
-- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `www.googleapis.com`; the token endpoint is called from Rust), global-shortcut and autostart.
+- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `www.googleapis.com`; the token endpoint is called from Rust), global-shortcut, autostart and clipboard read.
 
 ## 8. Android specifics
 - One window: masonry grid of colored cards → full-screen editor. A group drawer, search, trash and archive.

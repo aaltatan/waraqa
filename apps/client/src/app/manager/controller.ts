@@ -29,6 +29,7 @@ export async function showManager() {
 
 const actions: TrayActions = {
   newNote: desktop.newNote,
+  quickCapture: desktop.captureClipboard,
   showAll: desktop.showAll,
   hideAll: desktop.hideAll,
   bringToFront: desktop.bringToFront,
@@ -71,6 +72,7 @@ function applyLanguage() {
 function applyDeviceHotkeys() {
   return applyHotkeys(useSettings.getState().device.hotkeys, {
     newNote: desktop.newNote,
+    quickCapture: desktop.captureClipboard,
     toggleAll: desktop.toggleAll,
     bringToFront: desktop.bringToFront,
     manager: actions.manager,

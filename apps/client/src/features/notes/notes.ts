@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { execute, select, update } from "../../db";
 import { notifyChange } from "../../lib/events";
+import { textToDoc } from "../../editor/content";
 import { keepVersion } from "../history/history";
 import { uuidv7 } from "../../lib/ids";
 
@@ -151,6 +152,13 @@ export function previewLines(text: string) {
 }
 
 /** First non-empty line, used as the note title. */
+/** A note made from plain text (the clipboard, or text shared from another app): title and body. */
+export function fromText(text: string) {
+  const clean = text.replace(/\r\n?/g, "\n").trim();
+
+  return { title: titleFromText(clean), content: JSON.stringify(textToDoc(clean)), content_text: clean };
+}
+
 export function titleFromText(text: string): string {
   return (text.split("\n").find((line) => line.trim()) ?? "").trim().slice(0, 120);
 }

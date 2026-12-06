@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { execute, select } from "../../db";
-import { createNote, listNotes, updateNote } from "../notes/notes";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { createNote, fromText, listNotes, updateNote } from "../notes/notes";
 import { saveDevice, useSettings, type Template } from "../settings/settings";
 import { fromTemplate } from "../notes/templates";
 import { getWindow, setWindow, WindowRow } from "./noteWindows";
@@ -102,6 +103,7 @@ export async function showGroup(groupId: string | null) {
 export async function newNote(
   groupId: string | null = useSettings.getState().device.visibleGroup,
   template?: Template,
+  body?: ReturnType<typeof fromText>,
 ) {
   const { prefs } = useSettings.getState();
 
@@ -111,9 +113,20 @@ export async function newNote(
     font_size: prefs.noteFontSize,
     group_id: groupId,
     ...(template && fromTemplate(template)),
+    ...body,
   });
 
   await openNote(id);
+}
+
+/** Quick capture: a new note holding the clipboard's text. Does nothing when it holds no text. */
+export async function captureClipboard() {
+  // readText fails when the clipboard holds an image or nothing at all.
+  const text = await readText().catch(() => "");
+
+  if (text.trim()) {
+    await newNote(undefined, undefined, fromText(text));
+  }
 }
 
 export async function trashNote(id: string) {

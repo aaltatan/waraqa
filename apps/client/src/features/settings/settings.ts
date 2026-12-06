@@ -42,6 +42,7 @@ const Hotkeys = z.object({
   bringToFront: z.string().catch("Ctrl+Alt+F"),
   manager: z.string().catch("Ctrl+Alt+M"),
   search: z.string().catch("Ctrl+Alt+K"),
+  quickCapture: z.string().catch("Ctrl+Alt+V"),
 });
 
 export type HotkeyAction = keyof z.infer<typeof Hotkeys>;

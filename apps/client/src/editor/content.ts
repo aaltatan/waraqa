@@ -10,3 +10,18 @@ export function parseContent(json: string): object | undefined {
     return undefined;
   }
 }
+
+/**
+ * Plain text (from the clipboard, or shared from another app) as a note body: one paragraph per
+ * line. Empty lines get no text node, which the editor would reject.
+ */
+export function textToDoc(text: string) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+
+  return {
+    type: "doc",
+    content: lines.map((line) =>
+      line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" },
+    ),
+  };
+}

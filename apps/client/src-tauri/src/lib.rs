@@ -31,6 +31,8 @@ pub fn run() {
                 windows::show_manager(app)
             }))
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+            // Quick capture: a new note from the clipboard's text (read only, main window only).
+            .plugin(tauri_plugin_clipboard_manager::init())
             .plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
                 Some(vec![AUTOSTART_ARG]),
