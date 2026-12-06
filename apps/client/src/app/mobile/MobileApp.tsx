@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { EditorContent } from "@tiptap/react";
 import { isPermissionGranted, onAction, requestPermission } from "@tauri-apps/plugin-notification";
 import { z } from "zod";
@@ -8,6 +10,7 @@ import { createGroup, listGroups, type Group } from "../../features/groups/group
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import {
   createNote,
+  fromText,
   deleteNoteForever,
   emptyTrash,
   listNotes,
@@ -150,6 +153,32 @@ export default function MobileApp() {
     });
 
     return () => void listener.then((l) => l.unregister());
+  }, []);
+
+  // Share → Waraqa from another app: each shared text becomes a new note, opened in the editor.
+  // Taken on start too: a share that launched the app arrived before this page was listening.
+  useEffect(() => {
+    const take = async () => {
+      const { prefs } = useSettings.getState();
+
+      for (const text of await invoke<string[]>("take_shared_text")) {
+        const id = await createNote({
+          color: prefs.noteColor,
+          font_family: prefs.noteFontFamily,
+          font_size: prefs.noteFontSize,
+          group_id: null,
+          ...fromText(text),
+        });
+
+        setEditing(id);
+      }
+    };
+
+    void take();
+
+    const unlisten = listen("share:text", () => void take());
+
+    return () => void unlisten.then((f) => f());
   }, []);
 
   const atHome = screen.kind === "notes" && screen.group === undefined;

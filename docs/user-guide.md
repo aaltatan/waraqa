@@ -118,6 +118,9 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - In a note, **☰** at the top has color, text color, font, group, tags, reminder, pin, archive,
   checklist, duplicate, save as template, export as Markdown or text, trash and version history.
   Once you have templates, **New from template…** sits at the top of the note list.
+- **Share to Waraqa:** in another app (browser, messages, …) choose **Share → Waraqa**: the
+  shared text becomes a new note and opens for editing.
+- The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.
 - Settings → Theme switches dark mode (or follows the phone's setting).
 - Search, filters and sort sit above the cards, like on Windows. **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).

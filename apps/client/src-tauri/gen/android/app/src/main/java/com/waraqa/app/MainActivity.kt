@@ -1,5 +1,7 @@
 package com.waraqa.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
@@ -8,6 +10,9 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Before super: the deep-link plugin reads the starting intent when it loads.
+    intent = shareAsDeepLink(intent)
+
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
@@ -19,5 +24,30 @@ class MainActivity : TauriActivity() {
       view.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
       insets
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(shareAsDeepLink(intent))
+  }
+
+  /**
+   * "Share → Waraqa" from another app arrives as ACTION_SEND, but the deep-link plugin only passes
+   * on VIEW links: turn it into com.waraqa.app://share?text=… (handled in share.rs).
+   */
+  private fun shareAsDeepLink(intent: Intent): Intent {
+    if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) {
+      return intent
+    }
+
+    val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return intent
+
+    // Browsers share a page as its title (subject) and its link (text).
+    val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+
+    val body = if (subject.isNullOrBlank() || text.startsWith(subject)) text else "$subject\n$text"
+
+    val link = Uri.Builder().scheme("com.waraqa.app").authority("share").appendQueryParameter("text", body).build()
+
+    return Intent(Intent.ACTION_VIEW, link)
   }
 }

@@ -2,6 +2,7 @@ mod auth;
 mod crypto;
 mod migrations;
 mod reminders;
+mod share;
 #[cfg(desktop)]
 mod snap;
 #[cfg(desktop)]
@@ -61,6 +62,7 @@ pub fn run() {
                 .build(),
         )
         .manage(reminders::Schedule::default())
+        .manage(share::Shared::default())
         .invoke_handler(tauri::generate_handler![
             quit,
             reminders::set_reminders,
@@ -86,6 +88,7 @@ pub fn run() {
             crypto::crypto_encrypt,
             crypto::crypto_decrypt,
             crypto::crypto_forget,
+            share::take_shared_text,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
@@ -101,7 +104,10 @@ pub fn run() {
 
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {
-                        auth::deep_link(&handle.state::<auth::Auth>(), url);
+                        match share::shared_text(&url) {
+                            Some(text) => share::receive(&handle, text),
+                            None => auth::deep_link(&handle.state::<auth::Auth>(), url),
+                        }
                     }
                 });
             }
