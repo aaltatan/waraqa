@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { Icon } from "../../lib/Icon";
-import { saveDevice, useSettings, useT } from "../settings/settings";
+import { useSettings, useT } from "../settings/settings";
 import { signIn, signOut } from "./account";
 import { EncryptionSection } from "./EncryptionSection";
 import { startSync, stop, syncNow, useSyncStatus } from "./sync";
@@ -80,9 +80,8 @@ export function SyncSection() {
   async function disconnect() {
     stop();
 
+    // The account is kept on purpose: signing in again with it resumes sync instead of starting over.
     await signOut();
-
-    await saveDevice({ account: null });
   }
 
   const signedIn = account !== null && syncing;

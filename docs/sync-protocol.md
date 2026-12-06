@@ -29,7 +29,8 @@ them. So two devices can never overwrite each other, and no locking or server is
   Credential Manager, Android Keystore), refreshes access tokens and gives a short-lived access
   token to the TypeScript transport through a Tauri command. Tokens never go into SQLite, logs
   or Git.
-- Signing out deletes the stored tokens; notes stay on the device. Signing in with a different
+- Signing out deletes the stored tokens; notes stay on the device, and the device remembers the
+  account, so signing in again with it carries on where sync stopped. Signing in with a different
   account resets this device's sync state, so its notes upload to that account as new.
 
 ## 3. Files in the app folder
@@ -86,8 +87,10 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
    (always honor `Retry-After`).
 2. List `log/` to find the other devices' folders. (No change feed is needed: batch numbers say
    what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
-3. For each other device, download `log/<other>/<read[other] + 1>.json`, then the next, until a
-   file isn't there. Batches are applied **per device in `seq` order**.
+3. For each other device, list `log/<other>/` and download the batches after `read[other]` in
+   order, until one is missing. If the first one it needs is gone (cleaned up while this device
+   was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
+   Batches are applied **per device in `seq` order**.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
    crash halfway only means some work is redone.
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
@@ -96,7 +99,9 @@ A push can't be "rejected": conflicts are found and merged when pulling (§6).
 ### First sync of a new device
 
 Download the newest `snapshots/*.json`, merge all its entities, set `read` to its read vector,
-then pull logs as usual. With no snapshot yet, read every log from `seq` 1.
+then pull logs as usual. With no snapshot yet, read every log from `seq` 1. If the device's own
+`log/<device_id>/` folder or snapshot already exists (its sync state was reset), its next batch
+number goes past them, so it never reuses a number other devices have already read.
 
 ## 6. Merging (no server to decide)
 
@@ -128,10 +133,12 @@ in any order** changes arrive, applied once or many times.
 - A device is **active** if its `last_seen_at` is under 90 days old.
 - About once a day each device writes its own snapshot.
 - A device may delete **its own** log batch once every active device's `read` for it is at or
-  past that `seq`, and its newest snapshot covers it.
+  past that `seq`, and its newest snapshot covers it. Its newest batch always stays, so a device
+  that fell behind can see that batches are missing.
 - Tombstones are kept in snapshots for now. (Later: drop those older than 90 days that every
   active device has read past.)
-- A device that comes back after more than 90 days restarts from a snapshot (§5) and then
+- A device that comes back after more than 90 days catches up from the other devices' snapshots
+  (step 3 of the pull) and then
   pushes whatever its outbox still holds, so its offline edits are not lost.
 - Version history doesn't depend on old log batches: each device keeps its own copies of
   earlier note bodies (ADR 0011), so logs are cleaned up exactly as above.

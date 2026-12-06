@@ -10,7 +10,7 @@ import {
   type Store,
   type SyncState,
 } from "./engine";
-import { toEnvelope, type Envelope } from "./files";
+import { logPath, toEnvelope, type Envelope } from "./files";
 import type { EntityType } from "./merge";
 import { memoryTransport } from "./transport/transport";
 
@@ -246,7 +246,8 @@ describe("sync engine", () => {
 
     await a.engine.sync();
 
-    expect([...w.cloud.files.keys()].filter((p) => p.startsWith(`log/${A}/`))).toEqual([]);
+    // Only the newest batch stays (it shows a device that fell behind that it missed some).
+    expect([...w.cloud.files.keys()].filter((p) => p.startsWith(`log/${A}/`))).toEqual([logPath(A, 2)]);
 
     const c = w.device(C);
 
@@ -311,5 +312,80 @@ describe("sync engine", () => {
     await a.engine.sync();
 
     expect(visible(a.rows)).toEqual(visible(b.rows));
+  });
+
+  it("keeps delivering changes after this device's sync state was reset (same id, e.g. signed in again)", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    // Same device id, but nothing remembered about the cloud: it must not reuse batch numbers already on Drive.
+    const again = w.device(A);
+
+    again.rows.set("n1", note("one"));
+
+    again.rows.set("n2", note("two"));
+
+    w.tick(1000);
+
+    await again.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n2")).toBe(true);
+  });
+
+  it("catches up from the snapshot when the log batches it still needs were cleaned up", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    // B is away for longer than 90 days: A no longer waits for it and deletes batches B hasn't read.
+    w.tick(100 * 24 * 3_600_000);
+
+    a.rows.set("n2", note("two"));
+
+    await a.engine.sync();
+
+    w.tick(1000);
+
+    a.rows.set("n3", note("three"));
+
+    await a.engine.sync();
+
+    w.tick(2 * 24 * 3_600_000);
+
+    await a.engine.sync();
+
+    expect([...w.cloud.files.keys()].filter((p) => p.startsWith(`log/${A}/`))).toEqual([logPath(A, 3)]);
+
+    await b.engine.sync();
+
+    expect(visible(b.rows)).toEqual(visible(a.rows));
+
+    // And it keeps reading A's new batches after that.
+    a.rows.set("n4", note("four"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n4")).toBe(true);
   });
 });

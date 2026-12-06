@@ -247,19 +247,43 @@ export function createEngine({
     return applied.size;
   }
 
+  /** Own log batch numbers on storage, oldest first. */
+  async function seqsOf(device: string) {
+    return (await transport.list(`log/${device}`))
+      .map((name) => Number(name.replace(".json", "")))
+      .filter((seq) => Number.isInteger(seq) && seq > 0)
+      .sort((x, y) => x - y);
+  }
+
+  async function readSnapshot(device: string) {
+    const text = await transport.read(`snapshots/${device}.json`);
+
+    return text === null ? null : Snapshot.parse(JSON.parse(text));
+  }
+
   /** A new device starts from the newest snapshot instead of reading every log from the start. */
   async function start(state: SyncState) {
     let newest: Snapshot | null = null;
+
+    // Batch numbers this device id already used (its state was reset, e.g. signed in again): never reuse
+    // one, or `create` would answer "exists" and the change would be dropped as already sent.
+    let ownSeq = (await seqsOf(deviceId)).at(-1) ?? 0;
 
     for (const name of await transport.list("snapshots")) {
       const text = await transport.read(`snapshots/${name}`);
 
       const snap = text === null ? null : Snapshot.parse(JSON.parse(text));
 
+      if (snap?.device_id === deviceId) {
+        ownSeq = Math.max(ownSeq, snap.seq);
+      }
+
       if (snap && (!newest || snap.created_at > newest.created_at)) {
         newest = snap;
       }
     }
+
+    state.nextSeq = Math.max(state.nextSeq, ownSeq + 1);
 
     if (newest) {
       await apply(newest.entities);
@@ -284,10 +308,24 @@ export function createEngine({
         continue;
       }
 
+      const seqs = await seqsOf(other);
+
+      let from = (state.read[other] ?? 0) + 1;
+
+      let caughtUp: Snapshot | null = null;
+
+      // The batches this device still needs were cleaned up (it was away over 90 days, or started from
+      // an older snapshot): the other device's snapshot holds everything up to its seq.
+      if (seqs.length > 0 && seqs[0] > from) {
+        caughtUp = await readSnapshot(other);
+
+        from = caughtUp ? caughtUp.seq + 1 : seqs[0];
+      }
+
       const batches: LogBatch[] = [];
 
       // Read this device's batches in order; a missing one ends the run until the next pull.
-      for (let seq = (state.read[other] ?? 0) + 1; ; seq++) {
+      for (let seq = from; seqs.includes(seq); seq++) {
         const text = await transport.read(logPath(other, seq));
 
         if (text === null) {
@@ -297,12 +335,12 @@ export function createEngine({
         batches.push(LogBatch.parse(JSON.parse(text)));
       }
 
-      if (batches.length === 0) {
+      if (batches.length === 0 && !caughtUp) {
         continue;
       }
 
       try {
-        changed += await apply(batches.flatMap((b) => b.changes));
+        changed += await apply([...(caughtUp?.entities ?? []), ...batches.flatMap((b) => b.changes)]);
       } catch (e) {
         // Keep reading the other devices: one of them may hold the keyring this device still needs.
         if (!(e instanceof Locked)) {
@@ -315,7 +353,7 @@ export function createEngine({
       }
 
       // Saved after applying: a crash in between only means the same (idempotent) work is redone.
-      state.read[other] = batches[batches.length - 1].seq;
+      state.read[other] = batches.at(-1)?.seq ?? from - 1;
 
       await store.saveState(state);
     }
@@ -359,7 +397,8 @@ export function createEngine({
 
     state.lastSnapshotAt = now();
 
-    let keepAfter = seq;
+    // The newest batch always stays, so a device that fell behind sees the gap and catches up (pull).
+    let keepAfter = seq - 1;
 
     for (const name of await transport.list("devices")) {
       const text = await transport.read(`devices/${name}`);
