@@ -75,6 +75,67 @@ html.dark {
   --color-amber-700: #ffc46b;
 }
 
+/* Form controls drawn by us, not the WebView: Windows (WebView2) and Android draw native checkboxes
+   and dropdowns differently. Unlayered on purpose, so a select's px-* utility can't hide the arrow.
+   currentColor keeps them readable on every note color and in dark mode. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 0.25em;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 0.75em;
+  height: 0.75em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  scale: 0;
+}
+
+input[type="checkbox"]:checked::before {
+  scale: 1;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+input[type="checkbox"]:focus-visible,
+select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+input[type="range"] {
+  accent-color: currentColor;
+}
+
+/* The editor toolbar's compact selects opt out with appearance-none (they have no room for an arrow). */
+select:not(.appearance-none) {
+  appearance: none;
+  padding-inline-end: 1.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.4rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+
+select:not(.appearance-none):dir(rtl) {
+  background-position: left 0.4rem center;
+}
+
 html.dark:not(.note) body {
   background: var(--color-gray-50);
 }
