@@ -248,6 +248,7 @@ cd src-tauri && cargo clippy && cargo test
 - Never put device-local window fields into a synced payload. Add a test that enforces this.
 - Cloud storage only ever holds opaque envelopes; nothing outside the client's merge code reads `payload` (it must work identically once E2EE is on).
 - A device writes only its own files in the app folder (one writer per file). Never write or delete another device's files.
+- A sync round lists the app folder once and then works by file id; don't add per-file name lookups or listings to a round (a quiet round is one request, a test checks it; [ADR 0016](docs/decisions/0016-sync-hardening.md)).
 - OAuth tokens live only in OS secure storage, handled in Rust. Never in SQLite, logs, the UI or Git.
 - Database changes always go through new Rust migrations. Never edit an applied migration.
 - Small, focused commits. Conventional commit messages (`feat(sync): …`, `fix(desktop): …`).
