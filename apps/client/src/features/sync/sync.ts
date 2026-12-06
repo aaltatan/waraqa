@@ -7,7 +7,7 @@ import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
 import type { DeviceStatus } from "../../sync/files";
-import { nextDelay, Offline } from "../../sync/transport/transport";
+import { nextDelay } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
 import { deviceId, newestHlc, saveDeviceNames, sqliteStore } from "./store";
@@ -112,7 +112,10 @@ async function run() {
 
     useSyncStatus.setState({ state: "error", error: message });
 
-    void logError(`Sync failed: ${e instanceof Offline ? String(e.cause) : message}`);
+    // The details (Drive's reply, the network error) go to the log only.
+    const cause = e instanceof Error && e.cause !== undefined ? `: ${String(e.cause)}` : "";
+
+    void logError(`Sync failed: ${message}${cause}`);
   }
 
   running = false;
@@ -166,6 +169,9 @@ export async function startSync() {
     deviceName: () => useSettings.getState().device.deviceName.trim() || (isMobile ? "Android" : "Windows"),
     platform: isMobile ? "android" : "windows",
   });
+
+  // Back online: sync now instead of waiting out the backoff. (The same listener is only added once.)
+  window.addEventListener("online", syncNow);
 
   schedule(0);
 }

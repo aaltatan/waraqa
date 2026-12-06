@@ -20,6 +20,7 @@ function fakeDrive() {
     drops: 0,
     dropWrites: false,
     pageSize: 0,
+    failWith: 0,
   };
 
   const json = (value: unknown, status = 200) =>
@@ -46,6 +47,10 @@ function fakeDrive() {
       state.drops = Math.max(0, state.drops - 1);
 
       throw new Error(`error sending request for url (${url.href})`);
+    }
+
+    if (state.failWith) {
+      return json({ error: { message: "Backend Error at https://www.googleapis.com/..." } }, state.failWith);
     }
 
     if (state.throttle) {
@@ -253,6 +258,17 @@ describe("googleDriveTransport", () => {
     drive.state.expireOnce = true;
 
     expect(await transport.list()).toEqual([]);
+  });
+
+  it("keeps Drive's reply out of the error message, for the log only", async () => {
+    const { drive, transport } = setup();
+
+    drive.state.failWith = 500;
+
+    await expect(transport.list()).rejects.toMatchObject({
+      message: "Google Drive list failed: HTTP 500",
+      cause: expect.stringContaining("Backend Error") as unknown,
+    });
   });
 
   it("asks the caller to wait when throttled", async () => {

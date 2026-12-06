@@ -93,7 +93,8 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
   async function ok(res: Response, what: string) {
     if (!res.ok) {
-      throw new Error(`Google Drive ${what} failed: HTTP ${res.status} ${await res.text()}`);
+      // Drive's reply goes to the log (cause), not on screen: it's long JSON with URLs.
+      throw new Error(`Google Drive ${what} failed: HTTP ${res.status}`, { cause: await res.text() });
     }
 
     return res;
