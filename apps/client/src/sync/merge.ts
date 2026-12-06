@@ -9,10 +9,16 @@ export type Doc = {
 };
 
 /**
- * A note's title and plain text are derived from its body, and `contentBase` describes the body, so all
- * four share the body's clock: they always come from the same edit.
+ * A note's title and plain text are derived from its body, and `contentBase(s)` describe the body, so
+ * they all share the body's clock: they always come from the same edit.
  */
-const CONTENT_GROUP = ["content", "contentText", "title", "contentBase"];
+const CONTENT_GROUP = ["content", "contentText", "title", "contentBase", "contentBases"];
+
+/** Set by recordLocal, never by the caller: they say which earlier bodies this one was edited from. */
+const ANCESTRY = new Set(["contentBase", "contentBases"]);
+
+/** How many earlier body clocks a note keeps: enough for a run of edits between two syncs. */
+const MAX_BASES = 10;
 
 function clockKey(type: EntityType, field: string): string {
   return type === "note" && CONTENT_GROUP.includes(field) ? "content" : field;
@@ -60,12 +66,20 @@ export function merge(type: EntityType, local: Doc | null, remote: Doc): { doc: 
   return { doc: { fields, clocks }, conflict: type === "note" ? bodyConflict(local, remote) : null };
 }
 
+/** Clocks of the bodies this one was edited from, newest first (`contentBases` is missing from older app versions). */
+function ancestors(doc: Doc): unknown[] {
+  const bases = doc.fields.contentBases;
+
+  return [doc.fields.contentBase, ...(Array.isArray(bases) ? bases : [])];
+}
+
 function bodyConflict(local: Doc, remote: Doc): Conflict | null {
   const l = local.clocks.content;
 
   const r = remote.clocks.content;
 
-  if (!l || !r || l === r || remote.fields.contentBase === l || local.fields.contentBase === r) {
+  // One body was edited from the other (directly or a few edits later): a follow-up, not a conflict.
+  if (!l || !r || l === r || ancestors(remote).includes(l) || ancestors(local).includes(r)) {
     return null;
   }
 
@@ -78,8 +92,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Turns the current local values into a new version of `prev`: every clock key whose values changed
- * gets a fresh clock. Returns null when nothing changed. `current` has no `contentBase`: it's set here
- * to the clock of the body this edit started from.
+ * gets a fresh clock. Returns null when nothing changed. `contentBase` and `contentBases` are set here:
+ * the clock of the body this edit started from, and the clocks of the last few bodies before it.
  */
 export function recordLocal(
   type: EntityType,
@@ -90,7 +104,7 @@ export function recordLocal(
   const changed = new Set<string>();
 
   for (const f of new Set([...Object.keys(current), ...Object.keys(prev?.fields ?? {})])) {
-    if (f !== "contentBase" && !same(current[f], prev?.fields[f])) {
+    if (!ANCESTRY.has(f) && !same(current[f], prev?.fields[f])) {
       changed.add(clockKey(type, f));
     }
   }
@@ -104,7 +118,20 @@ export function recordLocal(
   const clocks = { ...prev?.clocks };
 
   if (type === "note") {
-    fields.contentBase = changed.has("content") ? (prev?.clocks.content ?? null) : (prev?.fields.contentBase ?? null);
+    const prevBases = Array.isArray(prev?.fields.contentBases) ? (prev.fields.contentBases as unknown[]) : [];
+
+    if (changed.has("content")) {
+      fields.contentBase = prev?.clocks.content ?? null;
+
+      fields.contentBases = (prev?.clocks.content ? [prev.clocks.content, ...prevBases] : prevBases).slice(
+        0,
+        MAX_BASES,
+      );
+    } else {
+      fields.contentBase = prev?.fields.contentBase ?? null;
+
+      fields.contentBases = prevBases;
+    }
   }
 
   const stamp = now();

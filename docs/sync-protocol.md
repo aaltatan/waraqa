@@ -141,12 +141,17 @@ in any order** changes arrive, applied once or many times.
   own clock `clocks["tag:<tagId>"]`. Removing a tag drops the field but keeps (bumps) its clock,
   so per-tag last-writer-wins merges tags added and removed on different devices one by one.
   Tags themselves are `tag` entities (`name`, `color`, `createdAt`, `updatedAt`).
-- **Body (`content`)**: each edit records `clocks.content` (when it was written) and
-  `contentBase` (the `clocks.content` of the body it was edited from). For a local body L and an
+- **Body (`content`)**: each edit records `clocks.content` (when it was written),
+  `contentBase` (the `clocks.content` of the body it was edited from) and `contentBases` (that
+  one plus the clocks of the 9 bodies before it, newest first). For a local body L and an
   incoming body R:
-  - `R.contentBase == L.clocks.content` → R is a follow-up of L: take R.
-  - `L.contentBase == R.clocks.content` → L is already newer: keep L.
+  - `L.clocks.content` is R's `contentBase` or in R's `contentBases` → R was edited from L (maybe
+    a few edits later): take R.
+  - the reverse → L is already newer: keep L.
   - same clock → nothing to do.
+  The list matters when a device edits a body twice while another device, still on the first
+  body, changes only the color: one step of history would call that a conflict.
+  `contentBases` is missing from older app versions; they compare `contentBase` only.
   - otherwise they're concurrent: keep the one with the higher `clocks.content`, save the other
     to `local_revisions` and set the non-synced `hasConflict` flag so the UI shows "Another
     version was edited on <device> — view / restore". Both devices reach the same winner.

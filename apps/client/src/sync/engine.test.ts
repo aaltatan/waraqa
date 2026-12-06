@@ -43,7 +43,7 @@ function memoryStore() {
           outbox.set(c.id, toEnvelope(c.id, c.type, c.doc));
         }
 
-        const { deleted, contentBase, ...fields } = c.doc.fields;
+        const { deleted, contentBase, contentBases, ...fields } = c.doc.fields;
 
         if (deleted) {
           rows.delete(c.id);

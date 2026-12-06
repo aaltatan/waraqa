@@ -283,7 +283,7 @@ export const sqliteStore: Store = {
     for (const { id, type, doc, conflict } of changes) {
       const envelope = toEnvelope(id, type, doc);
 
-      const { deleted, contentBase, ...fields } = doc.fields;
+      const { deleted, contentBase, contentBases, ...fields } = doc.fields;
 
       // Tables first, entity copy second: if the app stops in between, the next scan only re-sends values.
       if (type === "settings") {

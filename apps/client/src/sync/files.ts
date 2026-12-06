@@ -57,6 +57,8 @@ const PAYLOADS = {
     content: z.string(),
     contentText: z.string(),
     contentBase: nullableString,
+    // Missing in payloads from older app versions.
+    contentBases: z.array(z.string()).optional(),
     color: z.string(),
     textColor: nullableString,
     fontFamily: z.string(),

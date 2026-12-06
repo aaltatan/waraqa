@@ -7,7 +7,7 @@ import type { CloudFile, Transport } from "./transport/transport";
 /** One entity as this device has it. */
 export type Entry = { type: EntityType; doc: Doc };
 
-/** What the expanded tables hold now: an entity's synced fields without `deleted` and `contentBase`. */
+/** What the expanded tables hold now: an entity's synced fields without `deleted` and `contentBase(s)`. */
 export type Row = { type: EntityType; fields: Record<string, unknown> };
 
 export type Applied = { id: string; type: EntityType; doc: Doc; conflict: Conflict | null };
@@ -109,7 +109,7 @@ export function createEngine({
       }
 
       // A row that is gone means the entity was deleted for good: keep its last values in the tombstone.
-      const { contentBase, ...last } = entry?.doc.fields ?? {};
+      const { contentBase, contentBases, ...last } = entry?.doc.fields ?? {};
 
       const current = row ? { ...row.fields, deleted: false } : { ...last, deleted: true };
 
@@ -325,7 +325,7 @@ export function createEngine({
     const revived: Applied[] = [];
 
     for (const change of applied.values()) {
-      const { deleted, contentBase, ...fields } = change.doc.fields;
+      const { deleted, contentBase, contentBases, ...fields } = change.doc.fields;
 
       const deletedAt = change.doc.clocks.deleted ?? "";
 
