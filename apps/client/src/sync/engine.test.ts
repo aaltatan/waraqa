@@ -797,4 +797,57 @@ describe("sync engine", () => {
 
     expect(b.rows.has("n4")).toBe(true);
   });
+
+  it("scans the tables only when told something changed, and never loses an edit", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    let scans = 0;
+
+    const rows = a.store.rows;
+
+    a.store.rows = () => {
+      scans++;
+
+      return rows();
+    };
+
+    let dirty = false;
+
+    const localChanged = () => {
+      const was = dirty;
+
+      dirty = false;
+
+      return was;
+    };
+
+    // Idle round: no scan.
+    await a.engine.sync({ localChanged });
+
+    expect(scans).toBe(0);
+
+    // An edit without its change event stays local...
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync({ localChanged });
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(false);
+
+    // ...and goes up with the next round that is told about a change (event or periodic full scan).
+    dirty = true;
+
+    await a.engine.sync({ localChanged });
+
+    await b.engine.sync();
+
+    expect(scans).toBe(1);
+
+    expect(b.rows.get("n1")).toEqual(a.rows.get("n1"));
+  });
 });

@@ -80,7 +80,11 @@ counts, and clean-up deletes the other in a later round.
 
 ## 5. Push (send my changes)
 
-1. Debounced 1.5 s after the last local change (and on "Sync now").
+1. Debounced 1.5 s after the last local change (and on "Sync now"). Local edits reach the
+   outbox by comparing the tables with `sync_entities`. That full scan runs only when a change
+   event arrived since the last one (or "Sync now", quitting, a failed round), plus every 10th
+   round as a safety net, so an idle 30 s poll doesn't read every note
+   ([ADR 0017](decisions/0017-local-caching.md)).
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
 3. Upload `log/<device_id>/<seq>.json`, never overwriting: a number in the round's listing is

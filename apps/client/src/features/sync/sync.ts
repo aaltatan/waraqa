@@ -48,6 +48,23 @@ let failures = 0;
 /** The device names last saved for the conflict banner, as JSON. */
 let savedNames = "";
 
+/** Something may have been edited locally since the last table scan (set by syncSoon and friends). */
+let dirty = true;
+
+let rounds = 0;
+
+/** Every this many rounds the tables are scanned anyway, in case a change event was missed. */
+const FULL_SCAN_EVERY = 10;
+
+/** Answers the engine's "edited since last asked?" and resets. */
+function takeDirty() {
+  const was = dirty;
+
+  dirty = false;
+
+  return was;
+}
+
 function schedule(ms: number) {
   clearTimeout(timer);
 
@@ -73,8 +90,13 @@ async function run() {
 
   let next = POLL_MS;
 
+  // shortcut: periodic full scan covers a missed change event; drop it once events are trusted.
+  if (rounds++ % FULL_SCAN_EVERY === 0) {
+    dirty = true;
+  }
+
   try {
-    const { skipped, devices } = await engine.sync();
+    const { skipped, devices } = await engine.sync({ localChanged: takeDirty });
 
     if (skipped > 0) {
       void logError(`Sync skipped ${skipped} damaged or unknown item(s)`);
@@ -92,6 +114,9 @@ async function run() {
 
     useSyncStatus.setState({ state: "idle", lastSyncAt: Date.now(), error: null });
   } catch (e) {
+    // The scan may not have finished: do it again next round.
+    dirty = true;
+
     const message = e instanceof Error ? e.message : String(e);
 
     // Waits for the user: signing in again, setting up the app, or the encryption passphrase.
@@ -190,6 +215,8 @@ export function stop() {
 
   failures = 0;
 
+  dirty = true;
+
   engine = null;
 
   useSyncStatus.setState({ state: "off" });
@@ -208,10 +235,14 @@ function request(ms: number) {
 
 /** After a local edit: upload once the burst of edits is over. */
 export function syncSoon() {
+  dirty = true;
+
   request(PUSH_DELAY_MS);
 }
 
 export function syncNow() {
+  dirty = true;
+
   request(0);
 }
 
@@ -238,6 +269,8 @@ export async function flushSync(ms: number) {
 
     // From here to run() setting `running` nothing awaits, so no scheduled round can start in between.
     clearTimeout(timer);
+
+    dirty = true;
 
     await run();
   })();

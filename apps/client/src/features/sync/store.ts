@@ -85,7 +85,10 @@ const Doc = z.object({ fields: z.record(z.string(), z.unknown()), clocks: z.reco
 
 const EntityRow = z.object({ id: z.string(), type: z.string(), doc: z.string() });
 
-const DEFAULT_STATE: SyncState = { started: false, nextSeq: 1, read: {}, lastStatusAt: 0, lastSnapshotAt: 0 };
+/** More changed entities than this in one apply: the change event carries no ids (windows reload all). */
+const MAX_EVENT_IDS = 50;
+
+const DEFAULT_STATE: SyncState ={ started: false, nextSeq: 1, read: {}, lastStatusAt: 0, lastSnapshotAt: 0 };
 
 async function readKey(table: "settings" | "sync_state", key: string): Promise<string | null> {
   const [row] = await select(Value, `SELECT value FROM ${table} WHERE key = $1`, [key]);
@@ -295,7 +298,7 @@ export const sqliteStore: Store = {
   },
 
   async applyRemote(changes) {
-    const touched = new Set<EntityType>();
+    const touched = new Map<EntityType, string[]>();
 
     for (const { id, type, doc, conflict } of changes) {
       const envelope = toEnvelope(id, type, doc);
@@ -350,11 +353,12 @@ export const sqliteStore: Store = {
         id,
       ]);
 
-      touched.add(type);
+      touched.set(type, [...(touched.get(type) ?? []), id]);
     }
 
-    for (const type of touched) {
-      await notifyChange({ type, source: "sync" });
+    for (const [type, ids] of touched) {
+      // The ids let open windows re-read only what changed; a big batch (first sync) just says "reload".
+      await notifyChange({ type, source: "sync", ...(ids.length <= MAX_EVENT_IDS && { ids }) });
     }
   },
 

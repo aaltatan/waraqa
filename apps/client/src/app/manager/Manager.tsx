@@ -1,9 +1,10 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { archiveNote, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
-import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
+import { createGroup, deleteGroup, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import { emptyTrash, listNotes, previewLines, type Note } from "../../features/notes/notes";
+import { emptyTrash, previewLines, type Note } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
+import { useNotes } from "../../features/notes/useNotes";
 import { useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, useUndoKeys } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
@@ -19,8 +20,6 @@ import { TagChips } from "../../features/tags/TagEditor";
 import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton, useConfirm } from "../../lib/ConfirmButton";
 import { useContextMenu, type MenuItem } from "../../lib/ContextMenu";
-import { debounce } from "../../lib/debounce";
-import { onChange } from "../../lib/events";
 import { Empty } from "../../lib/Empty";
 import { Icon } from "../../lib/Icon";
 import { setView, useManagerView } from "./view";
@@ -32,45 +31,12 @@ const NOTE_DRAG = "application/x-waraqa-note";
 
 const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
 
-function useData() {
-  const [notes, setNotes] = useState<Note[]>([]);
-
-  const [groups, setGroups] = useState<Group[]>([]);
-
-  // False until the first read comes back, so an empty list isn't mistaken for "no notes yet".
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    const load = debounce(() => {
-      void listNotes().then((rows) => {
-        setNotes(rows);
-
-        setLoaded(true);
-      });
-
-      void listGroups().then(setGroups);
-    }, 150);
-
-    load();
-
-    const unlisten = onChange((c) => (c.type === "note" || c.type === "group") && load());
-
-    return () => {
-      load.cancel();
-
-      void unlisten.then((f) => f());
-    };
-  }, []);
-
-  return { notes, groups, loaded };
-}
-
 export default function Manager() {
   const t = useT();
 
   const { view } = useManagerView();
 
-  const { notes, groups, loaded } = useData();
+  const { notes, groups, loaded } = useNotes();
 
   useUndoKeys();
 

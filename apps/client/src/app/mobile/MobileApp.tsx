@@ -6,19 +6,19 @@ import { isPermissionGranted, onAction, requestPermission } from "@tauri-apps/pl
 import { z } from "zod";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { createGroup, listGroups, type Group } from "../../features/groups/groups";
+import { createGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import {
   createNote,
   fromText,
   deleteNoteForever,
   emptyTrash,
-  listNotes,
   previewLines,
   updateNote,
   type Note,
 } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
+import { useNotes } from "../../features/notes/useNotes";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, recordNew } from "../../features/notes/undo";
@@ -38,7 +38,6 @@ import { syncNow, useSyncStatus } from "../../features/sync/sync";
 import { TagChips } from "../../features/tags/TagEditor";
 import type { Tag } from "../../features/tags/tags";
 import { ConfirmButton } from "../../lib/ConfirmButton";
-import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
 import { Empty } from "../../lib/Empty";
 import { Icon, type IconName } from "../../lib/Icon";
@@ -49,39 +48,6 @@ import { NoteMenu } from "../note/NoteMenu";
 type Screen = { kind: "notes"; group?: string | null } | { kind: "archive" } | { kind: "trash" } | { kind: "settings" };
 
 const iconButton = "flex size-12 shrink-0 items-center justify-center rounded-full active:bg-black/10";
-
-function useData() {
-  const [notes, setNotes] = useState<Note[]>([]);
-
-  const [groups, setGroups] = useState<Group[]>([]);
-
-  // False until the first read comes back, so an empty list isn't mistaken for "no notes yet".
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    const load = debounce(() => {
-      void listNotes().then((rows) => {
-        setNotes(rows);
-
-        setLoaded(true);
-      });
-
-      void listGroups().then(setGroups);
-    }, 150);
-
-    load();
-
-    const unlisten = onChange((c) => (c.type === "note" || c.type === "group") && load());
-
-    return () => {
-      load.cancel();
-
-      void unlisten.then((f) => f());
-    };
-  }, []);
-
-  return { notes, groups, loaded };
-}
 
 /**
  * Android's back button walks back through the browser history. While anything is open (a note, the
@@ -234,7 +200,7 @@ function PullToSync({ className, children }: { className: string; children: Reac
 export default function MobileApp() {
   const t = useT();
 
-  const { notes, groups, loaded: notesLoaded } = useData();
+  const { notes, groups, loaded: notesLoaded } = useNotes();
 
   const [screen, setScreen] = useState<Screen>({ kind: "notes" });
 

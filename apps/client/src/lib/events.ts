@@ -5,6 +5,8 @@ import { z } from "zod";
 const Change = z.object({
   type: z.enum(["note", "group", "tag", "reminder", "settings", "keyring", "device"]),
   id: z.string().optional(),
+  /** Several changed entities (a sync batch); neither id nor ids means "anything may have changed". */
+  ids: z.array(z.string()).optional(),
   /** "sync": the change came from another device, so open editors must show it. */
   source: z.literal("sync").optional(),
 });

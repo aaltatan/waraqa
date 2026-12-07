@@ -125,6 +125,19 @@ export function createEngine({
     }
   }
 
+  /**
+   * Says whether the tables may hold local edits since it was last asked (it resets on asking). The
+   * scheduler answers from change events, so an idle round skips the full table scan; default: always.
+   */
+  let localChanged = () => true;
+
+  /** recordLocalChanges, but only when something was edited since the last scan. */
+  async function recordIfChanged() {
+    if (localChanged()) {
+      await recordLocalChanges();
+    }
+  }
+
   const status = async () => (cipher ? cipher.status() : "off");
 
   /** Encrypts payloads on the way out once encryption is on. The keyring itself stays readable. */
@@ -277,7 +290,7 @@ export function createEngine({
 
     // Edits saved since the round started (it spent seconds on the network) become versions first, so
     // the merge sees them instead of overwriting them.
-    await recordLocalChanges();
+    await recordIfChanged();
 
     const entries = await store.entries();
 
@@ -610,10 +623,14 @@ export function createEngine({
     },
 
     /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
-    async sync(): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
+    async sync(
+      options: { localChanged?: () => boolean } = {},
+    ): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
       skipped = 0;
 
-      await recordLocalChanges();
+      localChanged = options.localChanged ?? (() => true);
+
+      await recordIfChanged();
 
       folder = byPath(await transport.list());
 

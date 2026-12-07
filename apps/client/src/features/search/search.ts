@@ -10,7 +10,9 @@ const INDEX_VERSION = 3;
 
 const stampOf = (updatedAt: number) => `${updatedAt}.${INDEX_VERSION}`;
 
-const NoteText = z.object({ id: z.string(), title: z.string(), content_text: z.string(), updated_at: z.number() });
+const NoteStamp = z.object({ id: z.string(), updated_at: z.number() });
+
+const NoteText = z.object({ title: z.string(), content_text: z.string() });
 
 let running: Promise<void> = Promise.resolve();
 
@@ -28,10 +30,18 @@ function refreshIndex(): Promise<void> {
         (await select(IndexedRow, "SELECT note_id, stamp FROM notes_fts")).map((r) => [r.note_id, r.stamp]),
       );
 
-      const notes = await select(NoteText, "SELECT id, title, content_text, updated_at FROM notes");
+      // Stamps only: the text is read just for the notes that changed.
+      const notes = await select(NoteStamp, "SELECT id, updated_at FROM notes");
 
       for (const n of notes) {
         if (indexed.get(n.id) === stampOf(n.updated_at)) {
+          continue;
+        }
+
+        const [text] = await select(NoteText, "SELECT title, content_text FROM notes WHERE id = $1", [n.id]);
+
+        // Deleted since the stamps were read: the next refresh drops it from the index.
+        if (!text) {
           continue;
         }
 
@@ -40,7 +50,7 @@ function refreshIndex(): Promise<void> {
         await execute("INSERT INTO notes_fts (note_id, stamp, body) VALUES ($1, $2, $3)", [
           n.id,
           stampOf(n.updated_at),
-          withBareWords(normalizeArabic(`${n.title}\n${n.content_text}`)),
+          withBareWords(normalizeArabic(`${text.title}\n${text.content_text}`)),
         ]);
       }
 

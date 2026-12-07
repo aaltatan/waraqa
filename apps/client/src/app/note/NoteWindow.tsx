@@ -52,7 +52,9 @@ export default function NoteWindow({ id }: { id: string }) {
     void load();
 
     const unlisten = onChange((c) => {
-      if (c.type === "note" && (c.id === undefined || c.id === id)) {
+      const mine = c.id === id || c.ids?.includes(id) || (c.id === undefined && c.ids === undefined);
+
+      if (c.type === "note" && mine) {
         void load();
       }
     });
