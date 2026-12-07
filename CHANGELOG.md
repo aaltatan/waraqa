@@ -3,6 +3,27 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.9 — 2026-12-07
+
+### Added
+
+- Undo and redo buttons in a note's formatting bar.
+- Undo for note changes (color, font, group, pin, title, trash, archive, new and duplicate) with
+  Ctrl+Z and Ctrl+Y when the cursor isn't in the text.
+- An "Undo" notice after moving a note to the trash or the archive, in the Notes Manager and on
+  Android.
+
+### Changed
+
+- Faster with many notes: typing no longer makes the Notes Manager and the Android list reload
+  every note, search only re-reads changed notes, and an idle sync round no longer reads all
+  your notes.
+- A change synced from another device reloads only the note windows it affects.
+
+### Fixed
+
+- A note body arriving from sync no longer ends up in the editor's undo history.
+
 ## 0.1.8 — 2026-12-06
 
 ### Added
