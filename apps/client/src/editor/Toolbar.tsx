@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../features/notes/colors";
-import { updateNote, type Note, type NotePatch } from "../features/notes/notes";
+import type { Note, NotePatch } from "../features/notes/notes";
+import { changeNote } from "../features/notes/undo";
 import { useSettings, useT } from "../features/settings/settings";
 import type { Key } from "../i18n";
 import { Icon } from "../lib/Icon";
@@ -24,7 +25,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
 
   const [styleOpen, setStyleOpen] = useState(false);
 
-  const set = (patch: NotePatch) => void updateNote(note.id, patch);
+  const set = (patch: NotePatch) => void changeNote(note, patch);
 
   const [href, setHref] = useState("");
 
@@ -41,22 +42,25 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
       orderedList: e.isActive("orderedList"),
       taskList: e.isActive("taskList"),
       link: e.isActive("link"),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? "#000000",
     }),
   });
 
   const chain = () => editor.chain().focus();
 
-  const button = (label: ReactNode, title: Key, on: boolean, run: () => void, className = "") => (
+  const button = (label: ReactNode, title: Key, on: boolean, run: () => void, className = "", disabled = false) => (
     <button
       type="button"
+      disabled={disabled}
       title={t(title)}
       aria-label={t(title)}
       aria-pressed={on}
       // Keep the editor selection: a mousedown on the button would otherwise blur it.
       onMouseDown={(e) => e.preventDefault()}
       onClick={run}
-      className={`inline-flex shrink-0 items-center justify-center rounded px-0.5 leading-none hover:bg-current/15 ${SIZE} ${on ? "bg-current/25" : ""} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded px-0.5 leading-none hover:bg-current/15 disabled:opacity-40 disabled:hover:bg-transparent ${SIZE} ${on ? "bg-current/25" : ""} ${className}`}
     >
       {label}
     </button>
@@ -185,6 +189,8 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
 
   return (
     <div className={`flex shrink-0 items-center px-1 pb-1 print:hidden ${ROW}`}>
+      {button(<Icon name="undo" className={iconSize} />, "fmt.undo", false, () => chain().undo().run(), "", !active.canUndo)}
+      {button(<Icon name="redo" className={iconSize} />, "fmt.redo", false, () => chain().redo().run(), "", !active.canRedo)}
       {button("B", "fmt.bold", active.bold, () => chain().toggleBold().run(), "font-bold")}
       {button("I", "fmt.italic", active.italic, () => chain().toggleItalic().run(), "italic")}
       {button("U", "fmt.underline", active.underline, () => chain().toggleUnderline().run(), "underline")}

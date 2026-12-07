@@ -11,7 +11,8 @@ import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { exportNote } from "../../features/notes/markdown";
-import { duplicateNote, getNote, updateNote, type Note } from "../../features/notes/notes";
+import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
+import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
 import { RenameDialog } from "../../features/notes/RenameDialog";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { saveAsTemplate } from "../../features/notes/templates";
@@ -102,6 +103,8 @@ function NoteView({ note }: { note: Note }) {
   const [isDue, setIsDue] = useState(false);
 
   const { editor, save } = useNoteEditor(note);
+
+  useUndoKeys();
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -299,14 +302,19 @@ function NoteView({ note }: { note: Note }) {
       label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
       icon: "pin",
       shortcut: "Alt+Shift+P",
-      onSelect: () => void updateNote(id, { pinned: note.pinned === 1 ? 0 : 1 }),
+      onSelect: () => void changeNote(note, { pinned: note.pinned === 1 ? 0 : 1 }),
     },
     { label: t("note.onTop"), icon: "layers", shortcut: "Alt+T", onSelect: () => void toggleOnTop() },
     {
       label: t("note.duplicate"),
       icon: "copy",
       shortcut: "Alt+D",
-      onSelect: () => void duplicateNote(note).then(openNote),
+      onSelect: () =>
+        void duplicateNote(note).then((copy) => {
+          recordNew(copy);
+
+          return openNote(copy);
+        }),
     },
     {
       label: t("template.save"),

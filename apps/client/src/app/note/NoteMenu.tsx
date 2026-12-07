@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
-import { duplicateNote, updateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { duplicateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { changeNote, recordNew } from "../../features/notes/undo";
 import { exportNote } from "../../features/notes/markdown";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { saveAsTemplate } from "../../features/notes/templates";
@@ -87,7 +88,7 @@ export function NoteMenu(props: Props) {
     return () => void unlisten.then((f) => f());
   }, []);
 
-  const set = (patch: NotePatch) => void updateNote(note.id, patch);
+  const set = (patch: NotePatch) => void changeNote(note, patch);
 
   // Finger-sized on a phone.
   const pad = isMobile ? "min-h-11 px-3" : "px-2 py-0.5";
@@ -205,6 +206,8 @@ export function NoteMenu(props: Props) {
             type="button"
             onClick={() =>
               void duplicateNote(note).then((id) => {
+                recordNew(id);
+
                 setDone("duplicated");
 
                 onDuplicated?.(id);

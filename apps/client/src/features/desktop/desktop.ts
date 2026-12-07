@@ -4,6 +4,7 @@ import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { createNote, fromText, listNotes, updateNote } from "../notes/notes";
 import { saveDevice, useSettings, type Template } from "../settings/settings";
 import { fromTemplate } from "../notes/templates";
+import { recordNew } from "../notes/undo";
 import { getWindow, setWindow, WindowRow } from "./noteWindows";
 
 /** Shows the note on this desktop (creating its window if needed) and remembers it as visible. */
@@ -115,6 +116,8 @@ export async function newNote(
     ...(template && fromTemplate(template)),
     ...body,
   });
+
+  recordNew(id);
 
   await openNote(id);
 }

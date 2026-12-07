@@ -50,7 +50,16 @@ export function useNoteEditor(note: Note) {
   function show(editor: Editor, body: Body) {
     shownContent.current = body.content;
 
-    editor.commands.setContent(parseContent(body.content) ?? "", { emitUpdate: false });
+    // Not undoable: Ctrl+Z must not quietly bring back this device's body over another device's edit.
+    editor
+      .chain()
+      .command(({ tr }) => {
+        tr.setMeta("addToHistory", false);
+
+        return true;
+      })
+      .setContent(parseContent(body.content) ?? "", { emitUpdate: false })
+      .run();
   }
 
   const editor = useEditor({

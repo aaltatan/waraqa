@@ -21,6 +21,8 @@ import {
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { useCardMenu } from "../../features/notes/useCardMenu";
+import { changeNote, recordNew } from "../../features/notes/undo";
+import { UndoToast } from "../../features/notes/UndoToast";
 import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
@@ -399,6 +401,8 @@ export default function MobileApp() {
       ...(template && fromTemplate(template)),
     });
 
+    recordNew(id);
+
     setEditing(id);
   }
 
@@ -506,6 +510,8 @@ export default function MobileApp() {
       <NotificationPrompt />
 
       <Palette notes={notes} onOpen={setEditing} />
+
+      <UndoToast />
     </div>
   );
 }
@@ -846,7 +852,7 @@ function Cards({
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center gap-1 rounded px-2 active:bg-black/10"
-                    onClick={() => void updateNote(note.id, { trashed_at: null })}
+                    onClick={() => void changeNote(note, { trashed_at: null })}
                   >
                     <Icon name="restore" className="size-4" />
 
@@ -990,14 +996,16 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
             onTrash={() => {
               save.flush();
 
-              void updateNote(note.id, { trashed_at: Date.now() });
+              void changeNote(note, { trashed_at: Date.now() }, "undo.trashed");
 
               onClose();
             }}
             onArchive={() => {
               save.flush();
 
-              void updateNote(note.id, { archived_at: note.archived_at === null ? Date.now() : null });
+              void (note.archived_at === null
+                ? changeNote(note, { archived_at: Date.now() }, "undo.archived")
+                : changeNote(note, { archived_at: null }));
 
               onClose();
             }}

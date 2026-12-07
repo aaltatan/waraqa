@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../settings/settings";
-import { updateNote, type Note } from "./notes";
+import type { Note } from "./notes";
+import { changeNote } from "./undo";
 
 /** A modal to set the note's title. Enter saves; Esc, Cancel or a click outside closes it. */
 export function RenameDialog({ note, onClose }: { note: Note; onClose: () => void }) {
@@ -25,7 +26,7 @@ export function RenameDialog({ note, onClose }: { note: Note; onClose: () => voi
       onClose={onClose}
     >
       {/* method="dialog": submitting closes the dialog. */}
-      <form method="dialog" onSubmit={() => void updateNote(note.id, { title: title.trim() })}>
+      <form method="dialog" onSubmit={() => void changeNote(note, { title: title.trim() })}>
         <div className="space-y-2 p-3">
           <h2 id="rename-title" className="text-sm font-semibold">
             {t("note.renameTitle")}

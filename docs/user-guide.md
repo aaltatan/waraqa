@@ -91,6 +91,13 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   first opens a box that says exactly what will happen; nothing is deleted until you press its
   red button. Esc or **Cancel** backs out. With sync on, a note you deleted forever comes back
   (in the trash) if another device changed it after you deleted it, so that change isn't lost.
+- **Undo / redo:** the ↶ ↷ buttons at the start of the formatting bar (or `Ctrl+Z` / `Ctrl+Y`
+  while typing) undo and redo changes to the text. Changes to the note itself (color, font, size,
+  group, pin, title, moving to the trash or archive, a new or duplicated note) are undone with
+  `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z`) when the cursor isn't in the text: click the title bar
+  first, or press them in the Notes Manager. Undoing a new note moves it to the trash. After
+  moving a card to the trash or archive, the Notes Manager also shows an **Undo** button for a
+  few seconds. Each window remembers its own changes until it closes; **Delete forever** can't be undone.
 - **Note cards:** right-click a card for **Show on desktop**, **Pin**, **Duplicate**, **Archive**
   and **Move to trash**, without opening the note. In Archive and Trash the menu has
   **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse
@@ -163,6 +170,9 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   history. Color, text color, font and size are in the formatting bar under the note; swipe it
   sideways to see all the buttons.
   Once you have templates, **New from template…** sits at the top of the note list.
+- **Undo / redo:** the ↶ ↷ buttons at the start of the formatting bar undo and redo changes to
+  the text. After moving a note to the trash or archive, an **Undo** button shows at the bottom
+  for a few seconds and brings it back.
 - **Share to Waraqa:** in another app (browser, messages, …) choose **Share → Waraqa**: the
   shared text becomes a new note and opens for editing.
 - **Home-screen widget** (the phone's version of the desktop's floating notes): touch and hold an

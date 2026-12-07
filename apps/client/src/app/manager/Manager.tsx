@@ -2,9 +2,11 @@ import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { archiveNote, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, listGroups, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
-import { emptyTrash, listNotes, previewLines, updateNote, type Note } from "../../features/notes/notes";
+import { emptyTrash, listNotes, previewLines, type Note } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useCardMenu } from "../../features/notes/useCardMenu";
+import { changeNote, useUndoKeys } from "../../features/notes/undo";
+import { UndoToast } from "../../features/notes/UndoToast";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { isFiltered } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
@@ -69,6 +71,8 @@ export default function Manager() {
   const { view } = useManagerView();
 
   const { notes, groups, loaded } = useData();
+
+  useUndoKeys();
 
   // Ctrl+K: the note finder, as in editors and browsers.
   useEffect(() => {
@@ -185,10 +189,10 @@ export default function Manager() {
     onDrop: (e: DragEvent) => {
       setDropTarget(null);
 
-      const id = e.dataTransfer.getData(NOTE_DRAG);
+      const note = notes.find((n) => n.id === e.dataTransfer.getData(NOTE_DRAG));
 
-      if (id) {
-        void updateNote(id, { group_id: groupId });
+      if (note) {
+        void changeNote(note, { group_id: groupId });
       }
     },
   });
@@ -450,6 +454,8 @@ export default function Manager() {
       {confirm.element}
 
       <Palette notes={notes} onOpen={(id) => void openNote(id)} />
+
+      <UndoToast />
     </div>
   );
 }
@@ -603,7 +609,7 @@ function NoteGrid({
                       className={cardButton}
                       title={t("manager.restore")}
                       aria-label={t("manager.restore")}
-                      onClick={() => void updateNote(note.id, { trashed_at: null })}
+                      onClick={() => void changeNote(note, { trashed_at: null })}
                     >
                       <Icon name="restore" className="size-4" />
                     </button>
@@ -625,7 +631,7 @@ function NoteGrid({
                       className={cardButton}
                       title={t("note.unarchive")}
                       aria-label={t("note.unarchive")}
-                      onClick={() => void updateNote(note.id, { archived_at: null })}
+                      onClick={() => void changeNote(note, { archived_at: null })}
                     >
                       <Icon name="restore" className="size-4" />
                     </button>
