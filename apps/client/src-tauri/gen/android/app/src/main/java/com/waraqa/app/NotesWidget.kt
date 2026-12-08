@@ -9,16 +9,18 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import android.view.View
 import android.widget.RemoteViews
 
 /**
  * Home-screen widget: the notes of the group open in the app, one note at a time (tap the
- * paper's start or end edge for the previous or next one), with a + button in the corner for a new note in that group. Phones have no floating notes,
- * so this is the Android counterpart of the desktop's notes.
+ * paper's start or end edge for the previous or next one), lying on the next note's paper, with a
+ * + button in the corner for a new note in that group. Phones have no floating notes, so this is
+ * the Android counterpart of the desktop's notes.
+ *
+ * Two flippers move together on a flip: widget_stack (the notes) and widget_papers (the tilted
+ * papers underneath, each the note after the one shown). Their animations are paired: the top
+ * sheet slides off, the paper underneath rises into its place, and the note's text lands on it.
  *
  * Taps open the app through deep links (com.waraqa.app://note?id=… and com.waraqa.app://new),
  * handled in share.rs like a share.
@@ -30,10 +32,11 @@ class NotesWidget : AppWidgetProvider() {
     }
 
     manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_stack)
+
+    manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_papers)
   }
 
-  /** [behind]: the note whose paper lies behind, when it isn't simply the next one (mid-flip). */
-  fun views(context: Context, widgetId: Int, behind: Int? = null): RemoteViews {
+  fun views(context: Context, widgetId: Int): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.notes_widget)
 
     // A distinct data URI per widget, or Android reuses one adapter for every widget.
@@ -44,6 +47,10 @@ class NotesWidget : AppWidgetProvider() {
     views.setRemoteAdapter(R.id.widget_stack, adapter)
 
     views.setEmptyView(R.id.widget_stack, R.id.widget_empty)
+
+    // The papers underneath come from the same service, told apart by the URI's path.
+    @Suppress("DEPRECATION")
+    views.setRemoteAdapter(R.id.widget_papers, Intent(adapter).setData(Uri.parse("widget://$widgetId/papers")))
 
     // Each card fills in its own note link (NotesWidgetService); the template must stay mutable.
     val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -70,12 +77,16 @@ class NotesWidget : AppWidgetProvider() {
 
     val count = colors(context).size
 
-    // The group may have shrunk since the position was saved.
+    // The group may have shrunk since the position was saved. Both flippers show the same index:
+    // paper i is the note after note i.
     if (count > 0) {
       views.setDisplayedChild(R.id.widget_stack, shown(context, widgetId))
+
+      views.setDisplayedChild(R.id.widget_papers, shown(context, widgetId))
     }
 
-    nextPaper(context, widgetId, views, behind)
+    // With one note there is no next one to lie underneath.
+    views.setViewVisibility(R.id.widget_papers, if (count > 1) View.VISIBLE else View.GONE)
 
     // The group these notes come from, as a badge pinned to the paper's top corner.
     views.setTextViewText(R.id.widget_group, prefs(context).getString(KEY_GROUP, null) ?: context.getString(R.string.widget_all_notes))
@@ -103,29 +114,11 @@ class NotesWidget : AppWidgetProvider() {
 
     val step = if (intent.action == ACTION_NEXT) 1 else -1
 
-    val old = shown(context, id)
-
-    prefs.edit().putInt(position(id), (old + step).mod(count)).commit()
-
-    // While the note lifts into place, the paper behind keeps showing what lay there (the note
-    // now lifting, for next): repainting it at once would show the note after it too early.
-    val manager = AppWidgetManager.getInstance(context)
+    prefs.edit().putInt(position(id), (shown(context, id) + step).mod(count)).commit()
 
     // A full update, not showNext(): launchers drop partial flipper updates, and this also keeps
     // the widget's place when the launcher restarts.
-    manager.updateAppWidget(id, views(context, id, behind = old + 1))
-
-    // Then lay the following note behind it, once the flip has settled (scaled like the
-    // animation itself by the phone's animation speed setting).
-    val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-
-    val pending = goAsync()
-
-    Handler(Looper.getMainLooper()).postDelayed({
-      manager.updateAppWidget(id, views(context, id))
-
-      pending.finish()
-    }, (FLIP_MS * scale).toLong())
+    AppWidgetManager.getInstance(context).updateAppWidget(id, views(context, id))
   }
 
   private fun flip(context: Context, widgetId: Int, action: String): PendingIntent {
@@ -149,16 +142,13 @@ class NotesWidget : AppWidgetProvider() {
 
     /**
      * The colors of the notes the widgets show, in order ("-256,-3355444"): NotesWidgetService
-     * saves them after each load. Their count lets the edges step and wrap around, and the next
-     * one tints the paper behind.
+     * saves them after each load, and a change redraws the widgets. Their count lets the edges
+     * step and wrap around.
      */
     const val KEY_COLORS = "colors"
 
     /** The name of the group the widgets show, or none for all notes (NotesWidgetService saves it). */
     const val KEY_GROUP = "group"
-
-    /** How long a flip takes to settle (widget_note_in), before the paper behind is repainted. */
-    private const val FLIP_MS = 560L
 
     private fun colors(context: Context): List<Int> =
       prefs(context).getString(KEY_COLORS, null).orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toInt() }
@@ -170,26 +160,11 @@ class NotesWidget : AppWidgetProvider() {
       return if (count == 0) 0 else prefs(context).getInt(position(widgetId), 0) % count
     }
 
-    /** Tints the paper behind with the next note's color, or hides it when there is no other note. */
-    private fun nextPaper(context: Context, widgetId: Int, views: RemoteViews, behind: Int? = null) {
-      val colors = colors(context)
-
-      val visibility = if (colors.size > 1) View.VISIBLE else View.GONE
-
-      views.setViewVisibility(R.id.widget_next_paper, visibility)
-
-      views.setViewVisibility(R.id.widget_next_paper_edge, visibility)
-
-      if (colors.size > 1) {
-        views.setInt(R.id.widget_next_paper, "setColorFilter", colors[(behind ?: (shown(context, widgetId) + 1)).mod(colors.size)])
-      }
-    }
-
     /**
-     * Repaints every widget once NotesWidgetService has loaded different notes, so the paper
-     * behind shows the new next one. A full update: launchers drop partial ones.
+     * Redraws every widget once NotesWidgetService has loaded different notes (another count or
+     * group), so the positions and the badge follow. A full update: launchers drop partial ones.
      */
-    fun updateNextPapers(context: Context) {
+    fun redraw(context: Context) {
       val manager = AppWidgetManager.getInstance(context)
 
       for (id in manager.getAppWidgetIds(ComponentName(context, NotesWidget::class.java))) {

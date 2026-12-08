@@ -1,28 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NotesWidget: one note at a time, as a sheet of paper lying on the next note (tilted behind).
+<!-- NotesWidget: one note at a time, as a sheet of paper lying on the next note (tilted beneath).
      Widgets can't detect sideways swipes, so tapping the paper's start or end edge shows the
      previous or next note (NotesWidget.onReceive); tapping the middle opens the note. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- The next note, tilted behind the shown one; NotesWidget tints it and hides it when there
-         is no other note. -->
-    <ImageView
-        android:id="@+id/widget_next_paper"
+    <!-- The papers underneath: each the note after the one shown, tilted (notes_widget_paper).
+         Flips with widget_stack; NotesWidget hides it when there is no other note. -->
+    <AdapterViewFlipper
+        android:id="@+id/widget_papers"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_next_paper" />
-
-    <ImageView
-        android:id="@+id/widget_next_paper_edge"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_next_paper_edge" />
+        android:animateFirstView="false"
+        android:inAnimation="@animator/widget_paper_in"
+        android:loopViews="true"
+        android:outAnimation="@animator/widget_paper_out"
+        android:saveEnabled="false" />
 
     <!-- saveEnabled off: when a launcher re-creates the widget it would otherwise restore the
          flipper's own remembered page over the one NotesWidget saved. -->

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One paper in NotesWidget's underneath flipper: the next note's sheet, tilted 4° (the root's
+     rotation, which widget_paper_out turns back to 0° as the paper rises). The sheet keeps the same
+     14dp inset as the notes on top, so a risen paper lines up with them exactly; the tilted
+     corners stay inside the widget. Tinted with the note's color in NotesWidgetService. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:rotation="4">
+
+    <ImageView
+        android:id="@+id/widget_paper_fill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="14dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_card_fill" />
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="14dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_card_edge" />
+</FrameLayout>

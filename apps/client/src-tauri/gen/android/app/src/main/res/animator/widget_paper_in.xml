@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flip, the new paper underneath (the note after the one now shown): it settles in, tilted, once
+     the risen paper is covered by the landed note. Rotation is set throughout because the flipper
+     reuses views, and a paper that rose last time would otherwise come back straight. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="600">
+    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="4" />
+        <keyframe android:fraction="1" android:value="4" />
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="alpha" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0" />
+        <keyframe android:fraction="0.8" android:value="0" />
+        <keyframe android:fraction="1" android:interpolator="@android:interpolator/decelerate_quad" android:value="1" />
+    </propertyValuesHolder>
+</objectAnimator>

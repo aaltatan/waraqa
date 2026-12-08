@@ -14,14 +14,18 @@ import org.json.JSONObject
 import java.io.File
 import kotlin.math.pow
 
-/** Feeds NotesWidget's stack: the cards of the notes in the group open in the app. */
+/**
+ * Feeds NotesWidget's two flippers: the cards of the notes in the group open in the app, or (for a
+ * "widget://<id>/papers" URI) the tilted papers underneath them, paper i in the color of note i + 1.
+ */
 class NotesWidgetService : RemoteViewsService() {
-  override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext)
+  override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
+    Factory(applicationContext, papers = intent.data?.path == "/papers")
 }
 
 private class Card(val id: String, val title: String, val body: String, val color: String)
 
-private class Factory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
+private class Factory(private val context: Context, private val papers: Boolean) : RemoteViewsService.RemoteViewsFactory {
   private var cards = emptyList<Card>()
 
   /** The name of the group the cards come from, or null for all notes (the widget's badge). */
@@ -41,7 +45,12 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
       emptyList()
     }
 
-    // NotesWidget steps through these and paints the next one behind the shown note.
+    // The cards' factory alone keeps NotesWidget's record, so a change redraws the widget once.
+    if (papers) {
+      return
+    }
+
+    // NotesWidget steps through these (their count) and its badge names the group.
     val colors = cards.joinToString(",") { colorOf(it.color).toString() }
 
     val prefs = NotesWidget.prefs(context)
@@ -52,7 +61,7 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
     if (changed) {
       prefs.edit().putString(NotesWidget.KEY_COLORS, colors).putString(NotesWidget.KEY_GROUP, groupName).commit()
 
-      NotesWidget.updateNextPapers(context)
+      NotesWidget.redraw(context)
     }
   }
 
@@ -101,6 +110,14 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
   override fun getCount() = cards.size
 
   override fun getViewAt(position: Int): RemoteViews {
+    if (papers) {
+      val views = RemoteViews(context.packageName, R.layout.notes_widget_paper)
+
+      views.setInt(R.id.widget_paper_fill, "setColorFilter", colorOf(cards[(position + 1) % cards.size].color))
+
+      return views
+    }
+
     val card = cards[position]
 
     val views = RemoteViews(context.packageName, R.layout.notes_widget_card)

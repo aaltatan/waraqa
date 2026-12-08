@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flip, the paper underneath: as the top sheet slides off (widget_note_out), the paper that lay
+     beneath it rises from its 4° tilt and straightens into the top place. It stays there until the
+     note's text has landed on it (widget_note_in, same 600 ms timeline), then gives way.
+     The flipper starts all four animations together, so the timing lives in keyframes. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="600">
+    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="4" />
+        <keyframe android:fraction="0.15" android:value="4" />
+        <keyframe android:fraction="0.7" android:interpolator="@android:interpolator/decelerate_cubic" android:value="0" />
+        <keyframe android:fraction="1" android:value="0" />
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="alpha" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="1" />
+        <keyframe android:fraction="0.92" android:value="1" />
+        <keyframe android:fraction="1" android:value="0" />
+    </propertyValuesHolder>
+</objectAnimator>
