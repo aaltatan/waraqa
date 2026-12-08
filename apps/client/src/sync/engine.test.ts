@@ -165,6 +165,45 @@ describe("sync engine", () => {
     expect(w.cloud.files.has("log/" + A + "/0000000001.json")).toBe(true);
   });
 
+  it("marks notes another device created as new, but not edits or a first sync's notes", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const created: string[] = [];
+
+    const { applyRemote } = b.store;
+
+    b.store.applyRemote = async (changes) => {
+      created.push(...changes.filter((c) => c.isNew).map((c) => c.id));
+
+      return applyRemote(changes);
+    };
+
+    a.rows.set("old", note("there before B joined"));
+
+    await a.engine.sync();
+
+    // B's first sync: the existing note isn't new to the user.
+    await b.engine.sync();
+
+    expect(created).toEqual([]);
+
+    a.rows.set("old", note("edited"));
+
+    a.rows.set("n2", note("fresh"));
+
+    w.tick(1000);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(created).toEqual(["n2"]);
+  });
+
   it("lists the app folder once per round, and reads nothing when nothing changed", async () => {
     const w = world();
 

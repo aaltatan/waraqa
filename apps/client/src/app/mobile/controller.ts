@@ -1,5 +1,6 @@
 import { autoBackup } from "../../features/backup/backup";
 import { loadSettings } from "../../features/settings/settings";
+import { notifyRemote } from "../../features/sync/notify";
 import { startSync, syncNow, syncSoon } from "../../features/sync/sync";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
@@ -27,6 +28,11 @@ export async function startMobile() {
 
     if (change.type === "note" || change.type === "reminder") {
       reschedule();
+    }
+
+    // Shown only if the app is in the background (the sync when leaving it can land after that).
+    if (change.type === "note" && change.source === "sync" && change.ids) {
+      void notifyRemote(change.ids, change.created ?? [], async () => document.visibilityState === "visible");
     }
   });
 

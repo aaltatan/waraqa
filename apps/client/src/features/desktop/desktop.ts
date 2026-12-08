@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
 import { execute, select } from "../../db";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { createNote, fromText, listNotes, updateNote } from "../notes/notes";
@@ -44,6 +45,24 @@ export async function restoreVisible(): Promise<number> {
   await Promise.all(rows.map((w) => openWindow(w.note_id, w)));
 
   return rows.length;
+}
+
+/** Notes another device just created: shown on this desktop, if they belong to the group shown. */
+export async function openCreated(ids: string[]) {
+  if (ids.length === 0) {
+    return;
+  }
+
+  const placeholders = ids.map((_, i) => `$${i + 2}`).join(", ");
+
+  const rows = await select(
+    z.object({ id: z.string() }),
+    `SELECT id FROM notes WHERE id IN (${placeholders})
+     AND trashed_at IS NULL AND archived_at IS NULL AND ($1 IS NULL OR group_id = $1)`,
+    [visibleGroup(), ...ids],
+  );
+
+  await Promise.all(rows.map((r) => openNote(r.id)));
 }
 
 /** Marks every note (in the shown group) visible and opens them all. */

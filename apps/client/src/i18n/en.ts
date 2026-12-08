@@ -247,6 +247,13 @@ export const en = {
   "crypto.mismatch": "The two passphrases don't match.",
   "sync.clockOff":
     "This computer's clock is more than 2 minutes off. Set it right in Windows settings so edits keep the right order.",
+  "sync.every": "Check for changes every",
+  "sync.seconds": "{count} seconds",
+  "sync.minutes": "{count} minutes",
+  "sync.notifyRemote": "Notify me when another device adds or edits a note",
+  "sync.notifyNew": "New note on {device}",
+  "sync.notifyEdited": "Edited on {device}",
+  "sync.notifyMany": "{count} notes changed on {device}",
   "conflict.banner": "This note was also changed on another device.",
   "conflict.bannerFrom": "This note was also changed on {device} ({time}).",
   "conflict.anotherDevice": "another device",

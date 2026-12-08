@@ -30,7 +30,10 @@ export const useSyncStatus = create<SyncStatus>(() => ({
   clockOff: false,
 }));
 
-const POLL_MS = 30_000;
+/** How long until the next check for other devices' changes (Settings → Google Drive sync). */
+function pollMs() {
+  return useSettings.getState().device.syncEvery * 1000;
+}
 
 /** Local edits are collected for this long before uploading. */
 const PUSH_DELAY_MS = 1_500;
@@ -68,6 +71,11 @@ function takeDirty() {
 function schedule(ms: number) {
   clearTimeout(timer);
 
+  // Android freezes a hidden app anyway; coming back syncs at once (startMobile's visibilitychange).
+  if (isMobile && document.visibilityState === "hidden" && ms > 0) {
+    return;
+  }
+
   if (engine) {
     timer = setTimeout(() => void run(), ms);
   }
@@ -88,7 +96,7 @@ async function run() {
 
   useSyncStatus.setState({ state: "syncing" });
 
-  let next = POLL_MS;
+  let next = pollMs();
 
   // shortcut: periodic full scan covers a missed change event; drop it once events are trusted.
   if (rounds++ % FULL_SCAN_EVERY === 0) {
@@ -238,6 +246,11 @@ export function syncSoon() {
   dirty = true;
 
   request(PUSH_DELAY_MS);
+}
+
+/** The check interval changed: wait the new interval from now, not the rest of the old one. */
+export function pollChanged() {
+  request(pollMs());
 }
 
 export function syncNow() {

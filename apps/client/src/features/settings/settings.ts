@@ -69,7 +69,14 @@ export const DeviceSettings = z.object({
   lastBackupAt: z.number().catch(0),
   /** How the note finder (command palette) matches; see features/search/methods.ts. */
   searchMethod: z.enum(SEARCH_METHODS).catch("keywords"),
+  /** Seconds between checks for other devices' changes (Settings → Google Drive sync). */
+  syncEvery: z.number().int().min(5).catch(10),
+  /** A notification when another device adds or edits a note. */
+  notifyRemote: z.boolean().catch(true),
 });
+
+/** The choices for `syncEvery`, in seconds. */
+export const SYNC_EVERY = [5, 10, 30, 60, 300] as const;
 
 export type DeviceSettings = z.infer<typeof DeviceSettings>;
 

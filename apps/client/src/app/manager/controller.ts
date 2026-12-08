@@ -9,6 +9,7 @@ import { autoBackup } from "../../features/backup/backup";
 import { openPalette } from "../../features/search/Palette";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { loadSettings, useSettings } from "../../features/settings/settings";
+import { notifyRemote } from "../../features/sync/notify";
 import { flushSync, startSync, syncNow, syncOnFocus, syncSoon } from "../../features/sync/sync";
 import { translate } from "../../i18n";
 import { debounce } from "../../lib/debounce";
@@ -91,6 +92,11 @@ function applyDeviceHotkeys() {
 
 const Fired = z.object({ noteId: z.string() });
 
+/** The manager or a note window has focus: the user sees synced changes arrive, no need to notify. */
+async function usingApp() {
+  return (await getCurrentWindow().isFocused()) || (await invoke<boolean>("note_focused"));
+}
+
 export async function startDesktop() {
   await loadSettings();
 
@@ -130,6 +136,12 @@ export async function startDesktop() {
 
     if (change.type === "note" || change.type === "reminder") {
       reschedule();
+    }
+
+    if (change.type === "note" && change.source === "sync" && change.ids) {
+      void desktop.openCreated(change.created ?? []);
+
+      void notifyRemote(change.ids, change.created ?? [], usingApp);
     }
   });
 

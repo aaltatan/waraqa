@@ -7,6 +7,8 @@ const Change = z.object({
   id: z.string().optional(),
   /** Several changed entities (a sync batch); neither id nor ids means "anything may have changed". */
   ids: z.array(z.string()).optional(),
+  /** Of `ids`, the ones another device created (sync only): new notes to show and announce. */
+  created: z.array(z.string()).optional(),
   /** "sync": the change came from another device, so open editors must show it. */
   source: z.literal("sync").optional(),
 });

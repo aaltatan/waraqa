@@ -10,7 +10,8 @@ export type Entry = { type: EntityType; doc: Doc };
 /** What the expanded tables hold now: an entity's synced fields without `deleted` and `contentBase(s)`. */
 export type Row = { type: EntityType; fields: Record<string, unknown> };
 
-export type Applied = { id: string; type: EntityType; doc: Doc; conflict: Conflict | null };
+/** `isNew`: another device created it since this device started syncing (never true on a first sync). */
+export type Applied = { id: string; type: EntityType; doc: Doc; conflict: Conflict | null; isNew?: boolean };
 
 export type SyncState = {
   /** False until this device has loaded a snapshot (or found none). */
@@ -265,6 +266,9 @@ export function createEngine({
   /** Files and envelopes this round could not read (damaged, or from a newer app version). */
   let skipped = 0;
 
+  /** This round is the device's first: everything it pulls is the existing notes, not new ones. */
+  let firstRound = false;
+
   /** The parsed file, or null if it is missing or damaged; a damaged one is counted and skipped. */
   function parsed<T>(schema: z.ZodType<T>, text: string | null): T | null {
     if (text === null) {
@@ -328,6 +332,7 @@ export function createEngine({
           type,
           doc,
           conflict: conflict ?? applied.get(envelope.id)?.conflict ?? null,
+          isNew: !firstRound && !entries.has(envelope.id),
         });
       }
     }
@@ -635,6 +640,8 @@ export function createEngine({
       folder = byPath(await transport.list());
 
       const state = await store.state();
+
+      firstRound = !state.started;
 
       // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
       if (!state.started) {

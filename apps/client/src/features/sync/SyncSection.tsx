@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { ConfirmButton } from "../../lib/ConfirmButton";
 import { Icon } from "../../lib/Icon";
-import { useSettings, useT } from "../settings/settings";
+import { saveDevice, SYNC_EVERY, useSettings, useT } from "../settings/settings";
 import { signIn, signOut } from "./account";
 import { DevicesSection } from "./DevicesSection";
 import { EncryptionSection } from "./EncryptionSection";
-import { startSync, stop, syncNow, useSyncStatus } from "./sync";
+import { pollChanged, startSync, stop, syncNow, useSyncStatus } from "./sync";
 
 const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
@@ -41,7 +41,7 @@ export function SyncStatusLine({ className = "" }: { className?: string }) {
 
   const { state, lastSyncAt, error, clockOff } = useSyncStatus();
 
-  // A quiet round takes a moment every 30 s: say "Syncing…" only for one that takes a while.
+  // A quiet round takes a moment every few seconds: say "Syncing…" only for one that takes a while.
   const slow = useAfter(state === "syncing", 1_000);
 
   const message =
@@ -96,6 +96,10 @@ export function SyncSection() {
   const t = useT();
 
   const account = useSettings((s) => s.device.account);
+
+  const syncEvery = useSettings((s) => s.device.syncEvery);
+
+  const notifyRemote = useSettings((s) => s.device.notifyRemote);
 
   // Waiting for the encryption passphrase still counts as signed in.
   const syncing = useSyncStatus((s) => s.state !== "off" || s.error === "locked");
@@ -160,6 +164,32 @@ export function SyncSection() {
               {t("sync.signOut")}
             </ConfirmButton>
           </div>
+
+          <label className="flex items-center gap-3">
+            <span>{t("sync.every")}</span>
+
+            <select
+              value={syncEvery}
+              onChange={(e) => void saveDevice({ syncEvery: Number(e.target.value) }).then(pollChanged)}
+              className="rounded border border-gray-300 bg-white px-2 py-1"
+            >
+              {SYNC_EVERY.map((s) => (
+                <option key={s} value={s}>
+                  {s < 60 ? t("sync.seconds", { count: String(s) }) : t("sync.minutes", { count: String(s / 60) })}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={notifyRemote}
+              onChange={(e) => void saveDevice({ notifyRemote: e.target.checked })}
+            />
+
+            {t("sync.notifyRemote")}
+          </label>
 
           <DevicesSection />
 

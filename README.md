@@ -23,6 +23,8 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 **On Android**
 - Colored note cards and a full-screen editor, with groups, search, trash and archive.
 - Reminders ring as phone notifications even when the app is closed.
+- Edits sync within seconds; new notes from another device pop up on the Windows desktop, and
+  both Windows and Android notify you about notes added or edited elsewhere.
 - A home-screen widget: swipe through the notes of the group you have open, with **+** for a
   new one.
 

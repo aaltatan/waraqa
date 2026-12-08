@@ -138,8 +138,16 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
-  and come back. Notes then sync about every 30 seconds, shortly after each edit, and when you
-  click into the manager or a note after being away (tray → **Sync now** to do it at once).
+  and come back. Notes then sync shortly after each edit, when you click into the manager or a
+  note after being away (tray → **Sync now** to do it at once), and every 10 seconds otherwise.
+  Change that under **Check for changes every** (5 seconds to 5 minutes). A quiet check is one
+  tiny request, so even 5 seconds costs little data or battery. A note created on another
+  device opens on your desktop by itself if it belongs to the group you're showing. When
+  another device adds or edits a note and you aren't using Waraqa, a notification says which
+  note and on which device. Turn it off with **Notify me when another device adds or edits a
+  note**. On Android it shows when the app is in the background, and even when it's closed: the
+  phone checks about every 15 minutes (Android doesn't allow more often) while it has a network.
+  Tap it to open the note; the change itself arrives as soon as the app opens.
   **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
   the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same

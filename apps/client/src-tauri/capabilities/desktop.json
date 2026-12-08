@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "Main window, Windows only: global hotkeys, start with Windows, read the clipboard (quick capture), copy Windows Sticky Notes' database to import it",
+  "description": "Main window, Windows only: global hotkeys, start with Windows, read the clipboard (quick capture), notify about changes from other devices, copy Windows Sticky Notes' database to import it",
   "platforms": [
     "windows",
     "macOS",
@@ -17,6 +17,8 @@
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
     "clipboard-manager:allow-read-text",
+    "notification:allow-is-permission-granted",
+    "notification:allow-notify",
     "fs:allow-exists",
     "fs:allow-copy-file",
     {

@@ -300,7 +300,9 @@ export const sqliteStore: Store = {
   async applyRemote(changes) {
     const touched = new Map<EntityType, string[]>();
 
-    for (const { id, type, doc, conflict } of changes) {
+    const created = new Map<EntityType, string[]>();
+
+    for (const { id, type, doc, conflict, isNew } of changes) {
       const envelope = toEnvelope(id, type, doc);
 
       const { deleted, contentBase, contentBases, ...fields } = doc.fields;
@@ -354,11 +356,17 @@ export const sqliteStore: Store = {
       ]);
 
       touched.set(type, [...(touched.get(type) ?? []), id]);
+
+      if (isNew && !deleted) {
+        created.set(type, [...(created.get(type) ?? []), id]);
+      }
     }
 
     for (const [type, ids] of touched) {
       // The ids let open windows re-read only what changed; a big batch (first sync) just says "reload".
-      await notifyChange({ type, source: "sync", ...(ids.length <= MAX_EVENT_IDS && { ids }) });
+      const small = ids.length <= MAX_EVENT_IDS;
+
+      await notifyChange({ type, source: "sync", ...(small && { ids, created: created.get(type) ?? [] }) });
     }
   },
 

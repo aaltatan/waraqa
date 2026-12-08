@@ -88,7 +88,7 @@ counts, and clean-up deletes the other in a later round.
 1. Debounced 1.5 s after the last local change (and on "Sync now"). Local edits reach the
    outbox by comparing the tables with `sync_entities`. That full scan runs only when a change
    event arrived since the last one (or "Sync now", quitting, a failed round), plus every 10th
-   round as a safety net, so an idle 30 s poll doesn't read every note
+   round as a safety net, so an idle poll doesn't read every note
    ([ADR 0017](decisions/0017-local-caching.md)).
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
@@ -108,7 +108,7 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
 ## 6. Pull (get other devices' changes)
 
-1. Every 30 s while the app is open or visible, on window focus (the manager, or a note window,
+1. Every `syncEvery` seconds (device setting, default 10; Android schedules nothing while hidden) while the app is open or visible, on window focus (the manager, or a note window,
    which asks the manager with a `sync:focus` event; skipped if the last round was under 10 s
    ago), on Android resume, when the network comes back, on "Sync now" and after each push. A round also runs when Android
    sends the app to the background, and before the desktop app quits (waiting at most 5 s). Back off exponentially to 5 min while offline or on HTTP 429
@@ -128,7 +128,10 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
    between that and writing the merged note is kept too: as the note's body if the incoming
    version didn't change the body, otherwise as a conflict copy. An open editor doesn't swap in
    an incoming body while it has focus; it shows it on blur, or keeps it as a conflict copy if
-   the user's next save replaces it.
+   the user's next save replaces it. The change event lists the notes another device *created*
+   (no entry here before, and not in this device's first round). On Windows those open as note
+   windows if they're in the group shown. Both platforms notify about the notes in the event
+   unless the user is looking at the app (`features/sync/notify.ts`).
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
    older than an hour.
 
