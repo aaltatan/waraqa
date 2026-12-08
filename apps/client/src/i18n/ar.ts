@@ -57,6 +57,8 @@ export const ar: Record<keyof typeof en, string> = {
   "note.pin": "تثبيت أعلى القائمة",
   "note.unpin": "إلغاء التثبيت",
   "note.pinned": "مثبّتة",
+  "note.sync": "مزامنة هذه الملاحظة",
+  "note.syncHint": "عند الإيقاف: تبقى على هذا الجهاز فقط وتُحذف من أجهزتك الأخرى.",
   "note.archive": "أرشفة",
   "note.unarchive": "إخراج من الأرشيف",
   "note.tags": "الوسوم",

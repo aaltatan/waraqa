@@ -95,6 +95,8 @@ const DEVICE_LOCAL = [
   "zOrder",
   "has_conflict",
   "hasConflict",
+  "local_only",
+  "localOnly",
 ];
 
 describe("synced columns", () => {

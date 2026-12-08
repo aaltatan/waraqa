@@ -154,6 +154,11 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   time, it shows a banner saying on which device and when the other version was written: look
   at it and pick one. Either choice clears the banner and drops the version you didn't keep
   (the note's version history still has earlier versions).
+- **Keep a note on this device only:** in the note's **☰** menu, untick **Sync this note**. The
+  note and its reminder then stay on this device and never go to Google Drive. If it had already
+  synced, your other devices remove their copy at their next sync (the copies kept in Google
+  Drive's hidden folder are cleared as its usual clean-up runs, within about 90 days). Tick it
+  again to send it to your other devices again. The switch is per device, and backups keep it.
 - **Devices:** the same section lists every device that syncs with your account and when each
   last synced (greyed out after 90 days away). Give this device a name there, such as "Office
   PC", so you can tell your devices apart. "N changes waiting to upload" means this device

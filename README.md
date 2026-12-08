@@ -45,6 +45,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Notes sync through a hidden app folder in **your own** Google Drive. Waraqa can't see your
   other files, and there's no Waraqa server.
 - Each device works fully offline and catches up when it's back online.
+- Any note can be kept on one device only: untick **Sync this note** in its menu.
 - Where a note sits on a screen stays on that device; only the note itself syncs.
 - Optional end-to-end encryption with a passphrase: Google only ever stores scrambled notes.
 

@@ -28,6 +28,7 @@ const note = (id: string, extra: Partial<Note> = {}): Note => ({
   created_at: 1,
   updated_at: 1,
   has_conflict: 0,
+  local_only: 0,
   ...extra,
 });
 

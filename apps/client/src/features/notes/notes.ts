@@ -24,6 +24,8 @@ export const NoteRow = z.object({
   updated_at: z.number(),
   /** Device-local: another device's concurrent edit was kept aside in local_revisions. */
   has_conflict: z.number(),
+  /** Device-local: 1 keeps the note (and its reminders) out of sync. */
+  local_only: z.number(),
 });
 
 export type Note = z.infer<typeof NoteRow>;
@@ -107,6 +109,16 @@ export async function updateNote(id: string, patch: NotePatch) {
     await keepVersion(id, patch.content);
   }
   await update("notes", "id", id, { ...patch, updated_at: Date.now() }, [...EDITABLE, "updated_at"]);
+
+  await notifyChange({ type: "note", id });
+}
+
+/**
+ * Stops or starts syncing the note. Stopping removes it from the other devices (the next sync round
+ * sees it as gone); starting sends it again. updated_at stays, since nothing about the note changed.
+ */
+export async function setLocalOnly(id: string, localOnly: boolean) {
+  await execute("UPDATE notes SET local_only = $1 WHERE id = $2", [Number(localOnly), id]);
 
   await notifyChange({ type: "note", id });
 }

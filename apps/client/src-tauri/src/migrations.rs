@@ -187,5 +187,14 @@ pub fn all() -> Vec<Migration> {
             WHERE kind = 'conflict' AND note_id IN (SELECT id FROM notes WHERE has_conflict = 0);
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 7,
+        description: "notes kept on this device only",
+        sql: "
+            -- Device-local, never synced: the sync scan skips these notes and their reminders (ADR 0020).
+            ALTER TABLE notes ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

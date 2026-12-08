@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
-import { duplicateNote, type Note, type NotePatch } from "../../features/notes/notes";
+import { duplicateNote, setLocalOnly, type Note, type NotePatch } from "../../features/notes/notes";
 import { changeNote, recordNew } from "../../features/notes/undo";
 import { exportNote } from "../../features/notes/markdown";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
@@ -141,6 +141,23 @@ export function NoteMenu(props: Props) {
       </Row>
 
       <TagEditor noteId={note.id} />
+
+      <label className={`flex items-center gap-2 ${isMobile ? "min-h-11" : ""}`}>
+        <input
+          type="checkbox"
+          checked={note.local_only === 0}
+          onChange={(e) => void setLocalOnly(note.id, !e.target.checked)}
+          className={isMobile ? "size-5" : ""}
+        />
+
+        <Icon name="sync" />
+
+        <span>
+          {t("note.sync")}
+
+          <span className="block opacity-70">{t("note.syncHint")}</span>
+        </span>
+      </label>
 
       {/* key: start the form over when the saved reminder changes */}
       {reminder !== undefined && (

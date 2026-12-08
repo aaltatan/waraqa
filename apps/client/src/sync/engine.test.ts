@@ -401,6 +401,45 @@ describe("sync engine", () => {
     expect(b.rows.has("n1")).toBe(false);
   });
 
+  it("takes a note kept on one device off the others, and sends it again once it syncs again", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    a.rows.set("n1", note("private"));
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    // "Keep on this device" hides the note from the store's rows (store.ts SYNCED_ONLY).
+    const kept = a.rows.get("n1");
+
+    a.rows.delete("n1");
+
+    w.tick(1000);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(false);
+
+    a.rows.set("n1", { type: "note", fields: { ...note("private").fields, ...kept?.fields, content: "edited" } });
+
+    w.tick(1000);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.get("n1")?.fields.content).toBe("edited");
+
+    expect(b.rows.get("n1")?.fields.title).toBe("private");
+  });
+
   it("brings back a note deleted on one device but edited later on another", async () => {
     const w = world();
 

@@ -11,8 +11,11 @@ import { ReminderRow } from "../reminders/reminders";
 import { Prefs, saveDevice, savePrefs, useSettings } from "../settings/settings";
 import { TagRow } from "../tags/tags";
 
-/** has_conflict is device-local, so it stays out of backups. */
-const BackupNote = NoteRow.omit({ has_conflict: true });
+/**
+ * has_conflict is device-local, so it stays out of backups. local_only goes in, so a restored private
+ * note stays private (backups made before it existed have none).
+ */
+const BackupNote = NoteRow.omit({ has_conflict: true }).extend({ local_only: z.number().default(0) });
 
 const NoteTag = z.object({ note_id: z.string(), tag_id: z.string() });
 

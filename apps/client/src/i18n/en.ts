@@ -54,6 +54,8 @@ export const en = {
   "note.pin": "Pin to top of the list",
   "note.unpin": "Unpin",
   "note.pinned": "Pinned",
+  "note.sync": "Sync this note",
+  "note.syncHint": "Off: it stays on this device only and is removed from your other devices.",
   "note.archive": "Archive",
   "note.unarchive": "Move out of archive",
   "note.tags": "Tags",

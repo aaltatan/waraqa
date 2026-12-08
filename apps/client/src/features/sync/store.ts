@@ -9,7 +9,7 @@ import type { EntityType } from "../../sync/merge";
 
 /**
  * Synced field ↔ column, per table. Only these columns ever reach a payload: device-local data
- * (note_windows, device_settings, has_conflict) can't leak into sync.
+ * (note_windows, device_settings, has_conflict, local_only) can't leak into sync.
  */
 export const COLUMNS = {
   note: {
@@ -74,6 +74,15 @@ const BOOLEAN_FIELDS = new Set(["pinned"]);
 type TableType = keyof typeof COLUMNS;
 
 const TABLE_TYPES = Object.keys(COLUMNS) as TableType[];
+
+/**
+ * Notes kept on this device, and their reminders, never reach rows(): the engine sees them as absent,
+ * so a note that had synced goes to the other devices as deleted, and one that never synced stays put.
+ */
+const SYNCED_ONLY: Partial<Record<TableType, string>> = {
+  note: "WHERE local_only = 0",
+  reminder: "WHERE note_id NOT IN (SELECT id FROM notes WHERE local_only = 1)",
+};
 
 const AnyRow = z.looseObject({ id: z.string() });
 
@@ -234,7 +243,7 @@ export const sqliteStore: Store = {
     for (const type of TABLE_TYPES) {
       const { table, map } = COLUMNS[type];
 
-      for (const row of await select(AnyRow, `SELECT * FROM ${table}`)) {
+      for (const row of await select(AnyRow, `SELECT * FROM ${table} ${SYNCED_ONLY[type] ?? ""}`)) {
         const fields: Record<string, unknown> = {};
 
         for (const [field, column] of Object.entries(map)) {

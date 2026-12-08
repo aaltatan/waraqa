@@ -150,6 +150,7 @@ On the client, entities are also expanded into queryable tables (`notes`, `group
 ### 5.2 Device-local only (never synced)
 - `note_windows`: `note_id`, `x`, `y`, `width`, `height`, `monitor_name`, `visible`, `rolled_up`, `opacity`, `always_on_top`, `z_order`, `updated_at`.
 - `device_settings`: hotkeys, autostart, visible group, "transparent when unfocused", signed-in account name (tokens live in OS secure storage, never here).
+- `notes.local_only` (and `notes.has_conflict`): non-synced columns. A `local_only` note and its reminders stay out of the sync scan, so it never reaches Drive and other devices drop their copy ([ADR 0020](docs/decisions/0020-local-only-notes.md)).
 - `outbox`: pending changes, one row per entity (`entity_id`, `hlc`, `envelope`, `created_at`).
 - `sync_entities`: the last synced version of every entity (merge input and the base for spotting local changes).
 - `sync_state` (key/value): `device_id`, and `state` = `started`, `nextSeq` (own log number), `read` (JSON map other device → last seq applied), `lastStatusAt`, `lastSnapshotAt`.

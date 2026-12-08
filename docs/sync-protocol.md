@@ -89,7 +89,10 @@ counts, and clean-up deletes the other in a later round.
    outbox by comparing the tables with `sync_entities`. That full scan runs only when a change
    event arrived since the last one (or "Sync now", quitting, a failed round), plus every 10th
    round as a safety net, so an idle poll doesn't read every note
-   ([ADR 0017](decisions/0017-local-caching.md)).
+   ([ADR 0017](decisions/0017-local-caching.md)). Notes with the device-local `local_only` flag,
+   and their reminders, are left out of that scan, so to the engine they're gone: one that had
+   synced goes out as a tombstone, and clearing the flag sends it again
+   ([ADR 0020](decisions/0020-local-only-notes.md)).
 2. Take the outbox entries (one per entity, the newest version), in order, as batches under
    3 MB, each with the next `seq`.
 3. Upload `log/<device_id>/<seq>.json`, never overwriting: a number in the round's listing is
