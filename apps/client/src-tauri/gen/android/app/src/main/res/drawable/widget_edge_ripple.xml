@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Instant feedback where an edge of the paper is tapped: the flip itself waits for a round trip
+     to the app, so the touch is acknowledged right away. No mask, so the ripple is a small circle
+     at the finger rather than a flash of the whole edge strip. Gray reads on light and dark notes. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#50808080"
+    android:radius="26dp" />

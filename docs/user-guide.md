@@ -194,7 +194,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   "notes without a group" both show all of them), one note at a time, lying on the next note
   (the tilted paper behind it, in that note's color). Tap the **‹** or **›** edge of the paper to
   turn to the previous or next note (the top sheet slides off the pile and the next one lifts into place), and tap the middle to
-  open the note. The small number at the bottom says which note you're on, such as 3 / 12. **+** in the corner makes a new note in that
+  open the note. The small number at the bottom says which note you're on, such as 3 / 12,
+  and the badge in the top corner names the group (or says **All notes**). **+** in the corner makes a new note in that
   group. The widget catches up with your changes when you leave the app.
 - The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.
 - Settings → Theme switches dark mode (or follows the phone's setting).

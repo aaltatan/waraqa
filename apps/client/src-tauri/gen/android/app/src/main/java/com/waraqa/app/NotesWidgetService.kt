@@ -24,6 +24,9 @@ private class Card(val id: String, val title: String, val body: String, val colo
 private class Factory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
   private var cards = emptyList<Card>()
 
+  /** The name of the group the cards come from, or null for all notes (the widget's badge). */
+  private var groupName: String? = null
+
   override fun onCreate() {}
 
   override fun onDestroy() {}
@@ -43,8 +46,11 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
 
     val prefs = NotesWidget.prefs(context)
 
-    if (prefs.getString(NotesWidget.KEY_COLORS, null) != colors) {
-      prefs.edit().putString(NotesWidget.KEY_COLORS, colors).commit()
+    val changed = prefs.getString(NotesWidget.KEY_COLORS, null) != colors ||
+      prefs.getString(NotesWidget.KEY_GROUP, null) != groupName
+
+    if (changed) {
+      prefs.edit().putString(NotesWidget.KEY_COLORS, colors).putString(NotesWidget.KEY_GROUP, groupName).commit()
 
       NotesWidget.updateNextPapers(context)
     }
@@ -70,6 +76,10 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
 
         // optString turns a JSON null into "null", so check for it first.
         if (settings.isNull("visibleGroup")) null else settings.getString("visibleGroup")
+      }
+
+      groupName = group?.let {
+        db.rawQuery("SELECT name FROM groups WHERE id = ?", arrayOf(it)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
       }
 
       var sql = "SELECT id, title, content_text, color FROM notes WHERE trashed_at IS NULL AND archived_at IS NULL"

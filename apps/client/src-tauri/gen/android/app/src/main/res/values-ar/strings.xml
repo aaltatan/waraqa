@@ -4,5 +4,6 @@
     <string name="widget_new_note">ملاحظة جديدة</string>
     <string name="widget_previous">الملاحظة السابقة</string>
     <string name="widget_next">الملاحظة التالية</string>
+    <string name="widget_all_notes">كل الملاحظات</string>
     <string name="widget_position">%1$d / %2$d</string>
 </resources>

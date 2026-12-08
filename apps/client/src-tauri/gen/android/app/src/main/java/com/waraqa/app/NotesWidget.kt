@@ -9,6 +9,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.widget.RemoteViews
 
@@ -29,7 +32,8 @@ class NotesWidget : AppWidgetProvider() {
     manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_stack)
   }
 
-  fun views(context: Context, widgetId: Int): RemoteViews {
+  /** [behind]: the note whose paper lies behind, when it isn't simply the next one (mid-flip). */
+  fun views(context: Context, widgetId: Int, behind: Int? = null): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.notes_widget)
 
     // A distinct data URI per widget, or Android reuses one adapter for every widget.
@@ -71,7 +75,10 @@ class NotesWidget : AppWidgetProvider() {
       views.setDisplayedChild(R.id.widget_stack, shown(context, widgetId))
     }
 
-    nextPaper(context, widgetId, views)
+    nextPaper(context, widgetId, views, behind)
+
+    // The group these notes come from, as a badge pinned to the paper's top corner.
+    views.setTextViewText(R.id.widget_group, prefs(context).getString(KEY_GROUP, null) ?: context.getString(R.string.widget_all_notes))
 
     return views
   }
@@ -96,11 +103,29 @@ class NotesWidget : AppWidgetProvider() {
 
     val step = if (intent.action == ACTION_NEXT) 1 else -1
 
-    prefs.edit().putInt(position(id), (prefs.getInt(position(id), 0) + step).mod(count)).apply()
+    val old = shown(context, id)
+
+    prefs.edit().putInt(position(id), (old + step).mod(count)).commit()
+
+    // While the note lifts into place, the paper behind keeps showing what lay there (the note
+    // now lifting, for next): repainting it at once would show the note after it too early.
+    val manager = AppWidgetManager.getInstance(context)
 
     // A full update, not showNext(): launchers drop partial flipper updates, and this also keeps
     // the widget's place when the launcher restarts.
-    AppWidgetManager.getInstance(context).updateAppWidget(id, views(context, id))
+    manager.updateAppWidget(id, views(context, id, behind = old + 1))
+
+    // Then lay the following note behind it, once the flip has settled (scaled like the
+    // animation itself by the phone's animation speed setting).
+    val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+    val pending = goAsync()
+
+    Handler(Looper.getMainLooper()).postDelayed({
+      manager.updateAppWidget(id, views(context, id))
+
+      pending.finish()
+    }, (FLIP_MS * scale).toLong())
   }
 
   private fun flip(context: Context, widgetId: Int, action: String): PendingIntent {
@@ -129,6 +154,12 @@ class NotesWidget : AppWidgetProvider() {
      */
     const val KEY_COLORS = "colors"
 
+    /** The name of the group the widgets show, or none for all notes (NotesWidgetService saves it). */
+    const val KEY_GROUP = "group"
+
+    /** How long a flip takes to settle (widget_note_in), before the paper behind is repainted. */
+    private const val FLIP_MS = 560L
+
     private fun colors(context: Context): List<Int> =
       prefs(context).getString(KEY_COLORS, null).orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toInt() }
 
@@ -140,7 +171,7 @@ class NotesWidget : AppWidgetProvider() {
     }
 
     /** Tints the paper behind with the next note's color, or hides it when there is no other note. */
-    private fun nextPaper(context: Context, widgetId: Int, views: RemoteViews) {
+    private fun nextPaper(context: Context, widgetId: Int, views: RemoteViews, behind: Int? = null) {
       val colors = colors(context)
 
       val visibility = if (colors.size > 1) View.VISIBLE else View.GONE
@@ -150,7 +181,7 @@ class NotesWidget : AppWidgetProvider() {
       views.setViewVisibility(R.id.widget_next_paper_edge, visibility)
 
       if (colors.size > 1) {
-        views.setInt(R.id.widget_next_paper, "setColorFilter", colors[(shown(context, widgetId) + 1) % colors.size])
+        views.setInt(R.id.widget_next_paper, "setColorFilter", colors[(behind ?: (shown(context, widgetId) + 1)).mod(colors.size)])
       }
     }
 
