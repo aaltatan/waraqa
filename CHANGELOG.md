@@ -3,6 +3,23 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.13 — 2026-12-08
+
+### Changed
+
+- The Android home-screen widget shows one note at a time on a full sheet of paper, lying on the
+  next note's paper (tilted underneath, in that note's color).
+- Tap the **‹** or **›** edge of the paper to go to the previous or next note: the top sheet
+  slides off the pile and the paper underneath rises into its place. Tap the middle to open the
+  note.
+- The widget shows which note you're on (such as 3 / 12) and a badge with the group's name (or
+  **All notes**).
+
+### Fixed
+
+- The widget remembers which note it was showing after the phone restarts.
+- After an app update, the widget's buttons work again as soon as you've opened the app once.
+
 ## 0.1.12 — 2026-12-08
 
 ### Changed
