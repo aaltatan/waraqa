@@ -19,3 +19,5 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# RemoteCheck.check is implemented in Rust (src-tauri/src/background.rs): JNI finds it by name.
+-keep class com.waraqa.app.RemoteCheck { *; }

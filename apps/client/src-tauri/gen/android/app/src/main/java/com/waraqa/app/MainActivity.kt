@@ -16,6 +16,9 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
+    // Notifications about other devices' edits while the app is closed (SyncCheckWorker.kt).
+    SyncCheckWorker.schedule(this)
+
     // Edge-to-edge apps aren't resized for the keyboard, so the note's formatting bar would sit under
     // it. Lift the page by the keyboard's full height: once lifted, the page no longer reaches the
     // navigation bar, so its own env(safe-area-inset-bottom) drops to 0 and there's no double gap.
@@ -34,10 +37,13 @@ class MainActivity : TauriActivity() {
     super.onStop()
 
     // Leaving the app: show its edits on the home-screen widget. Again a moment later, since the
-    // page may still be saving the last keystrokes.
+    // page may still be saving the last keystrokes, and once more after the sync on leaving, which
+    // can bring other devices' notes.
     NotesWidget.refresh(this)
 
     window.decorView.postDelayed({ NotesWidget.refresh(this) }, 2000)
+
+    window.decorView.postDelayed({ NotesWidget.refresh(this) }, 8000)
   }
 
   /**

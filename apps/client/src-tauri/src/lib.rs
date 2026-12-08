@@ -1,4 +1,6 @@
 mod auth;
+#[cfg(any(test, target_os = "android"))]
+mod background;
 mod crypto;
 mod migrations;
 mod reminders;

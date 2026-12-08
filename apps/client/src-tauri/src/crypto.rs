@@ -138,6 +138,18 @@ fn master(keys: &Keys) -> Result<Option<[u8; 32]>, String> {
     Ok(*cached)
 }
 
+/// Android background check: the master key straight from secure storage (there is no app state).
+#[cfg(target_os = "android")]
+pub fn stored_key() -> Result<Option<[u8; 32]>, String> {
+    master(&Keys::default())
+}
+
+/// Android background check: one payload, decrypted like `crypto_decrypt` does.
+#[cfg(target_os = "android")]
+pub fn open_payload(key: &[u8; 32], text: &str, ad: &str) -> Result<String, String> {
+    String::from_utf8(open(key, &unhex(text)?, ad.as_bytes())?).map_err(|_| "cannot_decrypt".to_string())
+}
+
 fn remember(keys: &Keys, key: [u8; 32]) -> Result<(), String> {
     entry()?.set_secret(&key).map_err(|e| e.to_string())?;
 

@@ -413,6 +413,23 @@ pub async fn auth_token(auth: State<'_, Auth>, force: bool) -> Result<String, St
     Ok(reply.access_token)
 }
 
+/// Android background check: an access token from the stored refresh token, without the app's state.
+/// A revoked token is left for the app to notice, so this never signs the user out.
+#[cfg(target_os = "android")]
+pub async fn fresh_token() -> Result<String, String> {
+    configured()?;
+
+    let refresh = load_refresh()?.ok_or(SIGNED_OUT)?;
+
+    let reply = redeem(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]).await?;
+
+    if let Some(refresh) = &reply.refresh_token {
+        save_refresh(refresh)?;
+    }
+
+    Ok(reply.access_token)
+}
+
 #[tauri::command]
 pub async fn auth_sign_out(auth: State<'_, Auth>) -> Result<(), String> {
     *auth.access.lock().await = None;
