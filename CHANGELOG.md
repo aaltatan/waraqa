@@ -3,6 +3,26 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.10 — 2026-12-08
+
+### Added
+
+- Keep a note on one device only: untick **Sync this note** in the note's menu. It then never
+  goes to Google Drive, and your other devices remove their copy.
+- A note created on another device opens on your desktop by itself, if it belongs to the group
+  you're showing.
+- Notifications on Windows and Android when another device adds or edits a note while you aren't
+  using Waraqa. On Android they come even when the app is closed (it checks about every 15
+  minutes). Turn them off in Settings → Google Drive sync.
+- **Check for changes every**: choose how often to look for other devices' changes, from 5
+  seconds to 5 minutes (the default is now 10 seconds instead of 30).
+
+### Changed
+
+- A sync check with nothing new is now a single tiny request, so checking often costs little
+  data or battery.
+- The Android widget catches up more reliably after you leave the app.
+
 ## 0.1.9 — 2026-12-07
 
 ### Added

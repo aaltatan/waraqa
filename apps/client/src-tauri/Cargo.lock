@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "client"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "android-native-keyring-store",
  "argon2",
