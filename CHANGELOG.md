@@ -3,6 +3,21 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.14 — 2026-12-08
+
+### Changed
+
+- The Android home-screen widget is a stack of cards again: swipe the top card up or down to go
+  through your notes. The group badge, **+** and the note number (such as 3 / 12) stay; the
+  tilted paper and the **‹ ›** edges are gone. Widgets can't be swiped sideways, because the
+  home screen uses that to change pages.
+
+### Fixed
+
+- Tapping a note on the widget opens it for editing, instead of only opening the app.
+- Sharing text to Waraqa, or tapping the widget, while the app isn't running now opens the note
+  instead of leaving you on the list.
+
 ## 0.1.13 — 2026-12-08
 
 ### Changed
