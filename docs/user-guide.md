@@ -191,7 +191,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Home-screen widget** (the phone's version of the desktop's floating notes): touch and hold an
   empty spot on the home screen → **Widgets** → **Waraqa**, and drag it where you want it.
   It shows the notes of the group you last had open in the app (from **☰**; "all notes" and
-  "notes without a group" both show all of them), one card at a time: swipe up or down to go
+  "notes without a group" both show all of them), one card at a time on a pair of tilted dark
+  green boards, like a note pinned to a mount: swipe up or down to go
   through them, tap a card to open that note. **+** in the corner makes a new note in that
   group. The widget catches up with your changes when you leave the app.
 - The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.

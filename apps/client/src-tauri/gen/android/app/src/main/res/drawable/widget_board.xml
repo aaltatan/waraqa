@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NotesWidget's background: two dark sage boards, slightly tilted, that the note stack sits on.
+     Widgets can't rotate their views, so the tilt is drawn here. The insets keep the rotated
+     corners inside the widget's bounds. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:bottom="12dp" android:left="12dp" android:right="12dp" android:top="12dp">
+        <rotate android:fromDegrees="4" android:toDegrees="4" android:pivotX="50%" android:pivotY="50%">
+            <shape android:shape="rectangle">
+                <solid android:color="#4A554A" />
+                <corners android:radius="4dp" />
+            </shape>
+        </rotate>
+    </item>
+
+    <item android:bottom="12dp" android:left="12dp" android:right="12dp" android:top="12dp">
+        <rotate android:fromDegrees="-1.5" android:toDegrees="-1.5" android:pivotX="50%" android:pivotY="50%">
+            <shape android:shape="rectangle">
+                <solid android:color="#5E6A5E" />
+                <corners android:radius="4dp" />
+            </shape>
+        </rotate>
+    </item>
+</layer-list>

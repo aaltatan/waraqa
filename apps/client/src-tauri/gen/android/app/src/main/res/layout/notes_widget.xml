@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NotesWidget: a swipeable stack of note cards, with + (new note) in the top corner. -->
+<!-- NotesWidget: a swipeable stack of note cards mounted on tilted sage boards (widget_board),
+     with + (new note) on the boards' top corner. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="4dp">
+    android:background="@drawable/widget_board">
 
     <StackView
         android:id="@+id/widget_stack"
+        android:layout_margin="26dp"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:loopViews="true" />
 
     <TextView
         android:id="@+id/widget_empty"
+        android:layout_margin="26dp"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/widget_empty_background"
@@ -27,7 +30,7 @@
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:layout_gravity="top|end"
-        android:layout_margin="4dp"
+        android:layout_margin="6dp"
         android:background="@drawable/widget_add_background"
         android:contentDescription="@string/widget_new_note"
         android:src="@drawable/widget_add" />
