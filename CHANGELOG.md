@@ -3,6 +3,12 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.11 — 2026-12-08
+
+### Fixed
+
+- The Android app crashed as soon as it opened in 0.1.10.
+
 ## 0.1.10 — 2026-12-08
 
 ### Added

@@ -21,3 +21,8 @@
 #-renamesourcefileattribute SourceFile
 # RemoteCheck.check is implemented in Rust (src-tauri/src/background.rs): JNI finds it by name.
 -keep class com.waraqa.app.RemoteCheck { *; }
+
+# WorkManager (SyncCheckWorker) creates its Room database and the worker by reflection. R8 here drops
+# those constructors, and the app then crashes at start ("WorkDatabase_Impl.<init>").
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
