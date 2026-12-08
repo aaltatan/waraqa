@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Playing-card flip, first half: the shown note turns edge-on and disappears. The flipper runs
+     the in and out animations together, so each is keyframed into halves (out turns away in the
+     first, in turns face-up in the second). One objectAnimator: a flipper rejects a <set>.
+     animator-ldrtl turns the other way for Arabic. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="420">
+    <!-- A far camera, or the turning card would balloon toward the viewer (pixels). -->
+    <propertyValuesHolder android:propertyName="cameraDistance" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="24000" />
+        <keyframe android:fraction="1" android:value="24000" />
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="rotationY" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0" />
+        <keyframe android:fraction="0.5" android:interpolator="@android:interpolator/accelerate_quad" android:value="90" />
+        <keyframe android:fraction="1" android:value="90" />
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="alpha" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="1" />
+        <keyframe android:fraction="0.5" android:value="1" />
+        <keyframe android:fraction="0.51" android:value="0" />
+        <keyframe android:fraction="1" android:value="0" />
+    </propertyValuesHolder>
+</objectAnimator>

@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
 import android.net.Uri
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import org.json.JSONObject
@@ -35,6 +36,17 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
       Log.w("NotesWidget", "could not read notes", e)
 
       emptyList()
+    }
+
+    // NotesWidget steps through these and paints the next one behind the shown note.
+    val colors = cards.joinToString(",") { colorOf(it.color).toString() }
+
+    val prefs = NotesWidget.prefs(context)
+
+    if (prefs.getString(NotesWidget.KEY_COLORS, null) != colors) {
+      prefs.edit().putString(NotesWidget.KEY_COLORS, colors).commit()
+
+      NotesWidget.updateNextPapers(context)
     }
   }
 
@@ -103,6 +115,21 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
     views.setTextViewText(R.id.widget_body, body)
 
     views.setTextColor(R.id.widget_body, foreground)
+
+    views.setTextViewText(R.id.widget_position, context.getString(R.string.widget_position, position + 1, cards.size))
+
+    views.setTextColor(R.id.widget_position, foreground)
+
+    // With one note there is nothing to flip to, so the arrows would only mislead.
+    val arrows = if (cards.size > 1) View.VISIBLE else View.GONE
+
+    for (arrow in arrayOf(R.id.widget_previous_icon, R.id.widget_next_icon)) {
+      views.setInt(arrow, "setColorFilter", foreground)
+
+      views.setViewVisibility(arrow, arrows)
+    }
+
+    views.setViewVisibility(R.id.widget_position, arrows)
 
     views.setOnClickFillInIntent(
       R.id.widget_card,

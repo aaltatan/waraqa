@@ -6,13 +6,15 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 
 /**
- * Home-screen widget: the notes of the group open in the app, one card at a time (swipe through
- * them), with a + button in the corner for a new note in that group. Phones have no floating notes,
+ * Home-screen widget: the notes of the group open in the app, one note at a time (tap the
+ * paper's start or end edge for the previous or next one), with a + button in the corner for a new note in that group. Phones have no floating notes,
  * so this is the Android counterpart of the desktop's notes.
  *
  * Taps open the app through deep links (com.waraqa.app://note?id=… and com.waraqa.app://new),
@@ -27,7 +29,7 @@ class NotesWidget : AppWidgetProvider() {
     manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_stack)
   }
 
-  private fun views(context: Context, widgetId: Int): RemoteViews {
+  fun views(context: Context, widgetId: Int): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.notes_widget)
 
     // A distinct data URI per widget, or Android reuses one adapter for every widget.
@@ -58,21 +60,127 @@ class NotesWidget : AppWidgetProvider() {
 
     views.setOnClickPendingIntent(R.id.widget_empty, add)
 
+    views.setOnClickPendingIntent(R.id.widget_previous, flip(context, widgetId, ACTION_PREVIOUS))
+
+    views.setOnClickPendingIntent(R.id.widget_next, flip(context, widgetId, ACTION_NEXT))
+
+    val count = colors(context).size
+
+    // The group may have shrunk since the position was saved.
+    if (count > 0) {
+      views.setDisplayedChild(R.id.widget_stack, shown(context, widgetId))
+    }
+
+    nextPaper(context, widgetId, views)
+
     return views
+  }
+
+  /** Edge taps come back here: show the previous or next note of that widget. */
+  override fun onReceive(context: Context, intent: Intent) {
+    val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+
+    if (id == AppWidgetManager.INVALID_APPWIDGET_ID || intent.action !in setOf(ACTION_PREVIOUS, ACTION_NEXT)) {
+      super.onReceive(context, intent)
+
+      return
+    }
+
+    val prefs = prefs(context)
+
+    val count = colors(context).size
+
+    if (count == 0) {
+      return
+    }
+
+    val step = if (intent.action == ACTION_NEXT) 1 else -1
+
+    prefs.edit().putInt(position(id), (prefs.getInt(position(id), 0) + step).mod(count)).apply()
+
+    // A full update, not showNext(): launchers drop partial flipper updates, and this also keeps
+    // the widget's place when the launcher restarts.
+    AppWidgetManager.getInstance(context).updateAppWidget(id, views(context, id))
+  }
+
+  private fun flip(context: Context, widgetId: Int, action: String): PendingIntent {
+    val intent = Intent(context, NotesWidget::class.java)
+      .setAction(action)
+      .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+
+    // A distinct request code per widget and direction, or the PendingIntents replace each other.
+    val code = widgetId * 2 + if (action == ACTION_NEXT) 1 else 0
+
+    return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
   private fun open(context: Context, link: Uri?): Intent =
     Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java)
 
   companion object {
+    private const val ACTION_PREVIOUS = "com.waraqa.app.widget.PREVIOUS"
+
+    private const val ACTION_NEXT = "com.waraqa.app.widget.NEXT"
+
+    /**
+     * The colors of the notes the widgets show, in order ("-256,-3355444"): NotesWidgetService
+     * saves them after each load. Their count lets the edges step and wrap around, and the next
+     * one tints the paper behind.
+     */
+    const val KEY_COLORS = "colors"
+
+    private fun colors(context: Context): List<Int> =
+      prefs(context).getString(KEY_COLORS, null).orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toInt() }
+
+    /** The index of the note a widget shows (its saved position, kept inside the list). */
+    private fun shown(context: Context, widgetId: Int): Int {
+      val count = colors(context).size
+
+      return if (count == 0) 0 else prefs(context).getInt(position(widgetId), 0) % count
+    }
+
+    /** Tints the paper behind with the next note's color, or hides it when there is no other note. */
+    private fun nextPaper(context: Context, widgetId: Int, views: RemoteViews) {
+      val colors = colors(context)
+
+      val visibility = if (colors.size > 1) View.VISIBLE else View.GONE
+
+      views.setViewVisibility(R.id.widget_next_paper, visibility)
+
+      views.setViewVisibility(R.id.widget_next_paper_edge, visibility)
+
+      if (colors.size > 1) {
+        views.setInt(R.id.widget_next_paper, "setColorFilter", colors[(shown(context, widgetId) + 1) % colors.size])
+      }
+    }
+
+    /**
+     * Repaints every widget once NotesWidgetService has loaded different notes, so the paper
+     * behind shows the new next one. A full update: launchers drop partial ones.
+     */
+    fun updateNextPapers(context: Context) {
+      val manager = AppWidgetManager.getInstance(context)
+
+      for (id in manager.getAppWidgetIds(ComponentName(context, NotesWidget::class.java))) {
+        manager.updateAppWidget(id, NotesWidget().views(context, id))
+      }
+    }
+
+    /** Each widget's shown note, as an index into the list NotesWidgetService loads. */
+    private fun position(widgetId: Int) = "position_$widgetId"
+
+    fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("notes_widget", Context.MODE_PRIVATE)
+
     /** Reloads every widget's notes (after the app was used, so edits show up on the home screen). */
     fun refresh(context: Context) {
       val manager = AppWidgetManager.getInstance(context)
 
       val ids = manager.getAppWidgetIds(ComponentName(context, NotesWidget::class.java))
 
+      // A full update, not only the notes: after an app update Android keeps showing the old
+      // version's views (with its old buttons) until the provider sends new ones.
       if (ids.isNotEmpty()) {
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_stack)
+        NotesWidget().onUpdate(context, manager, ids)
       }
     }
   }
