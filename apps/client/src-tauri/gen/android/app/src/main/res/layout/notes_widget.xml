@@ -24,6 +24,8 @@
         android:scaleType="fitXY"
         android:src="@drawable/widget_next_paper_edge" />
 
+    <!-- saveEnabled off: when a launcher re-creates the widget it would otherwise restore the
+         flipper's own remembered page over the one NotesWidget saved. -->
     <AdapterViewFlipper
         android:id="@+id/widget_stack"
         android:layout_width="match_parent"
@@ -32,7 +34,8 @@
         android:animateFirstView="false"
         android:inAnimation="@animator/widget_note_in"
         android:loopViews="true"
-        android:outAnimation="@animator/widget_note_out" />
+        android:outAnimation="@animator/widget_note_out"
+        android:saveEnabled="false" />
 
     <TextView
         android:id="@+id/widget_empty"
