@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
+import android.net.Uri
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -13,18 +14,14 @@ import org.json.JSONObject
 import java.io.File
 import kotlin.math.pow
 
-/**
- * Feeds NotesWidget's two flippers: the cards of the notes in the group open in the app, or (for a
- * "widget://<id>/papers" URI) the tilted papers underneath them, paper i in the color of note i + 1.
- */
+/** Feeds NotesWidget's stack: the cards of the notes in the group open in the app. */
 class NotesWidgetService : RemoteViewsService() {
-  override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
-    Factory(applicationContext, papers = intent.data?.path == "/papers")
+  override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext)
 }
 
 private class Card(val id: String, val title: String, val body: String, val color: String)
 
-private class Factory(private val context: Context, private val papers: Boolean) : RemoteViewsService.RemoteViewsFactory {
+private class Factory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
   private var cards = emptyList<Card>()
 
   /** The name of the group the cards come from, or null for all notes (the widget's badge). */
@@ -44,29 +41,11 @@ private class Factory(private val context: Context, private val papers: Boolean)
       emptyList()
     }
 
-    // The cards' factory alone keeps NotesWidget's record, so a change redraws the widget once.
-    if (papers) {
-      return
-    }
-
-    // NotesWidget steps through these (their count), opens the shown one's id on a tap, and its
-    // badge names the group.
-    val colors = cards.joinToString(",") { colorOf(it.color).toString() }
-
-    val ids = cards.joinToString(",") { it.id }
-
+    // The widget's badge names the group; redraw it when the group changed.
     val prefs = NotesWidget.prefs(context)
 
-    val changed = prefs.getString(NotesWidget.KEY_COLORS, null) != colors ||
-      prefs.getString(NotesWidget.KEY_IDS, null) != ids ||
-      prefs.getString(NotesWidget.KEY_GROUP, null) != groupName
-
-    if (changed) {
-      prefs.edit()
-        .putString(NotesWidget.KEY_COLORS, colors)
-        .putString(NotesWidget.KEY_IDS, ids)
-        .putString(NotesWidget.KEY_GROUP, groupName)
-        .commit()
+    if (prefs.getString(NotesWidget.KEY_GROUP, null) != groupName) {
+      prefs.edit().putString(NotesWidget.KEY_GROUP, groupName).commit()
 
       NotesWidget.redraw(context)
     }
@@ -117,14 +96,6 @@ private class Factory(private val context: Context, private val papers: Boolean)
   override fun getCount() = cards.size
 
   override fun getViewAt(position: Int): RemoteViews {
-    if (papers) {
-      val views = RemoteViews(context.packageName, R.layout.notes_widget_paper)
-
-      views.setInt(R.id.widget_paper_fill, "setColorFilter", colorOf(cards[(position + 1) % cards.size].color))
-
-      return views
-    }
-
     val card = cards[position]
 
     val views = RemoteViews(context.packageName, R.layout.notes_widget_card)
@@ -154,16 +125,13 @@ private class Factory(private val context: Context, private val papers: Boolean)
 
     views.setTextColor(R.id.widget_position, foreground)
 
-    // With one note there is nothing to flip to, so the arrows would only mislead.
-    val arrows = if (cards.size > 1) View.VISIBLE else View.GONE
+    // A lone note needs no "1 / 1".
+    views.setViewVisibility(R.id.widget_position, if (cards.size > 1) View.VISIBLE else View.GONE)
 
-    for (arrow in arrayOf(R.id.widget_previous_icon, R.id.widget_next_icon)) {
-      views.setInt(arrow, "setColorFilter", foreground)
-
-      views.setViewVisibility(arrow, arrows)
-    }
-
-    views.setViewVisibility(R.id.widget_position, arrows)
+    views.setOnClickFillInIntent(
+      R.id.widget_card,
+      Intent().setData(Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", card.id).build()),
+    )
 
     return views
   }

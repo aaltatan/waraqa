@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A note card's paper, tinted per note in NotesWidgetService. The large size makes every card
+     fill the stack: StackView measures cards as "at most" its size, so without it a card would
+     shrink to its text and the stack would look ragged. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#FFFFFF" />
     <corners android:radius="6dp" />
+    <size android:width="1000dp" android:height="1000dp" />
 </shape>

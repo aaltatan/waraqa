@@ -112,7 +112,7 @@ waraqa/
 - Duplicate note, note templates, export/import (JSON full backup, Markdown/TXT per note), print.
 - Dark mode (note colors get dark variants), snap notes to screen edges and to each other.
 - Markdown-style input rules in the editor (`- `, `[] `, `# `, `**bold**`).
-- Later backlog: images/attachments, word count. Done: Android home-screen widget (the open group's notes one at a time, the next note's paper tilted behind, edge taps to flip, a group badge and a + button: `NotesWidget.kt` + `NotesWidgetService.kt` read `notes.db` read-only; taps are `com.waraqa.app://note?id=` and `://new` deep links, `share.rs`), Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`).
+- Later backlog: images/attachments, word count. Done: Android home-screen widget (a swipeable stack (StackView) of the open group's notes with a group badge and a + button: `NotesWidget.kt` + `NotesWidgetService.kt` read `notes.db` read-only; taps are `com.waraqa.app://note?id=` and `://new` deep links, `share.rs`), Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`).
 
 ### 4.3 Arabic / RTL rules
 - Every block node gets `dir="auto"`, so each paragraph takes its direction from its first strong character (use TipTap's text-direction support, or a small extension that adds the attribute).

@@ -1,35 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NotesWidget: one note at a time, as a sheet of paper lying on the next note (tilted beneath).
-     Widgets can't detect sideways swipes, so tapping the paper's start or end edge shows the
-     previous or next note (NotesWidget.onReceive); tapping the middle opens the note. -->
+<!-- NotesWidget: the notes as a stack of cards. Flick the top card up or down for the next or
+     previous note (StackView is the only widget view that can be swiped; widgets get no sideways
+     swipes, and the home screen uses those to change pages). Tapping a card opens that note. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- The papers underneath: each the note after the one shown, tilted (notes_widget_paper).
-         Flips with widget_stack; NotesWidget hides it when there is no other note. -->
-    <AdapterViewFlipper
-        android:id="@+id/widget_papers"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:animateFirstView="false"
-        android:inAnimation="@animator/widget_paper_in"
-        android:loopViews="true"
-        android:outAnimation="@animator/widget_paper_out"
-        android:saveEnabled="false" />
-
-    <!-- saveEnabled off: when a launcher re-creates the widget it would otherwise restore the
-         flipper's own remembered page over the one NotesWidget saved. -->
-    <AdapterViewFlipper
+    <StackView
         android:id="@+id/widget_stack"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="14dp"
-        android:animateFirstView="false"
-        android:inAnimation="@animator/widget_note_in"
-        android:loopViews="true"
-        android:outAnimation="@animator/widget_note_out"
-        android:saveEnabled="false" />
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="6dp"
+        android:loopViews="true" />
 
     <TextView
         android:id="@+id/widget_empty"
@@ -42,42 +27,6 @@
         android:text="@string/widget_empty"
         android:textColor="#1f1f1f"
         android:textSize="14sp" />
-
-    <!-- Tapping the paper (between the edge zones, which sit on top) opens the shown note in the
-         app; NotesWidget points it at that note on every redraw. -->
-    <FrameLayout
-        android:id="@+id/widget_open"
-        android:background="@drawable/widget_edge_ripple"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_margin="14dp"
-        android:contentDescription="@string/widget_open_note"
-        android:focusable="true" />
-
-    <!-- Tap zones over the paper's edges; the arrows they answer to are drawn in each card. -->
-    <FrameLayout
-        android:id="@+id/widget_previous"
-        android:background="@drawable/widget_edge_ripple"
-        android:layout_width="44dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="14dp"
-        android:layout_marginStart="14dp"
-        android:contentDescription="@string/widget_previous"
-        android:focusable="true" />
-
-    <FrameLayout
-        android:id="@+id/widget_next"
-        android:background="@drawable/widget_edge_ripple"
-        android:layout_width="44dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="end"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="14dp"
-        android:layout_marginEnd="14dp"
-        android:contentDescription="@string/widget_next"
-        android:focusable="true" />
 
     <!-- The group the notes come from (or "All notes"), mirroring the + in the other corner. -->
     <TextView

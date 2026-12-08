@@ -191,12 +191,11 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Home-screen widget** (the phone's version of the desktop's floating notes): touch and hold an
   empty spot on the home screen → **Widgets** → **Waraqa**, and drag it where you want it.
   It shows the notes of the group you last had open in the app (from **☰**; "all notes" and
-  "notes without a group" both show all of them), one note at a time, lying on the next note
-  (the tilted paper behind it, in that note's color). Tap the **‹** or **›** edge of the paper to
-  turn to the previous or next note (the top sheet slides off the pile and the next one lifts into place), and tap the middle to
-  open the note. The small number at the bottom says which note you're on, such as 3 / 12,
-  and the badge in the top corner names the group (or says **All notes**). **+** in the corner makes a new note in that
-  group. The widget catches up with your changes when you leave the app.
+  "notes without a group" both show all of them), as a stack of cards. Swipe the top card up or
+  down to go through your notes, and tap a card to open that note for editing. (Widgets can't be
+  swiped sideways: the home screen uses that to change pages.) The small number at the bottom
+  says which note you're on, such as 3 / 12, and the badge in the top corner names the group (or
+  says **All notes**). **+** in the corner makes a new note in that group. The widget catches up with your changes when you leave the app.
 - The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.
 - Settings → Theme switches dark mode (or follows the phone's setting).
 - Search sits above the cards; the button next to it opens the tag, color and reminder filters and

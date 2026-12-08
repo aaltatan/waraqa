@@ -25,8 +25,8 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Reminders ring as phone notifications even when the app is closed.
 - Edits sync within seconds; new notes from another device pop up on the Windows desktop, and
   both Windows and Android notify you about notes added or edited elsewhere.
-- A home-screen widget: the notes of the group you have open, one at a time, with the next one
-  peeking out behind. Tap the paper's edges to flip through them, and **+** for a new one.
+- A home-screen widget: the notes of the group you have open as a stack of cards. Swipe up or
+  down to go through them, tap one to edit it, and **+** for a new one.
 
 **Everywhere**
 - Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links,
