@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
-import android.net.Uri
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -50,16 +49,24 @@ private class Factory(private val context: Context, private val papers: Boolean)
       return
     }
 
-    // NotesWidget steps through these (their count) and its badge names the group.
+    // NotesWidget steps through these (their count), opens the shown one's id on a tap, and its
+    // badge names the group.
     val colors = cards.joinToString(",") { colorOf(it.color).toString() }
+
+    val ids = cards.joinToString(",") { it.id }
 
     val prefs = NotesWidget.prefs(context)
 
     val changed = prefs.getString(NotesWidget.KEY_COLORS, null) != colors ||
+      prefs.getString(NotesWidget.KEY_IDS, null) != ids ||
       prefs.getString(NotesWidget.KEY_GROUP, null) != groupName
 
     if (changed) {
-      prefs.edit().putString(NotesWidget.KEY_COLORS, colors).putString(NotesWidget.KEY_GROUP, groupName).commit()
+      prefs.edit()
+        .putString(NotesWidget.KEY_COLORS, colors)
+        .putString(NotesWidget.KEY_IDS, ids)
+        .putString(NotesWidget.KEY_GROUP, groupName)
+        .commit()
 
       NotesWidget.redraw(context)
     }
@@ -157,11 +164,6 @@ private class Factory(private val context: Context, private val papers: Boolean)
     }
 
     views.setViewVisibility(R.id.widget_position, arrows)
-
-    views.setOnClickFillInIntent(
-      R.id.widget_card,
-      Intent().setData(Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", card.id).build()),
-    )
 
     return views
   }

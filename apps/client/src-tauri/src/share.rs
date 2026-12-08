@@ -61,9 +61,43 @@ pub fn receive(app: &tauri::AppHandle, request: Incoming) {
     let _ = app.emit("share:incoming", ());
 }
 
+/// The link that started the app (a widget tap or a share while the app wasn't running). The
+/// deep-link plugin reads it before anyone listens, so it never arrives as an event (only later
+/// links do); the page's first take asks the plugin for it instead.
+#[cfg(target_os = "android")]
+fn launch_link(app: &tauri::AppHandle, shared: &Shared) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri_plugin_deep_link::DeepLinkExt;
+
+    static READ: AtomicBool = AtomicBool::new(false);
+
+    if READ.swap(true, Ordering::SeqCst) {
+        return;
+    }
+
+    let Ok(Some(urls)) = app.deep_link().get_current() else {
+        return;
+    };
+
+    if let Ok(mut queue) = shared.0.lock() {
+        for request in urls.iter().filter_map(incoming) {
+            // A link that came in as an event before the page's first take is already queued.
+            if !queue.contains(&request) {
+                queue.push(request);
+            }
+        }
+    }
+}
+
 /// Every request since the last call (usually zero or one).
 #[tauri::command]
-pub fn take_incoming(shared: State<Shared>) -> Vec<Incoming> {
+pub fn take_incoming(
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))] app: tauri::AppHandle,
+    shared: State<Shared>,
+) -> Vec<Incoming> {
+    #[cfg(target_os = "android")]
+    launch_link(&app, &shared);
+
     shared
         .0
         .lock()

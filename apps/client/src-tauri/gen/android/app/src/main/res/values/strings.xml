@@ -7,5 +7,6 @@
     <string name="widget_previous">Previous note</string>
     <string name="widget_next">Next note</string>
     <string name="widget_all_notes">All notes</string>
+    <string name="widget_open_note">Open note</string>
     <string name="widget_position">%1$d / %2$d</string>
 </resources>

@@ -10,8 +10,10 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Before super: the deep-link plugin reads the starting intent when it loads.
-    intent = shareAsDeepLink(intent)
+    // Before super: the deep-link plugin reads the starting intent when it loads. An activity
+    // restored after Android killed the app gets its task's old intent back, maybe a widget link
+    // handled long ago: drop that, or reopening the app would open that note again.
+    intent = if (savedInstanceState != null) Intent(Intent.ACTION_MAIN) else shareAsDeepLink(intent)
 
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -30,7 +32,14 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onNewIntent(intent: Intent) {
-    super.onNewIntent(shareAsDeepLink(intent))
+    val link = shareAsDeepLink(intent)
+
+    // Also the activity's intent: when Android restarts a killed app for a widget tap or a share,
+    // the link arrives here before the deep-link plugin has loaded, and the plugin reads this when
+    // it does (share.rs then picks it up as the launch link).
+    setIntent(link)
+
+    super.onNewIntent(link)
   }
 
   override fun onStop() {

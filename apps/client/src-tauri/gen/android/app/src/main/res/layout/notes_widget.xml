@@ -43,6 +43,17 @@
         android:textColor="#1f1f1f"
         android:textSize="14sp" />
 
+    <!-- Tapping the paper (between the edge zones, which sit on top) opens the shown note in the
+         app; NotesWidget points it at that note on every redraw. -->
+    <FrameLayout
+        android:id="@+id/widget_open"
+        android:background="@drawable/widget_edge_ripple"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="14dp"
+        android:contentDescription="@string/widget_open_note"
+        android:focusable="true" />
+
     <!-- Tap zones over the paper's edges; the arrows they answer to are drawn in each card. -->
     <FrameLayout
         android:id="@+id/widget_previous"

@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
-import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 
@@ -52,14 +51,6 @@ class NotesWidget : AppWidgetProvider() {
     @Suppress("DEPRECATION")
     views.setRemoteAdapter(R.id.widget_papers, Intent(adapter).setData(Uri.parse("widget://$widgetId/papers")))
 
-    // Each card fills in its own note link (NotesWidgetService); the template must stay mutable.
-    val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-
-    views.setPendingIntentTemplate(
-      R.id.widget_stack,
-      PendingIntent.getActivity(context, 0, open(context, null), PendingIntent.FLAG_UPDATE_CURRENT or mutable),
-    )
-
     val add = PendingIntent.getActivity(
       context,
       1,
@@ -87,6 +78,22 @@ class NotesWidget : AppWidgetProvider() {
 
     // With one note there is no next one to lie underneath.
     views.setViewVisibility(R.id.widget_papers, if (count > 1) View.VISIBLE else View.GONE)
+
+    // Tapping the paper opens the note it shows. A zone of the widget's own, not a click on the
+    // flipper's card: flippers never report taps on their items, so per-card links don't fire.
+    // Every flip redraws the widget, so the link follows the shown note.
+    ids(context).getOrNull(shown(context, widgetId))?.let { id ->
+      val note = Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", id).build()
+
+      val tap = PendingIntent.getActivity(
+        context,
+        OPEN_CODE + widgetId,
+        open(context, note),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+      views.setOnClickPendingIntent(R.id.widget_open, tap)
+    }
 
     // The group these notes come from, as a badge pinned to the paper's top corner.
     views.setTextViewText(R.id.widget_group, prefs(context).getString(KEY_GROUP, null) ?: context.getString(R.string.widget_all_notes))
@@ -147,11 +154,20 @@ class NotesWidget : AppWidgetProvider() {
      */
     const val KEY_COLORS = "colors"
 
+    /** The ids of those notes, in the same order ("id1,id2"), so a tap opens the shown one. */
+    const val KEY_IDS = "ids"
+
+    /** Request codes of the "open this note" taps start here, one per widget (+ uses 1). */
+    private const val OPEN_CODE = 1000
+
     /** The name of the group the widgets show, or none for all notes (NotesWidgetService saves it). */
     const val KEY_GROUP = "group"
 
     private fun colors(context: Context): List<Int> =
       prefs(context).getString(KEY_COLORS, null).orEmpty().split(',').filter { it.isNotEmpty() }.map { it.toInt() }
+
+    private fun ids(context: Context): List<String> =
+      prefs(context).getString(KEY_IDS, null).orEmpty().split(',').filter { it.isNotEmpty() }
 
     /** The index of the note a widget shows (its saved position, kept inside the list). */
     private fun shown(context: Context, widgetId: Int): Int {
