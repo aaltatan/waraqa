@@ -3,6 +3,13 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.12 — 2026-12-08
+
+### Changed
+
+- A new look for the Android home-screen widget: your notes sit on a pair of slightly tilted dark
+  green boards, like a note pinned to a mount.
+
 ## 0.1.11 — 2026-12-08
 
 ### Fixed
