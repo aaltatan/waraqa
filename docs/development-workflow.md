@@ -142,6 +142,23 @@ pull request in your name:
 2. In this repository: **Settings → Secrets and variables → Actions → New repository secret**.
    Name it `WINGET_TOKEN` and paste the token.
 
+**First listing (once only).** The workflow can only add a *new version* of a package winget
+already knows. The very first version has to be submitted by hand with Microsoft's
+`wingetcreate` tool (`winget install Microsoft.WingetCreate`), which asks a few questions
+(name, publisher, license, description) and opens the pull request in your name after a GitHub
+sign-in in the browser:
+
+```powershell
+wingetcreate new "https://github.com/aaltatan/waraqa/releases/download/v$v/Waraqa_${v}_x64-setup.exe"
+```
+
+This was done for 0.1.3: [microsoft/winget-pkgs#496851](https://github.com/microsoft/winget-pkgs/pull/496851).
+Volunteer moderators review new packages, which can take days or weeks; don't open a second
+one meanwhile. Until it is merged, the winget workflow fails on every release with "…/Waraqa was
+not found", and that's expected. Once it is merged, open the newest failed **winget** run in the
+Actions tab and click **Re-run jobs**: winget then gets the newest version, and later releases
+go through by themselves.
+
 When the token expires, the workflow fails (you get an email): make a new one the same way. If
 the workflow ever fails, you can do the same step by hand with Microsoft's `wingetcreate` tool:
 
