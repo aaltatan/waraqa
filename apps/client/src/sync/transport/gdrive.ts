@@ -5,9 +5,27 @@ const API = "https://www.googleapis.com/drive/v3/files";
 
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 
+const CHANGES = "https://www.googleapis.com/drive/v3/changes";
+
+const DriveFile = z.object({ id: z.string(), name: z.string(), modifiedTime: z.string() });
+
 const FileList = z.object({
-  files: z.array(z.object({ id: z.string(), name: z.string(), modifiedTime: z.string() })),
+  files: z.array(DriveFile),
   nextPageToken: z.string().optional(),
+});
+
+const StartPageToken = z.object({ startPageToken: z.string() });
+
+const ChangeList = z.object({
+  changes: z.array(
+    z.object({
+      fileId: z.string(),
+      removed: z.boolean().optional(),
+      file: DriveFile.extend({ trashed: z.boolean().optional() }).optional(),
+    }),
+  ),
+  nextPageToken: z.string().optional(),
+  newStartPageToken: z.string().optional(),
 });
 
 const Created = z.object({ id: z.string() });
@@ -132,6 +150,61 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
     return files;
   }
 
+  /** The folder as of `pageToken`, by file id in creation order; null until the first full listing. */
+  let folder: Map<string, CloudFile> | null = null;
+
+  let pageToken: string | null = null;
+
+  const toCloudFile = (f: z.infer<typeof DriveFile>): CloudFile => ({
+    id: f.id,
+    path: f.name,
+    modifiedAt: Date.parse(f.modifiedTime),
+  });
+
+  /** Applies Drive's changes since `token` to `files`; false when Drive no longer knows the token. */
+  async function applyChanges(files: Map<string, CloudFile>, token: string) {
+    let next = token;
+
+    for (;;) {
+      const params = new URLSearchParams({
+        pageToken: next,
+        spaces: "appDataFolder",
+        pageSize: "1000",
+        fields: "newStartPageToken,nextPageToken,changes(fileId,removed,file(id,name,modifiedTime,trashed))",
+      });
+
+      const res = await call(`${CHANGES}?${params}`);
+
+      if (res.status === 400 || res.status === 410) {
+        return false;
+      }
+
+      const page = ChangeList.parse(await (await ok(res, "list")).json());
+
+      // Replaying a page after a failed round is harmless: each change is the file's latest state.
+      for (const change of page.changes) {
+        if (change.removed || !change.file || change.file.trashed) {
+          files.delete(change.fileId);
+        } else {
+          // A known id keeps its place and a new file goes last, so the map stays in creation order.
+          files.set(change.fileId, toCloudFile(change.file));
+        }
+      }
+
+      if (page.newStartPageToken) {
+        pageToken = page.newStartPageToken;
+
+        return true;
+      }
+
+      if (!page.nextPageToken) {
+        throw new Error("Google Drive list failed: no page token");
+      }
+
+      next = page.nextPageToken;
+    }
+  }
+
   const byName = (path: string) => find(`name = ${quote(path)} and trashed = false`);
 
   /**
@@ -200,13 +273,25 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
   return {
     async list() {
-      // Drive can't query by name prefix, so the engine lists the whole folder once per round; clean-up
-      // keeps it to a few hundred files. Oldest first, so of two files with one name the newer wins.
-      return (await find("trashed = false")).map((f) => ({
-        id: f.id,
-        path: f.name,
-        modifiedAt: Date.parse(f.modifiedTime),
-      }));
+      // The engine needs the whole folder once per round (Drive can't query by name prefix). The first
+      // call lists it in full; later calls ask Drive's changes feed what changed since, so a quiet round
+      // is one small request. Oldest first, so of two files with one name the newer wins.
+      if (folder && pageToken && !(await applyChanges(folder, pageToken))) {
+        folder = null;
+      }
+
+      if (!folder || !pageToken) {
+        // The token comes first, so a change made during the listing shows up again next round.
+        const start = StartPageToken.parse(
+          await (await ok(await call(`${CHANGES}/startPageToken?spaces=appDataFolder`), "list")).json(),
+        ).startPageToken;
+
+        folder = new Map((await find("trashed = false")).map((f) => [f.id, toCloudFile(f)]));
+
+        pageToken = start;
+      }
+
+      return [...folder.values()];
     },
 
     async read(id) {

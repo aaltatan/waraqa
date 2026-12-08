@@ -21,7 +21,14 @@ function fakeDrive() {
     dropWrites: false,
     pageSize: 0,
     failWith: 0,
+    /** Status for every changes-feed page token, as Drive answers a token it no longer knows. */
+    tokenFails: 0,
   };
+
+  /** The changes feed: one file id per write or delete; a page token is an index into it. */
+  const changes: string[] = [];
+
+  const touch = (fileId: string) => changes.push(fileId);
 
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), { status, headers: { Date: new Date().toUTCString() } });
@@ -63,6 +70,33 @@ function fakeDrive() {
 
     const id = url.pathname.split("/").at(-1) ?? "";
 
+    if (url.pathname === "/drive/v3/changes/startPageToken") {
+      return json({ startPageToken: String(changes.length) });
+    }
+
+    if (url.pathname === "/drive/v3/changes") {
+      if (state.tokenFails) {
+        return json({ error: { message: "Invalid page token" } }, state.tokenFails);
+      }
+
+      const from = Number(url.searchParams.get("pageToken"));
+
+      const to = state.pageSize ? Math.min(from + state.pageSize, changes.length) : changes.length;
+
+      const page = changes.slice(from, to).map((fileId) => {
+        const file = files.get(fileId);
+
+        return file
+          ? { fileId, file: { id: fileId, name: file.name, modifiedTime: MODIFIED } }
+          : { fileId, removed: true };
+      });
+
+      return json({
+        changes: page,
+        ...(to < changes.length ? { nextPageToken: String(to) } : { newStartPageToken: String(to) }),
+      });
+    }
+
     // Resumable: the first request opens a session (Location header), a PUT to it sends the body.
     if (url.searchParams.get("uploadType") === "resumable" && method !== "PUT") {
       const session = `s${++next}`;
@@ -94,6 +128,8 @@ function fakeDrive() {
         body: String(init.body),
       });
 
+      touch(fileId);
+
       return json({ id: fileId });
     }
 
@@ -108,6 +144,8 @@ function fakeDrive() {
 
       files.set(newId, { name: meta.name, body });
 
+      touch(newId);
+
       return json({ id: newId });
     }
 
@@ -120,11 +158,19 @@ function fakeDrive() {
 
       file.body = String(init.body);
 
+      touch(id);
+
       return json({ id });
     }
 
     if (method === "DELETE") {
-      return files.delete(id) ? new Response(null, { status: 204 }) : json({}, 404);
+      if (!files.delete(id)) {
+        return json({}, 404);
+      }
+
+      touch(id);
+
+      return new Response(null, { status: 204 });
     }
 
     if (url.searchParams.get("alt") === "media") {
@@ -150,7 +196,21 @@ function fakeDrive() {
     return json({ files: found.slice(from, to), ...(to < found.length ? { nextPageToken: String(to) } : {}) });
   };
 
-  return { files, state, fetch: fetch as typeof globalThis.fetch };
+  /** Another device's write or delete, straight into the fake folder. */
+  const other = {
+    write: (fileId: string, name: string) => {
+      files.set(fileId, { name, body: "" });
+
+      touch(fileId);
+    },
+    remove: (fileId: string) => {
+      files.delete(fileId);
+
+      touch(fileId);
+    },
+  };
+
+  return { files, state, other, fetch: fetch as typeof globalThis.fetch };
 }
 
 const setup = () => {
@@ -250,6 +310,68 @@ describe("googleDriveTransport", () => {
     drive.state.pageSize = 2;
 
     expect((await transport.list()).map((f) => f.id)).toEqual(["x1", "x2", "x3", "x4", "x5"]);
+  });
+
+  it("lists in full once, then asks only the changes feed: one request for a quiet round", async () => {
+    const { drive, transport } = setup();
+
+    drive.other.write("x1", "log/a/1.json");
+
+    expect((await transport.list()).map((f) => f.id)).toEqual(["x1"]);
+
+    expect(drive.state.calls).toEqual(["GET /drive/v3/changes/startPageToken", "GET /drive/v3/files"]);
+
+    drive.state.calls = [];
+
+    expect((await transport.list()).map((f) => f.id)).toEqual(["x1"]);
+
+    expect(drive.state.calls).toEqual(["GET /drive/v3/changes"]);
+  });
+
+  it("adds new files last and drops removed ones, over several pages of changes", async () => {
+    const { drive, transport } = setup();
+
+    drive.other.write("x1", "log/a/1.json");
+
+    drive.other.write("x2", "log/a/2.json");
+
+    await transport.list();
+
+    drive.other.write("x3", "log/a/3.json");
+
+    drive.other.remove("x1");
+
+    drive.other.write("x2", "log/a/2.json");
+
+    const own = await transport.put("devices/me.json", "{}");
+
+    drive.state.pageSize = 1;
+
+    drive.state.calls = [];
+
+    expect((await transport.list()).map((f) => f.id)).toEqual(["x2", "x3", own.id]);
+
+    expect(drive.state.calls).toEqual(Array(4).fill("GET /drive/v3/changes"));
+  });
+
+  it("lists in full again when Drive no longer knows the page token", async () => {
+    const { drive, transport } = setup();
+
+    await transport.list();
+
+    drive.other.write("x1", "log/a/1.json");
+
+    drive.state.tokenFails = 410;
+
+    drive.state.calls = [];
+
+    expect((await transport.list()).map((f) => f.id)).toEqual(["x1"]);
+
+    expect(drive.state.calls).toEqual([
+      "GET /drive/v3/changes",
+      "GET /drive/v3/changes/startPageToken",
+      "GET /drive/v3/files",
+    ]);
   });
 
   it("gets a fresh token once after a 401", async () => {

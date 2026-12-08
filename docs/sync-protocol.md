@@ -75,7 +75,12 @@ Each round starts by listing the whole app folder once (Drive can't list by name
 file's id, name and modified time. Everything else in the round works from that listing and
 addresses files by id: which batches are new, which snapshot is newest, whether a status file
 changed. A quiet round is therefore **one request**. The listing is kept up to date with the
-round's own writes. Of two files with one name (an upload whose reply was lost), the newer one
+round's own writes.
+
+The Google Drive transport makes that request small: only its first round lists the folder in
+full (after asking Drive for a changes-feed page token). It keeps the listing in memory, and each
+later round asks Drive's changes feed (`changes?pageToken=…`) only what was added, changed or
+removed since. If Drive no longer accepts the token (HTTP 400 or 410), it lists in full again. Of two files with one name (an upload whose reply was lost), the newer one
 counts, and clean-up deletes the other in a later round.
 
 ## 5. Push (send my changes)

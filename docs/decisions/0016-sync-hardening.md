@@ -18,8 +18,8 @@ chatty transport, and a conflict rule that cried wolf:
 - Every file access listed the whole app folder; an idle round cost 1 + (other devices) listings.
 - A body edited twice while another device only recolored the note was flagged as a conflict.
 
-The owner chose: fix all three areas in that order; one listing per round (not Drive's Changes
-API); fix false conflicts only (no three-way text merge, no new dependency).
+The owner chose: fix all three areas in that order; one listing per round (at first without Drive's
+Changes API; it was added later to make that listing cheap, see Decision); fix false conflicts only (no three-way text merge, no new dependency).
 
 ## Decision
 
@@ -32,7 +32,10 @@ API); fix false conflicts only (no three-way text merge, no new dependency).
   again. Requests time out (60 s; 30 s for the token). Stamps use Google's time once the device is
   more than 2 minutes off; incoming stamps are never capped.
 - **One listing per round.** The `Transport` lists the whole folder once (ids, modified times) and
-  reads, replaces and deletes by id. Creating a file still asks Drive for the name first, since a
+  reads, replaces and deletes by id. Later amended: the Google Drive transport lists in full only
+  on its first round and then keeps the listing in memory, updated from Drive's changes feed (one
+  small request when nothing changed; a full listing again if Drive drops the page token). The
+  engine still sees one whole listing per round. Creating a file still asks Drive for the name first, since a
   lost reply's upload may land after the listing. A new device downloads only the newest snapshot;
   status files are read again only when they changed. Rounds also run on window focus, when
   Android leaves the app, before quitting, and when the network comes back.
