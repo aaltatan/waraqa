@@ -24,6 +24,13 @@ const TRAY_ID = "main";
 // Kept so the tray resource isn't dropped while the app runs.
 let tray: TrayIcon | null = null;
 
+let clickTimer: ReturnType<typeof setTimeout> | undefined;
+
+let skipClick = false;
+
+// shortcut: Windows' default double-click time; read GetDoubleClickTime in Rust if users change theirs.
+const DOUBLE_CLICK_MS = 500;
+
 /** Creates the tray icon, or rebuilds its menu (language, groups or shown group changed). */
 export async function refreshTray(actions: TrayActions) {
   const { prefs, device } = useSettings.getState();
@@ -86,9 +93,25 @@ export async function refreshTray(actions: TrayActions) {
     tooltip: t("app.name"),
     menu,
     showMenuOnLeftClick: false,
+    // Click opens the manager, double-click makes a note. Windows sends a click before the double-click
+    // and one after it, so a click waits a moment, and a double-click cancels it and skips the next one.
     action: (e) => {
       if (e.type === "Click" && e.button === "Left" && e.buttonState === "Up") {
-        void actions.manager();
+        if (skipClick) {
+          skipClick = false;
+
+          return;
+        }
+
+        clearTimeout(clickTimer);
+
+        clickTimer = setTimeout(() => void actions.manager(), DOUBLE_CLICK_MS);
+      } else if (e.type === "DoubleClick" && e.button === "Left") {
+        clearTimeout(clickTimer);
+
+        skipClick = true;
+
+        void actions.newNote();
       }
     },
   });

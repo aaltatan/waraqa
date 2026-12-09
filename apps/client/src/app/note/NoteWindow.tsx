@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent, type JSONContent } from "@tiptap/react";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { archiveNote, openNote, trashNote } from "../../features/desktop/desktop";
+import { archiveNote, hideOthers, openNote, searchWeb, trashNote } from "../../features/desktop/desktop";
 import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
-import { colorHex, readableTextColor } from "../../features/notes/colors";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { exportNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
@@ -20,14 +22,26 @@ import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
-import { Menu, MenuItem as NativeMenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
+import { CheckMenuItem, Menu, MenuItem as NativeMenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import type { MenuItem } from "../../lib/ContextMenu";
 import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
 import { NoteMenu } from "./NoteMenu";
 
 /** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
+/** A menu command, or a submenu of them. */
+type MenuEntry = MenuItem | { label: string; items: Command[] };
+
+/** A submenu command; `checked` shows a tick (the note's current color, font or size). */
+type Command = MenuItem & { checked?: boolean };
+
 const TITLE_H = 32;
+
+/** Transparent margin (logical px) around the note for its shadow; must match SHADOW in windows.rs. */
+const SHADOW = 8;
+
+/** The shadow margin in physical px, as saved geometry counts. */
+const margin = async () => Math.round(SHADOW * (await getCurrentWindow().scaleFactor()));
 
 /** Loads the note, then renders it; closes the window if the note is gone or trashed. */
 export default function NoteWindow({ id }: { id: string }) {
@@ -74,9 +88,15 @@ function NoteView({ note }: { note: Note }) {
 
   const fade = useSettings((s) => s.device.fadeUnfocused);
 
+  const formatBar = useSettings((s) => s.device.formatBar);
+
   const dark = useSettings((s) => s.dark);
 
   const rounded = useSettings((s) => s.prefs.roundedNotes);
+
+  const lang = useSettings((s) => s.prefs.language);
+
+  const locked = note.locked === 1;
 
   const [renaming, setRenaming] = useState(false);
 
@@ -122,10 +142,12 @@ function NoteView({ note }: { note: Note }) {
 
           const size = await win.innerSize();
 
-          await setWindow(
-            id,
-            rolled.current ? { x: pos.x, y: pos.y } : { x: pos.x, y: pos.y, width: size.width, height: size.height },
-          );
+          // The row holds the note itself, without the shadow margin around it.
+          const m = await margin();
+
+          const at = { x: pos.x + m, y: pos.y + m };
+
+          await setWindow(id, rolled.current ? at : { ...at, width: size.width - 2 * m, height: size.height - 2 * m });
         })();
       }, 300);
     };
@@ -156,7 +178,7 @@ function NoteView({ note }: { note: Note }) {
 
     loadReminder();
 
-    void getWindow(id).then((row) => {
+    void Promise.all([getWindow(id), margin()]).then(([row, m]) => {
       if (!row) {
         return;
       }
@@ -167,7 +189,7 @@ function NoteView({ note }: { note: Note }) {
 
       // Rust already sized the window rolled up; adopt that state and the saved expanded size.
       if (row.rolled_up && row.width !== null && row.height !== null) {
-        expanded.current = new PhysicalSize(row.width, row.height);
+        expanded.current = new PhysicalSize(row.width + 2 * m, row.height + 2 * m);
 
         rolled.current = true;
 
@@ -202,7 +224,7 @@ function NoteView({ note }: { note: Note }) {
 
       await win.setResizable(false);
 
-      await win.setSize(new LogicalSize(size.toLogical(await win.scaleFactor()).width, TITLE_H));
+      await win.setSize(new LogicalSize(size.toLogical(await win.scaleFactor()).width, TITLE_H + 2 * SHADOW));
     } else {
       // Resizable first: setSize is unreliable on a non-resizable window.
       await win.setResizable(true);
@@ -211,7 +233,7 @@ function NoteView({ note }: { note: Note }) {
         await win.setSize(expanded.current);
       }
 
-      await win.setMinSize(new LogicalSize(160, 120));
+      await win.setMinSize(new LogicalSize(160 + 2 * SHADOW, 120 + 2 * SHADOW));
 
       rolled.current = false;
     }
@@ -237,6 +259,42 @@ function NoteView({ note }: { note: Note }) {
     void setWindow(id, { opacity: value });
   }
 
+  /** Sets the window's height so the whole text shows without scrolling (or empty space below it). */
+  async function fitToContent() {
+    if (rolled.current) {
+      await setRolled(false);
+
+      // Let React put the editor back before measuring it.
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    const page = editor?.view.dom;
+
+    const box = page?.parentElement;
+
+    if (!page || !box) {
+      return;
+    }
+
+    // The text's own height: .ProseMirror is stretched to fill the box, so measure to its last block.
+    const last = page.lastElementChild;
+
+    const bottom = last ? last.getBoundingClientRect().bottom + parseFloat(getComputedStyle(last).marginBottom) : 0;
+
+    const text = last ? bottom - page.getBoundingClientRect().top : 0;
+
+    const style = getComputedStyle(box);
+
+    const wanted = text + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+
+    const height = Math.min(
+      Math.max(window.innerHeight + wanted - box.clientHeight, 120 + 2 * SHADOW),
+      screen.availHeight,
+    );
+
+    await win.setSize(new LogicalSize(window.innerWidth, Math.ceil(height)));
+  }
+
   async function close() {
     save.flush();
 
@@ -256,108 +314,198 @@ function NoteView({ note }: { note: Note }) {
     setFind({ replace, at: Date.now() });
   };
 
-  const items: MenuItem[] = [
-    { label: t("find.find"), icon: "search", shortcut: "Ctrl+F", onSelect: () => openFind(false) },
-    { label: t("find.findReplace"), icon: "search", shortcut: "Ctrl+H", onSelect: () => openFind(true) },
-    {
-      label: t("note.rename"),
-      icon: "edit",
-      shortcut: "F2",
-      onSelect: () => {
-        void setRolled(false);
+  const toggleLock = () => void changeNote(note, { locked: locked ? 0 : 1 });
 
-        setRenaming(true);
-      },
-    },
-    {
-      label: t("note.options"),
-      icon: "folder",
-      shortcut: "Alt+O",
-      onSelect: () => {
-        void setRolled(false);
+  const editing = !locked;
 
-        setMenuOpen(true);
+  // Rewritten through the editor, so they save (and undo) like typing.
+  const rewrite = (change: (doc: DocNode) => DocNode) =>
+    editor?.commands.setContent(change(editor.getJSON() as DocNode) as JSONContent);
+
+  // The note menu, in groups (separators between them); a submenu holds rarer commands of one kind.
+  const sections: MenuEntry[][] = [
+    [
+      { label: t("find.find"), icon: "search", shortcut: "Ctrl+F", onSelect: () => openFind(false) },
+      ...(editing
+        ? ([
+            { label: t("find.findReplace"), icon: "search", shortcut: "Ctrl+H", onSelect: () => openFind(true) },
+            {
+              label: t("note.insertDate"),
+              icon: "edit",
+              shortcut: "Alt+Shift+D",
+              onSelect: () => editor && insertDateTime(editor, lang),
+            },
+          ] satisfies MenuEntry[])
+        : []),
+    ],
+    [
+      {
+        label: t("note.rename"),
+        icon: "edit",
+        shortcut: "F2",
+        onSelect: () => {
+          void setRolled(false);
+
+          setRenaming(true);
+        },
       },
-    },
-    {
-      label: t("note.toChecklist"),
-      icon: "checklist",
-      shortcut: "Alt+Shift+L",
-      onSelect: () => editor?.chain().focus().selectAll().toggleTaskList().run(),
-    },
-    // Rewritten through the editor, so they save (and undo) like typing.
-    ...(editor && taskProgress(note.content)
-      ? ([
+      {
+        label: t("note.options"),
+        icon: "folder",
+        shortcut: "Alt+O",
+        onSelect: () => {
+          void setRolled(false);
+
+          setMenuOpen(true);
+        },
+      },
+      {
+        label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
+        icon: "pin",
+        shortcut: "Alt+Shift+P",
+        onSelect: () => void changeNote(note, { pinned: note.pinned === 1 ? 0 : 1 }),
+      },
+      {
+        label: locked ? t("note.unlock") : t("note.lock"),
+        icon: locked ? "unlock" : "lock",
+        shortcut: "Alt+L",
+        onSelect: toggleLock,
+      },
+      ...(editing
+        ? ([
+            {
+              label: t("note.checklist"),
+              items: [
+                {
+                  label: t("note.toChecklist"),
+                  icon: "checklist",
+                  shortcut: "Alt+Shift+L",
+                  onSelect: () => editor?.chain().focus().selectAll().toggleTaskList().run(),
+                },
+                ...(taskProgress(note.content) !== null
+                  ? ([
+                      { label: t("note.uncheckAll"), icon: "checklist", onSelect: () => rewrite(uncheckAll) },
+                      { label: t("note.sinkChecked"), icon: "checklist", onSelect: () => rewrite(sinkChecked) },
+                    ] satisfies MenuItem[])
+                  : []),
+              ],
+            },
+          ] satisfies MenuEntry[])
+        : []),
+    ],
+    // The note's look, so it can be changed without the formatting bar (Settings can hide it).
+    [
+      {
+        label: t("note.color"),
+        items: PALETTE_NAMES.map((name) => ({
+          label: t(`color.${name}`),
+          icon: "color",
+          checked: note.color === name,
+          onSelect: () => void changeNote(note, { color: name }),
+        })),
+      },
+      {
+        label: t("note.font"),
+        items: FONTS.map((font) => ({
+          label: font,
+          icon: "font",
+          checked: note.font_family === font,
+          onSelect: () => void changeNote(note, { font_family: font }),
+        })),
+      },
+      {
+        label: t("note.fontSize"),
+        items: FONT_SIZES.map((size) => ({
+          label: String(size),
+          icon: "font",
+          checked: note.font_size === size,
+          onSelect: () => void changeNote(note, { font_size: size }),
+        })),
+      },
+    ],
+    [
+      {
+        label: t("note.window"),
+        items: [
+          { label: t("note.onTop"), icon: "layers", shortcut: "Alt+T", onSelect: () => void toggleOnTop() },
           {
-            label: t("note.uncheckAll"),
-            icon: "checklist",
-            onSelect: () => editor.commands.setContent(uncheckAll(editor.getJSON() as DocNode) as JSONContent),
+            label: isRolled ? t("note.expand") : t("note.rollUp"),
+            icon: isRolled ? "down" : "up",
+            onSelect: () => void setRolled(!rolled.current),
           },
           {
-            label: t("note.sinkChecked"),
-            icon: "checklist",
-            onSelect: () => editor.commands.setContent(sinkChecked(editor.getJSON() as DocNode) as JSONContent),
+            label: t("note.fitContent"),
+            icon: "down",
+            shortcut: "Alt+Shift+F",
+            onSelect: () => void fitToContent(),
           },
-        ] satisfies MenuItem[])
-      : []),
-    {
-      label: note.pinned === 1 ? t("note.unpin") : t("note.pin"),
-      icon: "pin",
-      shortcut: "Alt+Shift+P",
-      onSelect: () => void changeNote(note, { pinned: note.pinned === 1 ? 0 : 1 }),
-    },
-    { label: t("note.onTop"), icon: "layers", shortcut: "Alt+T", onSelect: () => void toggleOnTop() },
-    {
-      label: t("note.duplicate"),
-      icon: "copy",
-      shortcut: "Alt+D",
-      onSelect: () =>
-        void duplicateNote(note).then((copy) => {
-          recordNew(copy);
-
-          return openNote(copy);
-        }),
-    },
-    {
-      label: t("template.save"),
-      icon: "template",
-      shortcut: "Alt+Shift+S",
-      onSelect: () => void saveAsTemplate(note, note.title || t("note.untitled")),
-    },
-    { label: t("note.exportMarkdown"), icon: "download", shortcut: "Alt+Shift+M", onSelect: () => exportAs("md") },
-    { label: t("note.exportText"), icon: "download", shortcut: "Alt+Shift+T", onSelect: () => exportAs("txt") },
-    {
-      label: t("note.print"),
-      icon: "print",
-      shortcut: "Alt+P",
-      onSelect: () => {
-        setMenuOpen(false);
-
-        // After the menu closes, so the page shows the note.
-        setTimeout(() => window.print(), 50);
+          { label: t("note.hideOthers"), icon: "eyeOff", shortcut: "Alt+F3", onSelect: () => void hideOthers(id) },
+        ],
       },
-    },
-    {
-      label: t("note.archive"),
-      icon: "archive",
-      shortcut: "Alt+Shift+A",
-      onSelect: () => {
-        save.flush();
+      {
+        label: t("note.duplicate"),
+        icon: "copy",
+        shortcut: "Alt+D",
+        onSelect: () =>
+          void duplicateNote(note).then((copy) => {
+            recordNew(copy);
 
-        void archiveNote(id);
+            return openNote(copy);
+          }),
       },
-    },
-    {
-      label: t("note.trash"),
-      icon: "trash",
-      danger: true,
-      shortcut: "Alt+Shift+Delete",
-      onSelect: () => {
-        save.flush();
+      {
+        label: t("template.save"),
+        icon: "template",
+        shortcut: "Alt+Shift+S",
+        onSelect: () => void saveAsTemplate(note, note.title || t("note.untitled")),
+      },
+      {
+        label: t("note.export"),
+        items: [
+          {
+            label: t("note.exportMarkdown"),
+            icon: "download",
+            shortcut: "Alt+Shift+M",
+            onSelect: () => exportAs("md"),
+          },
+          { label: t("note.exportText"), icon: "download", shortcut: "Alt+Shift+T", onSelect: () => exportAs("txt") },
+          {
+            label: t("note.print"),
+            icon: "print",
+            shortcut: "Alt+P",
+            onSelect: () => {
+              setMenuOpen(false);
 
-        void trashNote(id);
+              // After the menu closes, so the page shows the note.
+              setTimeout(() => window.print(), 50);
+            },
+          },
+        ],
       },
-    },
+    ],
+    [
+      {
+        label: t("note.archive"),
+        icon: "archive",
+        shortcut: "Alt+Shift+A",
+        onSelect: () => {
+          save.flush();
+
+          void archiveNote(id);
+        },
+      },
+      {
+        label: t("note.trash"),
+        icon: "trash",
+        danger: true,
+        shortcut: "Alt+Shift+Delete",
+        onSelect: () => {
+          save.flush();
+
+          void trashNote(id);
+        },
+      },
+    ],
   ];
 
   // Re-registered every render so the handler sees the current items; capture phase runs before the editor's keys.
@@ -368,6 +516,9 @@ function NoteView({ note }: { note: Note }) {
       }
 
       const keys = acceleratorFromEvent(e);
+
+      // Every command, submenus included.
+      const items = sections.flat().flatMap((entry) => ("items" in entry ? entry.items : [entry]));
 
       const item = items.find((i) => i.shortcut === keys);
 
@@ -390,15 +541,88 @@ function NoteView({ note }: { note: Note }) {
   const openMenu = (e: MouseEvent) => {
     e.preventDefault();
 
-    void (async () => {
-      const entries: (NativeMenuItem | PredefinedMenuItem)[] = await Promise.all(
-        items.map((item) =>
-          NativeMenuItem.new({ text: item.label, accelerator: item.shortcut, action: item.onSelect }),
-        ),
-      );
+    const native = (item: Command) =>
+      item.checked === undefined
+        ? NativeMenuItem.new({ text: item.label, accelerator: item.shortcut, action: item.onSelect })
+        : CheckMenuItem.new({ text: item.label, checked: item.checked, action: item.onSelect });
 
-      // Keep Move to trash apart from the rest.
-      entries.splice(entries.length - 1, 0, await PredefinedMenuItem.new({ item: "Separator" }));
+    void (async () => {
+      const entries: (NativeMenuItem | CheckMenuItem | PredefinedMenuItem | Submenu)[] = [];
+
+      for (const section of sections) {
+        if (entries.length > 0) {
+          entries.push(await PredefinedMenuItem.new({ item: "Separator" }));
+        }
+
+        for (const entry of section) {
+          entries.push(
+            "items" in entry
+              ? await Submenu.new({ text: entry.label, items: await Promise.all(entry.items.map(native)) })
+              : await native(entry),
+          );
+        }
+      }
+
+      await (await Menu.new({ items: entries })).popup();
+    })();
+  };
+
+  // Right-click in the text: clipboard, insert date, web search and formatting, like any Windows editor.
+  // Cut, copy and paste are Windows' own items (they send Ctrl+X/C/V), so formatting survives them.
+  const openTextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+
+    if (!editor) {
+      return;
+    }
+
+    const { from, to } = editor.state.selection;
+
+    const selected = editor.state.doc.textBetween(from, to, " ").trim();
+
+    const run = (command: () => unknown) => () => void command();
+
+    const format = (label: string, accelerator: string | undefined, command: () => unknown) =>
+      NativeMenuItem.new({ text: label, accelerator, action: run(command) });
+
+    const chain = () => editor.chain().focus();
+
+    void (async () => {
+      const separator = () => PredefinedMenuItem.new({ item: "Separator" });
+
+      const search =
+        selected &&
+        (await NativeMenuItem.new({
+          text: t("edit.searchWeb", { text: selected.length > 30 ? `${selected.slice(0, 30)}…` : selected }),
+          action: () => void searchWeb(selected),
+        }));
+
+      const entries = locked
+        ? [
+            await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
+            await format(t("edit.selectAll"), "Ctrl+A", () => chain().selectAll().run()),
+            ...(search ? [await separator(), search] : []),
+          ]
+        : [
+            await format(t("fmt.undo"), "Ctrl+Z", () => chain().undo().run()),
+            await format(t("fmt.redo"), "Ctrl+Y", () => chain().redo().run()),
+            await separator(),
+            await PredefinedMenuItem.new({ item: "Cut", text: t("edit.cut") }),
+            await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
+            await PredefinedMenuItem.new({ item: "Paste", text: t("edit.paste") }),
+            await format(t("edit.pastePlain"), "Ctrl+Shift+V", async () => pastePlain(editor, await readText())),
+            await format(t("edit.selectAll"), "Ctrl+A", () => chain().selectAll().run()),
+            await separator(),
+            await format(t("note.insertDate"), "Alt+Shift+D", () => insertDateTime(editor, lang)),
+            ...(search ? [search] : []),
+            await separator(),
+            await format(t("fmt.bold"), "Ctrl+B", () => chain().toggleBold().run()),
+            await format(t("fmt.italic"), "Ctrl+I", () => chain().toggleItalic().run()),
+            await format(t("fmt.underline"), "Ctrl+U", () => chain().toggleUnderline().run()),
+            await format(t("fmt.strike"), "Ctrl+Shift+S", () => chain().toggleStrike().run()),
+            await format(t("fmt.highlight"), "Ctrl+Shift+H", () => chain().toggleHighlight().run()),
+            await format(t("fmt.clear"), undefined, () => chain().unsetAllMarks().run()),
+          ];
 
       await (await Menu.new({ items: entries })).popup();
     })();
@@ -415,140 +639,169 @@ function NoteView({ note }: { note: Note }) {
 
   const iconButton = "flex size-6 shrink-0 items-center justify-center rounded hover:bg-black/15";
 
+  // Window buttons show while the mouse is over the note (or while they're switched on), so a small
+  // note keeps room for its title. Their commands are also in the note menu.
+  const onHover = "hidden group-hover:flex";
+
+  const showFormatBar = formatBar === "always" || (formatBar === "focus" && focused);
+
   return (
-    <div
-      className={`flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible print:border-0 ${rounded ? "rounded-md" : ""}`}
-      style={{
-        backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`,
-        color: textColor,
-        // Keeps notes of the same color apart when they sit side by side.
-        border: `1px solid color-mix(in srgb, ${textColor} 25%, transparent)`,
-      }}
-    >
+    // The transparent margin holds the note's shadow: the window is SHADOW px bigger all round.
+    <div className="group h-full print:h-auto print:!p-0" style={{ padding: SHADOW }}>
       <div
-        className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none print:hidden"
-        style={{ height: TITLE_H, backgroundColor: `color-mix(in srgb, ${titleColor} ${alpha}%, transparent)` }}
-        // Start the OS drag only once the mouse moves: dragging on mousedown (data-tauri-drag-region)
-        // hands the press to Windows, which then swallows the second click of a double-click.
-        onMouseDown={(e) => {
-          if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
-            dragFrom.current = { x: e.screenX, y: e.screenY };
-          }
+        className={`flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible print:border-0 print:shadow-none ${rounded ? "rounded-md" : ""}`}
+        style={{
+          backgroundColor: `color-mix(in srgb, ${background} ${alpha}%, transparent)`,
+          color: textColor,
+          // Keeps notes of the same color apart when they sit side by side.
+          border: `1px solid color-mix(in srgb, ${textColor} 25%, transparent)`,
+          // Lifts the note off the desktop; fainter as the note gets more transparent.
+          boxShadow: `0 2px 6px rgb(0 0 0 / ${Math.round(alpha * 0.3)}%), 0 0 1px rgb(0 0 0 / ${Math.round(alpha * 0.2)}%)`,
         }}
-        onMouseMove={(e) => {
-          const from = dragFrom.current;
-
-          if (from && e.buttons & 1 && Math.hypot(e.screenX - from.x, e.screenY - from.y) > 3) {
-            dragFrom.current = null;
-
-            void win.startDragging();
-          }
-        }}
-        onMouseUp={() => {
-          dragFrom.current = null;
-        }}
-        onDoubleClick={(e) => {
-          if (!(e.target as HTMLElement).closest("button")) {
-            void setRolled(!rolled.current);
-          }
-        }}
-        onContextMenu={openMenu}
       >
-        <button
-          type="button"
-          className={iconButton}
-          title={t("note.menu")}
-          aria-label={t("note.menu")}
-          aria-haspopup="menu"
-          onClick={openMenu}
+        <div
+          className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none print:hidden"
+          style={{ height: TITLE_H, backgroundColor: `color-mix(in srgb, ${titleColor} ${alpha}%, transparent)` }}
+          // Start the OS drag only once the mouse moves: dragging on mousedown (data-tauri-drag-region)
+          // hands the press to Windows, which then swallows the second click of a double-click.
+          onMouseDown={(e) => {
+            if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+              dragFrom.current = { x: e.screenX, y: e.screenY };
+            }
+          }}
+          onMouseMove={(e) => {
+            const from = dragFrom.current;
+
+            if (from && e.buttons & 1 && Math.hypot(e.screenX - from.x, e.screenY - from.y) > 3) {
+              dragFrom.current = null;
+
+              void win.startDragging();
+            }
+          }}
+          onMouseUp={() => {
+            dragFrom.current = null;
+          }}
+          onDoubleClick={(e) => {
+            if (!(e.target as HTMLElement).closest("button")) {
+              void setRolled(!rolled.current);
+            }
+          }}
+          onContextMenu={openMenu}
         >
-          <Icon name="menu" />
-        </button>
+          <button
+            type="button"
+            className={iconButton}
+            title={t("note.menu")}
+            aria-label={t("note.menu")}
+            aria-haspopup="menu"
+            onClick={openMenu}
+          >
+            <Icon name="menu" />
+          </button>
 
-        <span dir="auto" className="flex-1 truncate px-1 text-sm font-medium">
-          {note.title || t("note.untitled")}
-        </span>
+          <span dir="auto" className="flex-1 truncate px-1 text-sm font-medium">
+            {note.title || t("note.untitled")}
+          </span>
 
-        <TaskBadge content={note.content} />
+          <TaskBadge content={note.content} />
 
-        {reminder && !isDue && <Icon name="bell" className="size-3 shrink-0 opacity-70" />}
+          {reminder && !isDue && <Icon name="bell" className="size-3 shrink-0 opacity-70" />}
 
-        <button
-          type="button"
-          className={`${iconButton} ${onTop ? "bg-black/20" : ""}`}
-          title={t("note.onTop")}
-          aria-label={t("note.onTop")}
-          aria-pressed={onTop}
-          onClick={() => void toggleOnTop()}
-        >
-          <Icon name="pin" />
-        </button>
+          {locked && (
+            <button
+              type="button"
+              className={iconButton}
+              title={t("note.lockedHint")}
+              aria-label={t("note.unlock")}
+              onClick={toggleLock}
+            >
+              <Icon name="lock" />
+            </button>
+          )}
 
-        <button
-          type="button"
-          className={iconButton}
-          title={isRolled ? t("note.expand") : t("note.rollUp")}
-          aria-label={isRolled ? t("note.expand") : t("note.rollUp")}
-          onClick={() => void setRolled(!isRolled)}
-        >
-          <Icon name={isRolled ? "down" : "up"} />
-        </button>
+          <button
+            type="button"
+            className={`${iconButton} ${onTop ? "bg-black/20" : onHover}`}
+            title={t("note.onTop")}
+            aria-label={t("note.onTop")}
+            aria-pressed={onTop}
+            onClick={() => void toggleOnTop()}
+          >
+            <Icon name="pin" />
+          </button>
 
-        <button
-          type="button"
-          className={iconButton}
-          title={t("note.close")}
-          aria-label={t("note.close")}
-          onClick={() => void close()}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
+          <button
+            type="button"
+            className={`${iconButton} ${isRolled ? "" : onHover}`}
+            title={isRolled ? t("note.expand") : t("note.rollUp")}
+            aria-label={isRolled ? t("note.expand") : t("note.rollUp")}
+            onClick={() => void setRolled(!isRolled)}
+          >
+            <Icon name={isRolled ? "down" : "up"} />
+          </button>
 
-      {!isRolled && (
-        <>
-          {isDue && reminder && <ReminderBanner reminder={reminder} />}
+          <button
+            type="button"
+            className={iconButton}
+            title={t("note.close")}
+            aria-label={t("note.close")}
+            onClick={() => void close()}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
 
-          {note.has_conflict === 1 && <ConflictBanner noteId={id} />}
+        {!isRolled && (
+          <>
+            {isDue && reminder && <ReminderBanner reminder={reminder} />}
 
-          {editor && menuOpen && (
-            <NoteMenu
-              note={note}
+            {note.has_conflict === 1 && <ConflictBanner noteId={id} />}
+
+            {editor && menuOpen && (
+              <NoteMenu
+                note={note}
+                editor={editor}
+                opacity={opacity}
+                onOpacity={changeOpacity}
+                reminder={reminder}
+                onBack={() => setMenuOpen(false)}
+                onTrash={() => {
+                  save.flush();
+
+                  void trashNote(id);
+                }}
+                onArchive={() => {
+                  save.flush();
+
+                  void archiveNote(id);
+                }}
+                actions={false}
+              />
+            )}
+
+            {/* Kept mounted (just hidden) while the menu is open, so menu commands still reach the editor. */}
+            {editor && find && !menuOpen && (
+              <FindBar
+                editor={editor}
+                replace={find.replace && !locked}
+                focusKey={find.at}
+                onClose={() => setFind(null)}
+              />
+            )}
+
+            <EditorContent
               editor={editor}
-              opacity={opacity}
-              onOpacity={changeOpacity}
-              reminder={reminder}
-              onBack={() => setMenuOpen(false)}
-              onTrash={() => {
-                save.flush();
-
-                void trashNote(id);
-              }}
-              onArchive={() => {
-                save.flush();
-
-                void archiveNote(id);
-              }}
-              actions={false}
+              className={`flex-1 overflow-auto px-3 py-2 print:overflow-visible ${menuOpen ? "hidden" : ""}`}
+              style={{ fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`, fontSize: note.font_size }}
+              onContextMenu={openTextMenu}
             />
-          )}
 
-          {/* Kept mounted (just hidden) while the menu is open, so menu commands still reach the editor. */}
-          {editor && find && !menuOpen && (
-            <FindBar editor={editor} replace={find.replace} focusKey={find.at} onClose={() => setFind(null)} />
-          )}
+            {editor && showFormatBar && !menuOpen && !locked && <Toolbar editor={editor} note={note} />}
+          </>
+        )}
 
-          <EditorContent
-            editor={editor}
-            className={`flex-1 overflow-auto px-3 py-2 print:overflow-visible ${menuOpen ? "hidden" : ""}`}
-            style={{ fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`, fontSize: note.font_size }}
-          />
-
-          {editor && focused && !menuOpen && <Toolbar editor={editor} note={note} />}
-        </>
-      )}
-
-      {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
+        {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
+      </div>
     </div>
   );
 }

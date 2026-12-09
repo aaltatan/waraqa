@@ -7,8 +7,7 @@ import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
 import { TemplatesSection } from "../notes/TemplatePicker";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES } from "../notes/colors";
-import { HOTKEY_ACTIONS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
-
+import { FORMAT_BAR, HOTKEY_ACTIONS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
 
@@ -154,6 +153,22 @@ export function SettingsView() {
             />
 
             {t("settings.fade")}
+          </label>
+
+          <label className="flex items-center gap-3">
+            <span>{t("settings.formatBar")}</span>
+
+            <select
+              value={device.formatBar}
+              onChange={(e) => void saveDevice({ formatBar: e.target.value as typeof device.formatBar })}
+              className={field}
+            >
+              {FORMAT_BAR.map((v) => (
+                <option key={v} value={v}>
+                  {t(`settings.formatBar.${v}`)}
+                </option>
+              ))}
+            </select>
           </label>
         </section>
       )}

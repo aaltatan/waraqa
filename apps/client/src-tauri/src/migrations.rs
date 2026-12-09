@@ -196,5 +196,14 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE notes ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 8,
+        description: "locked notes",
+        sql: "
+            -- Synced: a locked note can't be typed in on any device.
+            ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

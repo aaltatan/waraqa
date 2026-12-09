@@ -58,6 +58,8 @@ export const DeviceSettings = z.object({
   /** Group shown on the desktop; null = all notes. */
   visibleGroup: z.string().nullable().catch(null),
   fadeUnfocused: z.boolean().catch(false),
+  /** When a desktop note shows its formatting bar (everything in it is also in the right-click menu). */
+  formatBar: z.enum(["focus", "always", "never"]).catch("focus"),
   /** Order of note lists (pinned notes always come first). */
   sortBy: z.enum(SORTS).catch("updated"),
   /** The Google account this device syncs with (the tokens themselves are in Credential Manager). */
@@ -74,6 +76,8 @@ export const DeviceSettings = z.object({
   /** A notification when another device adds or edits a note. */
   notifyRemote: z.boolean().catch(true),
 });
+
+export const FORMAT_BAR = DeviceSettings.shape.formatBar.unwrap().options;
 
 /** The choices for `syncEvery`, in seconds. */
 export const SYNC_EVERY = [5, 10, 30, 60, 300] as const;

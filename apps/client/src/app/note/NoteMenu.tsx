@@ -12,7 +12,8 @@ import { RenameDialog } from "../../features/notes/RenameDialog";
 import { ReminderEditor } from "../../features/reminders/ReminderEditor";
 import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
-import { useT } from "../../features/settings/settings";
+import { useSettings, useT } from "../../features/settings/settings";
+import { insertDateTime } from "../../editor/commands";
 import { onChange } from "../../lib/events";
 import { Icon, type IconName } from "../../lib/Icon";
 
@@ -54,9 +55,13 @@ export function NoteMenu(props: Props) {
 
   const t = useT();
 
+  const lang = useSettings((s) => s.prefs.language);
+
   const [renaming, setRenaming] = useState(false);
 
-  const hasTasks = taskProgress(note.content) !== null;
+  const locked = note.locked === 1;
+
+  const hasTasks = !locked && taskProgress(note.content) !== null;
 
   /** Rewrites the body through the editor, so it saves (and can be undone) like typing. */
   const rewrite = (change: (doc: DocNode) => DocNode) => {
@@ -172,19 +177,21 @@ export function NoteMenu(props: Props) {
             {t("note.rename")}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              editor.chain().focus().selectAll().toggleTaskList().run();
+          {!locked && (
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().selectAll().toggleTaskList().run();
 
-              onBack();
-            }}
-            className={action}
-          >
-            <Icon name="checklist" />
+                onBack();
+              }}
+              className={action}
+            >
+              <Icon name="checklist" />
 
-            {t("note.toChecklist")}
-          </button>
+              {t("note.toChecklist")}
+            </button>
+          )}
 
           {hasTasks && (
             <>
@@ -212,6 +219,33 @@ export function NoteMenu(props: Props) {
 
             {note.pinned === 1 ? t("note.unpin") : t("note.pin")}
           </button>
+
+          <button
+            type="button"
+            aria-pressed={locked}
+            onClick={() => set({ locked: locked ? 0 : 1 })}
+            className={action}
+          >
+            <Icon name={locked ? "unlock" : "lock"} />
+
+            {locked ? t("note.unlock") : t("note.lock")}
+          </button>
+
+          {!locked && (
+            <button
+              type="button"
+              onClick={() => {
+                onBack();
+
+                insertDateTime(editor, lang);
+              }}
+              className={action}
+            >
+              <Icon name="edit" />
+
+              {t("note.insertDate")}
+            </button>
+          )}
 
           <button type="button" onClick={onArchive} className={action}>
             <Icon name={note.archived_at === null ? "archive" : "restore"} />

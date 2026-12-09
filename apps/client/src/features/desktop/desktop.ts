@@ -84,6 +84,16 @@ export function hideAll() {
   return invoke("hide_notes");
 }
 
+/** Hides every note on the desktop except this one. */
+export function hideOthers(id: string) {
+  return invoke("hide_notes", { except: id });
+}
+
+/** Opens a web search for the text in the browser. */
+export function searchWeb(text: string) {
+  return invoke("search_web", { text });
+}
+
 /**
  * The show/hide-all hotkey: hides the notes when one of them has focus, otherwise brings them to the
  * front (covered or hidden). When no note was on the desktop, it shows every note (in the shown group).

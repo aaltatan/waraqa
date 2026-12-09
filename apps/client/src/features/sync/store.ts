@@ -24,6 +24,7 @@ export const COLUMNS = {
       fontSize: "font_size",
       groupId: "group_id",
       pinned: "pinned",
+      locked: "locked",
       archivedAt: "archived_at",
       trashedAt: "trashed_at",
       createdAt: "created_at",
@@ -69,7 +70,13 @@ export async function saveKeyring(keyring: string) {
   await writeKey("sync_state", "keyring", keyring);
 }
 
-const BOOLEAN_FIELDS = new Set(["pinned"]);
+const BOOLEAN_FIELDS = new Set(["pinned", "locked"]);
+
+/**
+ * Fields added after release are left out while false, so notes recorded before stay unchanged
+ * (no re-upload of every note) and older app versions see what they always saw.
+ */
+const OMIT_FALSE = new Set(["locked"]);
 
 type TableType = keyof typeof COLUMNS;
 
@@ -97,7 +104,7 @@ const EntityRow = z.object({ id: z.string(), type: z.string(), doc: z.string() }
 /** More changed entities than this in one apply: the change event carries no ids (windows reload all). */
 const MAX_EVENT_IDS = 50;
 
-const DEFAULT_STATE: SyncState ={ started: false, nextSeq: 1, read: {}, lastStatusAt: 0, lastSnapshotAt: 0 };
+const DEFAULT_STATE: SyncState = { started: false, nextSeq: 1, read: {}, lastStatusAt: 0, lastSnapshotAt: 0 };
 
 async function readKey(table: "settings" | "sync_state", key: string): Promise<string | null> {
   const [row] = await select(Value, `SELECT value FROM ${table} WHERE key = $1`, [key]);
@@ -247,7 +254,11 @@ export const sqliteStore: Store = {
         const fields: Record<string, unknown> = {};
 
         for (const [field, column] of Object.entries(map)) {
-          fields[field] = BOOLEAN_FIELDS.has(field) ? row[column] === 1 : row[column];
+          const value = BOOLEAN_FIELDS.has(field) ? row[column] === 1 : row[column];
+
+          if (!(OMIT_FALSE.has(field) && value === false)) {
+            fields[field] = value;
+          }
         }
 
         rows.set(row.id, { type, fields });

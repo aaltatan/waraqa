@@ -32,7 +32,10 @@ Tested on Windows 11, Tauri 2.13, WebView2, 125 % scaling.
    `available_monitors()`; if no monitor contains it, move to primary + (60, 60). Pure function
    `clamp()` with unit tests.
 8. Transparent window + `shadow(false)` + rounded corners in CSS looks right; opacity is CSS
-   background alpha (works).
+   background alpha (works). Later: the drop shadow is CSS too, drawn in an 8 px transparent margin
+   (`SHADOW` in `windows.rs` and `NoteWindow.tsx`). `note_windows` still stores the note's own
+   rectangle, so layouts saved before the margin don't move; Rust adds the margin when it opens a
+   window, the page takes it off when it saves, and `snap.rs` lines up the notes, not the windows.
 9. Note windows got their own capability (`note-*`): `core:default` plus start-dragging,
    set-size, set-min-size, set-resizable, set-always-on-top, close, and `sql`. Custom commands
    such as `open_note` are callable from every window until we add an app permission manifest;

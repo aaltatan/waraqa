@@ -48,6 +48,17 @@ pub fn snap(r: Rect, area: Rect, others: &[Rect], gap: i32) -> (i32, i32) {
     (nearest(r.x, &xs, gap), nearest(r.y, &ys, gap))
 }
 
+/// `r` grown by `m` on every side (shrunk when `m` is negative). A note window has a transparent
+/// shadow margin around the note, and snapping lines up the notes, not their windows.
+pub fn grow(r: Rect, m: i32) -> Rect {
+    Rect {
+        x: r.x - m,
+        y: r.y - m,
+        width: r.width + 2 * m,
+        height: r.height + 2 * m,
+    }
+}
+
 /// Which edges of a note the user is dragging while resizing it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Edges {
@@ -109,7 +120,7 @@ pub use win::attach;
 /// The Win32 calls, declared by hand: the few functions needed don't justify a new crate.
 #[cfg(windows)]
 mod win {
-    use super::{snap, snap_edges, Edges, Rect, GAP};
+    use super::{grow, snap, snap_edges, Edges, Rect, GAP};
     use std::sync::Mutex;
 
     type Hwnd = isize;
@@ -196,6 +207,10 @@ mod win {
             let monitor = unsafe { MonitorFromRect(proposed, MONITOR_DEFAULTTONEAREST) };
 
             if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+                let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
+
+                let margin = (crate::windows::SHADOW * dpi as f64 / 96.0).round() as i32;
+
                 let others: Vec<Rect> = NOTES
                     .lock()
                     .map(|notes| notes.clone())
@@ -205,13 +220,13 @@ mod win {
                     .filter_map(|h| {
                         let mut r = WinRect::default();
 
-                        (unsafe { GetWindowRect(h, &mut r) } != 0).then(|| rect(r))
+                        (unsafe { GetWindowRect(h, &mut r) } != 0).then(|| grow(rect(r), -margin))
                     })
                     .collect();
 
-                let gap = GAP * unsafe { GetDpiForWindow(hwnd) }.max(96) as i32 / 96;
+                let gap = GAP * dpi / 96;
 
-                let r = rect(*proposed);
+                let r = grow(rect(*proposed), -margin);
 
                 let snapped = if msg == WM_SIZING {
                     // wparam is the WMSZ_* code of the border being dragged.
@@ -228,6 +243,8 @@ mod win {
 
                     Rect { x, y, ..r }
                 };
+
+                let snapped = grow(snapped, margin);
 
                 *proposed = WinRect {
                     left: snapped.x,
@@ -303,6 +320,16 @@ mod tests {
             snap(note(504, 300), SCREEN, &[note(300, 300), note(706, 300)], 12),
             (506, 300)
         );
+    }
+
+    #[test]
+    fn shadow_margins_are_left_out_when_lining_up() {
+        // Two windows with 8 px margins: the notes inside touch when the windows overlap by 16 px.
+        let window = |x, y| grow(note(x, y), 8);
+
+        let (x, y) = snap(grow(window(509, 205), -8), SCREEN, &[grow(window(300, 200), -8)], 12);
+
+        assert_eq!(grow(Rect { x, y, ..note(0, 0) }, 8), window(500, 200));
     }
 
     #[test]

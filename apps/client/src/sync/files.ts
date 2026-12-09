@@ -65,6 +65,8 @@ const PAYLOADS = {
     fontSize: z.number(),
     groupId: nullableString,
     pinned: z.boolean(),
+    // Left out when false (see store.ts), and by older app versions.
+    locked: z.boolean().optional(),
     archivedAt: nullableNumber,
     trashedAt: nullableNumber,
     createdAt: z.number(),

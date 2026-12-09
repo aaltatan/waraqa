@@ -77,6 +77,32 @@ describe("applying a remote version over a body saved meanwhile", () => {
   });
 });
 
+describe("reading the tables for sync", () => {
+  it("leaves `locked` out while it's false, so notes recorded before it existed stay unchanged", async () => {
+    const row = { id: "", title: "", content: "", content_text: "", pinned: 0, locked: 0 };
+
+    vi.mocked(db.select).mockImplementation(
+      (_schema, query) =>
+        Promise.resolve(
+          query.startsWith("SELECT * FROM notes")
+            ? [
+                { ...row, id: "open" },
+                { ...row, id: "shut", locked: 1 },
+              ]
+            : [],
+        ) as never,
+    );
+
+    const rows = await sqliteStore.rows();
+
+    expect(rows.get("open")?.fields).not.toHaveProperty("locked");
+
+    expect(rows.get("shut")?.fields.locked).toBe(true);
+
+    vi.mocked(db.select).mockReset();
+  });
+});
+
 /** note_windows columns and other per-device state (CLAUDE.md §5.2), in both spellings. */
 const DEVICE_LOCAL = [
   "x",

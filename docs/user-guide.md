@@ -1,16 +1,18 @@
 ---
-title: User guide
-nav_order: 2
+title: Full reference
+nav_order: 12
 ---
 
-# User guide
+# Full reference
 
-How to use Waraqa once it's installed. To get it, see [Download and install](index.md#download-and-install).
+Every feature on one page, in short. For step-by-step help with pictures, start with
+[Getting started](guide/getting-started.md). To get the app, see [Download and install](index.md#download-and-install).
 
 ## Using the app (Windows)
 
 - **Notes Manager** opens at start. Closing it hides it to the tray icon by the clock; click
-  the icon (or press `Ctrl+Alt+M`) to bring it back. **Quit** is in the tray menu.
+  the icon (or press `Ctrl+Alt+M`) to bring it back. **Double-click** the icon for a new note.
+  **Quit** is in the tray menu.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
 - **New note from the clipboard:** copy some text anywhere (`Ctrl+C`), then press `Ctrl+Alt+V`
@@ -30,13 +32,32 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   (keep dragging to pull it free). Resizing works the same way: the edge you drag snaps to the
   screen edge or lines up with another note's edge. **Double-click** the title bar to roll it up to
   just the title, and again to unroll.
-- **Note commands:** right-click the title bar (or click **☰**). They use `Alt` so they don't clash with Windows' `Ctrl` shortcuts. **Find** `Ctrl+F` and **Replace** `Ctrl+H` are there too. Each has a shortcut that works
-  while the note is focused: **Rename** `F2`, **Group, tags, reminder…** `Alt+O` (also opacity
-  and version history), **Checklist ⇄ text** `Alt+Shift+L`, **Pin** `Alt+Shift+P`, **Always on
-  top** `Alt+T`, **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Export as
-  Markdown** `Alt+Shift+M` or **text** `Alt+Shift+T`, **Print** `Alt+P`, **Archive**
-  `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`. The menu is a regular Windows menu, so it can
-  reach outside a small note.
+- **Note commands:** right-click the title bar (or click **☰**). The menu is in groups, and the
+  rarer commands sit in submenus: **Checklist ▸**, **Window ▸** and **Export ▸**. They use
+  `Alt` so they don't clash with Windows' `Ctrl` shortcuts, and each shortcut works while the note
+  is focused, submenu or not:
+  - **Find** `Ctrl+F`, **Replace** `Ctrl+H`, **Insert date and time** `Alt+Shift+D`
+  - **Rename** `F2`, **Group, tags, reminder…** `Alt+O` (also opacity and version history),
+    **Pin** `Alt+Shift+P`, **Lock** `Alt+L`, **Checklist ▸** (**Checklist ⇄ text**
+    `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
+  - **Color ▸**, **Font ▸**, **Size ▸**: the note's look (the current one is ticked)
+  - **Window ▸** (**Always on top** `Alt+T`, **Roll up**, **Fit height to text** `Alt+Shift+F`,
+    **Hide other notes** `Alt+F3`), **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`,
+    **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Print** `Alt+P`)
+  - **Archive** `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`
+
+  The menu is a regular Windows menu, so it can reach outside a small note.
+- **Lock** a note (note menu, `Alt+L`) so nothing in it can be changed by accident: typing,
+  formatting and the formatting bar are off, and a 🔒 shows in the title bar (click it to unlock).
+  The lock syncs, so the note is locked on your other devices too.
+- **Fit height to text** (`Alt+Shift+F`) makes the note exactly as tall as its text, so nothing
+  scrolls and there's no empty space below. **Hide other notes** (`Alt+F3`) leaves only this note on
+  the desktop; `Ctrl+Alt+S` or tray → **Show all notes** brings the others back.
+- **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
+  (`Ctrl+Shift+V`, drops the formatting of what you copied), Select all, **Insert date and time**,
+  **Search the web** for the selected words (opens your browser), and Bold, Italic, Underline,
+  Strike, Highlight and **Clear formatting**. In a locked note it only has Copy, Select all and
+  Search.
 - **Editing keys like VS Code** (inside a note): `Alt+↑`/`Alt+↓` move the line, `Shift+Alt+↑`/`Shift+Alt+↓`
   duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
   a new line below / above, `Ctrl+]` / `Ctrl+[` indent / outdent. `Ctrl+D` selects the word at the
@@ -51,11 +72,18 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   previous one, `Esc` closes. `Ctrl+H` adds a Replace box with **Replace** (this match) and **All**.
 - **Title:** a note's title is what you set with **Rename** (`F2`); it no longer comes from the first
   line. Notes without one show "Untitled".
-- Title bar buttons: **pin** keeps the note above other windows, **✕** closes it. Closing only
-  takes it off the desktop; the note stays in the manager.
+- Title bar buttons: **☰** opens the note's commands and **✕** closes it. Closing only takes it off
+  the desktop; the note stays in the manager. Hold the mouse over the note to see two more:
+  **pin** keeps the note above other windows, and **⌃** rolls it up. While they're on (pinned, or
+  rolled up) they stay visible.
+- Each note has a soft shadow, so it stands out from the desktop. Notes still line up edge to edge
+  when you drag them together.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link, then the note's own look: the color
-  dot (note color and text color), font and size.
+  dot (note color and text color), font and size. Settings → **Formatting bar under notes** chooses
+  when it shows: while you type in the note (the default), always, or never (then use the
+  right-click menu in the text for formatting, and the note menu's **Color ▸**, **Font ▸** and
+  **Size ▸** for its look).
 - **Checklists:** a note with a checklist shows how many items are done (for example **3/7**)
   next to its title, on the desktop and in the Notes Manager. In the note's commands (right-click
   the title bar; on Android the note's ☰ menu), **Uncheck all** clears every tick (handy for a
@@ -135,14 +163,15 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   is kept when you start editing after a pause, at most every 10 minutes, and for edits that
   arrive from your other devices). **Restore** brings one back; the text it replaces is kept
   too, so a restore can be undone. Each device keeps the last 30 versions per note.
-- **Reminders:** note menu → Reminder. When it's due the note pops up with a banner (Snooze 10
-  min / Done) and Windows shows a notification. Repeating reminders move to the next date when
+- **Reminders:** note menu → Reminder. When it's due the note pops up with a banner and Windows
+  shows a notification. In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
+  tomorrow; **Done** closes it. Repeating reminders move to the next date when
   you press Done.
 - **Templates:** note menu → **Save as template**. Then **New from template…** next to
   **+ New note** in the manager starts a note with that text, color and font. Delete templates
   in Settings → Templates. Templates sync to your other devices.
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
-  dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, Google Drive sync and the
+  dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, when the formatting bar shows, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync shortly after each edit, when you click into the manager or a
@@ -191,7 +220,8 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 - **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.
   Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
-  archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
+  **lock** (the note can't be changed until you unlock it, also with the 🔒 at the top), **insert
+  date and time**, archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
   history. Color, text color, font and size are in the formatting bar under the note; swipe it
   sideways to see all the buttons.
   Once you have templates, **New from template…** sits at the top of the note list.
@@ -214,7 +244,7 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   the sort order (a dot on it means a filter is on). **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
-  note, then **Snooze 10 min** or **Done**. The first reminder asks you to allow notifications.
+  note, then **Snooze…** (5, 10 or 30 minutes, 1 hour, or 9:00 tomorrow) or **Done**. The first reminder asks you to allow notifications.
   Done (or Snooze) on one device also clears the reminder on your other devices once they sync.
 - The phone's back button closes the note, the menu or the page you're on.
 - Get it from [Download and install](index.md#download-and-install), or build it yourself with [Build the Android app](install-android.md).

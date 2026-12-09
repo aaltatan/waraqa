@@ -1046,6 +1046,18 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
           {note.title || t("note.untitled")}
         </button>
 
+        {note.locked === 1 && (
+          <button
+            type="button"
+            className={iconButton}
+            title={t("note.lockedHint")}
+            aria-label={t("note.unlock")}
+            onClick={() => void changeNote(note, { locked: 0 })}
+          >
+            <Icon name="lock" className="size-5" />
+          </button>
+        )}
+
         <button
           type="button"
           className={iconButton}
@@ -1095,7 +1107,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
         style={{ fontFamily: `"${note.font_family}", "Segoe UI", sans-serif`, fontSize: note.font_size + 2 }}
       />
 
-      {editor && !menuOpen && (
+      {editor && !menuOpen && note.locked !== 1 && (
         <div className="shrink-0 border-t border-black/10 px-2 py-1">
           <Toolbar editor={editor} note={note} />
         </div>

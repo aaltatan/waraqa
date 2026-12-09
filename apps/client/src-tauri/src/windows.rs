@@ -18,6 +18,10 @@ pub struct Geometry {
 /// Title bar height in logical px; must match TITLE_H in src/app/note/NoteWindow.tsx.
 const TITLE_H: f64 = 32.0;
 
+/// Transparent margin (logical px) around the note for its drop shadow; must match SHADOW in
+/// NoteWindow.tsx. Saved geometry is the note itself, so the window is this much bigger all round.
+pub const SHADOW: f64 = 8.0;
+
 const PREFIX: &str = "note-";
 
 /// Serializes open_note: concurrent calls would both miss the existing-window check and open duplicates.
@@ -74,8 +78,8 @@ pub async fn open_note(
         .skip_taskbar(true)
         .resizable(true)
         .maximizable(false)
-        .min_inner_size(160.0, 120.0)
-        .inner_size(260.0, 240.0)
+        .min_inner_size(160.0 + 2.0 * SHADOW, 120.0 + 2.0 * SHADOW)
+        .inner_size(260.0 + 2.0 * SHADOW, 240.0 + 2.0 * SHADOW)
         .always_on_top(geometry.as_ref().is_some_and(|g| g.always_on_top))
         .visible(false)
         .build()
@@ -90,20 +94,22 @@ pub async fn open_note(
     }
 
     if let Some(g) = geometry {
+        let scale = window.scale_factor().map_err(|e| e.to_string())?;
+
+        let margin = (SHADOW * scale).round() as u32;
+
         let (x, y) = clamp_to_monitors(&app, g.x, g.y, g.width);
 
         window
-            .set_size(PhysicalSize::new(g.width, g.height))
+            .set_size(PhysicalSize::new(g.width + 2 * margin, g.height + 2 * margin))
             .map_err(|e| e.to_string())?;
 
         window
-            .set_position(PhysicalPosition::new(x, y))
+            .set_position(PhysicalPosition::new(x - margin as i32, y - margin as i32))
             .map_err(|e| e.to_string())?;
 
         // Rolled state is applied here, not by the page, so it can't race the restore above.
         if g.rolled_up {
-            let scale = window.scale_factor().map_err(|e| e.to_string())?;
-
             window
                 .set_min_size(None::<PhysicalSize<u32>>)
                 .map_err(|e| e.to_string())?;
@@ -111,7 +117,10 @@ pub async fn open_note(
             window.set_resizable(false).map_err(|e| e.to_string())?;
 
             window
-                .set_size(PhysicalSize::new(g.width, (TITLE_H * scale).round() as u32))
+                .set_size(PhysicalSize::new(
+                    g.width + 2 * margin,
+                    (TITLE_H * scale).round() as u32 + 2 * margin,
+                ))
                 .map_err(|e| e.to_string())?;
         }
     }
@@ -134,11 +143,30 @@ pub fn close_notes(app: AppHandle, ids: Vec<String>) {
 }
 
 /// "Hide all": hides the windows but keeps them (and their `visible` flag), so they come back as they were.
+/// `except` keeps one note up ("Hide other notes").
 #[tauri::command]
-pub fn hide_notes(app: AppHandle) {
+pub fn hide_notes(app: AppHandle, except: Option<String>) {
+    let keep = except.map(|id| format!("{PREFIX}{id}"));
+
     for window in note_windows(&app) {
-        let _ = window.hide();
+        if keep.as_deref() != Some(window.label()) {
+            let _ = window.hide();
+        }
     }
+}
+
+/// Opens a web search for the text in the default browser. The address is built here, so a page
+/// can't make the app open anything else.
+#[tauri::command]
+pub fn search_web(app: AppHandle, text: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let url = tauri::Url::parse_with_params("https://www.google.com/search", &[("q", text)])
+        .map_err(|e| e.to_string())?;
+
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// True when a note window has focus. Visible alone isn't enough: notes covered by another app

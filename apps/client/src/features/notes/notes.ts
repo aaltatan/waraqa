@@ -18,6 +18,8 @@ export const NoteRow = z.object({
   font_size: z.number(),
   group_id: z.string().nullable(),
   pinned: z.number(),
+  /** 1: read-only, so it can't be changed by accident. */
+  locked: z.number(),
   archived_at: z.number().nullable(),
   trashed_at: z.number().nullable(),
   created_at: z.number(),
@@ -40,6 +42,7 @@ const EDITABLE = [
   "font_size",
   "group_id",
   "pinned",
+  "locked",
   "archived_at",
   "trashed_at",
 ] as const;

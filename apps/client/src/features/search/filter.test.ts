@@ -23,6 +23,7 @@ const note = (id: string, extra: Partial<Note> = {}): Note => ({
   font_size: 14,
   group_id: null,
   pinned: 0,
+  locked: 0,
   archived_at: null,
   trashed_at: null,
   created_at: 1,

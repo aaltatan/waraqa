@@ -71,6 +71,17 @@ export async function removeReminder(reminder: Reminder) {
   await notifyChange({ type: "reminder", id: reminder.id });
 }
 
+/** Minutes from `now` until 9:00 tomorrow, local time (the "Tomorrow" snooze). */
+export function minutesToTomorrowMorning(now: Date): number {
+  const at = new Date(now);
+
+  at.setDate(at.getDate() + 1);
+
+  at.setHours(9, 0, 0, 0);
+
+  return Math.round((at.getTime() - now.getTime()) / 60_000);
+}
+
 export function snoozeReminder(reminder: Reminder, minutes: number) {
   return patch(reminder, { snoozed_until: Date.now() + minutes * 60_000 });
 }

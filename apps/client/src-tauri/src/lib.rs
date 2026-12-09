@@ -75,6 +75,8 @@ pub fn run() {
             #[cfg(desktop)]
             windows::hide_notes,
             #[cfg(desktop)]
+            windows::search_web,
+            #[cfg(desktop)]
             windows::note_focused,
             #[cfg(desktop)]
             windows::bring_notes_to_front,

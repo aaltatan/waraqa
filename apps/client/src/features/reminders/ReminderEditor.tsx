@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { Icon } from "../../lib/Icon";
 import { useSettings, useT } from "../settings/settings";
-import { completeReminder, dueAt, removeReminder, saveReminder, snoozeReminder, type Reminder } from "./reminders";
+import {
+  completeReminder,
+  dueAt,
+  minutesToTomorrowMorning,
+  removeReminder,
+  saveReminder,
+  snoozeReminder,
+  type Reminder,
+} from "./reminders";
 import { formatRule, FREQS, parseRule, type Freq } from "./rrule";
 
 /** Value for <input type="datetime-local">, in local time. */
@@ -99,7 +107,11 @@ export function ReminderEditor({ noteId, reminder }: { noteId: string; reminder:
       </label>
 
       <div className="flex gap-1">
-        <button type="button" onClick={save} className="inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 hover:bg-black/25">
+        <button
+          type="button"
+          onClick={save}
+          className="inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 hover:bg-black/25"
+        >
           <Icon name="check" />
 
           {t("reminder.save")}
@@ -131,15 +143,30 @@ export function ReminderBanner({ reminder }: { reminder: Reminder }) {
 
       <span className="flex-1 font-semibold">{t("reminder.due")}</span>
 
-      <button
-        type="button"
-        onClick={() => void snoozeReminder(reminder, 10)}
-        className="inline-flex items-center gap-1 rounded px-1 hover:bg-black/15"
-      >
-        <Icon name="bell" />
+      <select
+        value=""
+        aria-label={t("reminder.snooze")}
+        onChange={(e) => {
+          const minutes = e.target.value === "tomorrow" ? minutesToTomorrowMorning(new Date()) : Number(e.target.value);
 
-        {t("reminder.snooze")}
-      </button>
+          void snoozeReminder(reminder, minutes);
+        }}
+        className="rounded bg-transparent px-1 hover:bg-black/15"
+      >
+        <option value="" disabled>
+          {t("reminder.snooze")}
+        </option>
+
+        {[5, 10, 30].map((n) => (
+          <option key={n} value={n}>
+            {t("reminder.minutes", { count: n })}
+          </option>
+        ))}
+
+        <option value={60}>{t("reminder.hour")}</option>
+
+        <option value="tomorrow">{t("reminder.tomorrow")}</option>
+      </select>
 
       <button
         type="button"

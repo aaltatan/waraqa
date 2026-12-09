@@ -65,6 +65,7 @@ export function useNoteEditor(note: Note) {
   const editor = useEditor({
     extensions: noteExtensions(() => translate(useSettings.getState().prefs.language, "note.placeholder")),
     content: parseContent(note.content),
+    editable: note.locked !== 1,
     textDirection: "auto",
     // A new (empty) note should take typing right away, e.g. straight after the new-note hotkey.
     autofocus: note.content_text === "" ? "end" : false,
@@ -82,6 +83,10 @@ export function useNoteEditor(note: Note) {
       }
     },
   });
+
+  useEffect(() => {
+    editor?.setEditable(note.locked !== 1, false);
+  }, [editor, note.locked]);
 
   useEffect(() => {
     if (!editor || note.content === shownContent.current) {
