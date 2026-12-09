@@ -3,6 +3,33 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.16 — 2026-12-09
+
+### Added
+
+- Select several notes at once in the Windows Notes Manager: Ctrl+click, Shift+click for a range,
+  or Ctrl+A; Esc clears. The bar above the cards (or a right-click on a selected card) pins,
+  moves, archives or trashes them all, like on Android.
+- **Lock** a note (Alt+L) so it can't be edited by accident. A lock shows in the title bar, and
+  the lock follows the note to your other devices. On Android it's in the note's menu.
+- **Insert date and time** (Alt+Shift+D), also on Android.
+- **Hide others** (Alt+F3) hides every note on the desktop except this one.
+- **Fit to content** (Alt+Shift+F) sets a note's height to fit its text.
+- Right-click inside a note's text for cut, copy, paste, **paste as plain text**, select all,
+  insert date, **search the web** for the selected words, and bold, italic, underline,
+  strikethrough, highlight and clear formatting.
+- Double-click the tray icon to make a new note.
+- Snooze a reminder for 5, 10 or 30 minutes, 1 hour, or until tomorrow morning.
+- Settings → This computer → **Formatting bar**: show it when the note is focused (as before),
+  always, or never.
+
+### Changed
+
+- The note menu (**⋯**) is grouped, with submenus for Color, Font, Size, Window, Checklist and
+  Export, and shows each command's shortcut.
+- Notes look calmer: the pin and roll-up buttons show only when the mouse is over the note (or
+  while they're on), and each note has a soft shadow.
+
 ## 0.1.15 — 2026-12-09
 
 ### Added
