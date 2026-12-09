@@ -5,7 +5,7 @@ const updateNote = vi.fn<(id: string, patch: object) => Promise<void>>(() => Pro
 
 vi.mock("./notes", () => ({ updateNote }));
 
-const { changeNote, recordNew, redo, undo, useUndo } = await import("./undo");
+const { changeNote, changeNotes, recordNew, redo, undo, useUndo } = await import("./undo");
 
 const note = { id: "n1", color: "yellow", pinned: 0, trashed_at: null } as Note;
 
@@ -75,5 +75,25 @@ describe("note undo", () => {
     await changeNote(note, { trashed_at: 5 }, "undo.trashed");
 
     expect(useUndo.getState().toast?.label).toBe("undo.trashed");
+  });
+
+  it("a bulk change is one step that restores each note's own value", async () => {
+    await changeNotes([note, { ...note, id: "n3", pinned: 1 }], { pinned: 1 });
+
+    updateNote.mockClear();
+
+    await undo();
+
+    expect(updateNote).toHaveBeenCalledWith("n1", { pinned: 0 });
+
+    expect(updateNote).toHaveBeenCalledWith("n3", { pinned: 1 });
+
+    expect(updateNote).toHaveBeenCalledTimes(2);
+
+    await redo();
+
+    expect(updateNote).toHaveBeenLastCalledWith("n3", { pinned: 1 });
+
+    expect(updateNote).toHaveBeenCalledTimes(4);
   });
 });

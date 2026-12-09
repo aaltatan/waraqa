@@ -20,7 +20,7 @@ import {
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
-import { useCardMenu } from "../../features/notes/useCardMenu";
+import { useBulkMenu, useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, recordNew } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
 import { fromTemplate } from "../../features/notes/templates";
@@ -300,19 +300,8 @@ export default function MobileApp() {
 
   const finding = usePalette((s) => s.open);
 
-  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome);
-
-  useBackButton(depth, () => {
-    if (finding) {
-      closePalette();
-    } else if (editing !== null) {
-      setEditing(null);
-    } else if (drawer) {
-      setDrawer(false);
-    } else {
-      setScreen({ kind: "notes" });
-    }
-  });
+  // Selected cards (touch and hold starts selecting). Only those on the current screen count.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const list = useNoteList();
 
@@ -322,13 +311,67 @@ export default function MobileApp() {
 
   const trashed = notes.filter((n) => n.trashed_at !== null);
 
+  const shown =
+    screen.kind === "notes" && screen.group !== undefined ? active.filter((n) => n.group_id === screen.group) : active;
+
+  const visible =
+    screen.kind === "trash"
+      ? trashed
+      : screen.kind === "archive"
+        ? list.apply(archived)
+        : screen.kind === "notes"
+          ? list.apply(shown)
+          : [];
+
+  const picked = visible.filter((n) => selected.has(n.id));
+
+  const selecting = picked.length > 0;
+
+  const mode = screen.kind === "trash" || screen.kind === "archive" ? screen.kind : "notes";
+
+  const bulk = useBulkMenu(mode, groups, () => setSelected(new Set()));
+
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+
+      return next;
+    });
+
+  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome) + Number(selecting);
+
+  useBackButton(depth, () => {
+    if (finding) {
+      closePalette();
+    } else if (selecting) {
+      setSelected(new Set());
+    } else if (editing !== null) {
+      setEditing(null);
+    } else if (drawer) {
+      setDrawer(false);
+    } else {
+      setScreen({ kind: "notes" });
+    }
+  });
+
   // Archived notes open too, so they can be read and taken out of the archive.
   const editingNote = notes.find((n) => n.id === editing && n.trashed_at === null);
 
   const empty = (text: string, icon: IconName) =>
     isFiltered(list.filters) ? <Empty icon="search" text={t("search.none")} /> : <Empty icon={icon} text={text} />;
 
-  const cards = { tags: list.tags, noteTags: list.noteTags, onOpen: setEditing, loaded: notesLoaded };
+  const cards = {
+    tags: list.tags,
+    noteTags: list.noteTags,
+    onOpen: setEditing,
+    loaded: notesLoaded,
+    selected: selecting ? selected : undefined,
+    onSelect: toggle,
+  };
 
   if (editingNote) {
     return (
@@ -339,9 +382,6 @@ export default function MobileApp() {
       </>
     );
   }
-
-  const shown =
-    screen.kind === "notes" && screen.group !== undefined ? active.filter((n) => n.group_id === screen.group) : active;
 
   const title =
     screen.kind === "trash"
@@ -374,7 +414,43 @@ export default function MobileApp() {
 
   return (
     <div className="flex h-full flex-col bg-gray-50 font-sans text-gray-900">
-      <header className="flex shrink-0 items-center gap-1 border-b border-gray-200 px-2 py-1">
+      {selecting && (
+        <header className="flex shrink-0 items-center gap-1 border-b border-gray-200 bg-gray-200 px-2 py-1">
+          <button
+            type="button"
+            className={iconButton}
+            aria-label={t("select.clear")}
+            onClick={() => setSelected(new Set())}
+          >
+            <Icon name="close" className="size-5" />
+          </button>
+
+          <h1 className="flex-1 truncate text-lg font-semibold">{t("select.count", { count: picked.length })}</h1>
+
+          {picked.length < visible.length && (
+            <button
+              type="button"
+              className="rounded px-3 py-2 text-sm active:bg-black/10"
+              onClick={() => setSelected(new Set(visible.map((n) => n.id)))}
+            >
+              {t("select.all")}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={iconButton}
+            aria-label={t("select.actions")}
+            onClick={(e) => bulk.open(e, picked)}
+          >
+            <Icon name="more" className="size-5" />
+          </button>
+        </header>
+      )}
+
+      <header
+        className={`flex shrink-0 items-center gap-1 border-b border-gray-200 px-2 py-1 ${selecting ? "hidden" : ""}`}
+      >
         <button
           type="button"
           className={iconButton}
@@ -445,7 +521,7 @@ export default function MobileApp() {
         )}
       </PullToSync>
 
-      {screen.kind === "notes" && (
+      {screen.kind === "notes" && !selecting && (
         <button
           type="button"
           aria-label={t("manager.newNote")}
@@ -478,6 +554,8 @@ export default function MobileApp() {
       <Palette notes={notes} onOpen={setEditing} />
 
       <UndoToast />
+
+      {bulk.element}
     </div>
   );
 }
@@ -732,8 +810,9 @@ function Drawer(props: {
 }
 
 /**
- * Masonry of colored cards: tap opens the note; in the trash, restore or delete instead. Touch and
- * hold opens the same card menu as a right-click in the desktop Notes Manager.
+ * Masonry of colored cards: tap opens the note; in the trash, restore or delete instead. ⋮ opens the
+ * same card menu as a right-click in the desktop Notes Manager. Touch and hold selects a card; while
+ * any is selected (`selected` set), a tap selects or unselects instead.
  */
 function Cards({
   notes,
@@ -742,7 +821,9 @@ function Cards({
   noteTags,
   loaded,
   mode = "notes",
+  selected,
   onOpen,
+  onSelect,
 }: {
   notes: Note[];
   empty: ReactNode;
@@ -750,7 +831,9 @@ function Cards({
   noteTags: Map<string, string[]>;
   loaded: boolean;
   mode?: "notes" | "archive" | "trash";
+  selected?: ReadonlySet<string>;
   onOpen: (id: string) => void;
+  onSelect: (id: string) => void;
 }) {
   const dark = useSettings((s) => s.dark);
 
@@ -758,7 +841,6 @@ function Cards({
 
   const trash = mode === "trash";
 
-  // Android's WebView turns a touch and hold into a contextmenu event.
   const menu = useCardMenu(mode, {
     open: onOpen,
     archive: async (id) => void (await updateNote(id, { archived_at: Date.now() })),
@@ -775,20 +857,30 @@ function Cards({
         {notes.map((note) => {
           const background = colorHex(note.color, dark);
 
+          const isSelected = selected?.has(note.id) === true;
+
           return (
             <li
               key={note.id}
-              onContextMenu={(e) => menu.open(e, note)}
-              className="mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10 select-none"
+              // Android's WebView turns a touch and hold into a contextmenu event.
+              onContextMenu={(e) => {
+                e.preventDefault();
+
+                if (!isSelected) {
+                  onSelect(note.id);
+                }
+              }}
+              className={`relative mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm select-none ${isSelected ? "ring-3 ring-gray-900" : "ring-1 ring-black/10"}`}
               style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
               <button
                 type="button"
-                disabled={trash}
-                onClick={() => onOpen(note.id)}
+                disabled={trash && !selected}
+                aria-pressed={selected ? isSelected : undefined}
+                onClick={() => (selected ? onSelect(note.id) : onOpen(note.id))}
                 className="block w-full p-3 text-start enabled:active:bg-black/5"
               >
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-1 pe-9">
                   {note.pinned === 1 && (
                     <span title={t("note.pinned")} aria-label={t("note.pinned")}>
                       <Icon name="pin" className="size-4 shrink-0" />
@@ -813,7 +905,24 @@ function Cards({
                 </span>
               </button>
 
-              {trash && (
+              {selected ? (
+                isSelected && (
+                  <span className="pointer-events-none absolute end-2 top-2 flex size-7 items-center justify-center rounded-full bg-gray-900 text-white">
+                    <Icon name="check" className="size-4" />
+                  </span>
+                )
+              ) : (
+                <button
+                  type="button"
+                  aria-label={t("note.menu")}
+                  onClick={(e) => menu.open(e, note)}
+                  className="absolute end-0 top-0 flex size-11 items-center justify-center rounded-full active:bg-black/10"
+                >
+                  <Icon name="more" className="size-5" />
+                </button>
+              )}
+
+              {trash && !selected && (
                 <div className="flex flex-wrap gap-1 px-2 pb-2 text-sm">
                   <button
                     type="button"

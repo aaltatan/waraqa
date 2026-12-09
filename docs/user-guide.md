@@ -171,9 +171,14 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
 ## Using the app (Android 7.0 or newer)
 
 - Your notes show as colored cards. Tap one to edit it; **+** makes a new note.
-- Touch and hold a card for the same menu as a right-click on the desktop: **Open**, **Pin**,
+- **⋮** on a card opens the same menu as a right-click on the desktop: **Open**, **Pin**,
   **Duplicate**, **Archive** and **Move to trash** (in the Archive: **Unarchive**; in the Trash:
   **Restore** and **Delete forever**).
+- **Select several notes:** touch and hold a card, then tap more cards (tap again to unselect, or
+  **Select all**). **⋮** in the top bar acts on all of them at once: **Pin**, **Move to group**,
+  **Archive** and **Move to trash** (in the Archive: **Move out of archive**; in the Trash:
+  **Restore** and **Delete forever**). **✕** or the back button ends the selection. **Undo** after
+  trashing or archiving brings back the whole batch.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
   and Settings (sign in with Google there to sync).
 - **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.

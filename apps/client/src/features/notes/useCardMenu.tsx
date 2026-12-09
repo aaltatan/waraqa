@@ -2,8 +2,9 @@ import type { MouseEvent } from "react";
 import { useConfirm } from "../../lib/ConfirmButton";
 import { useContextMenu, type MenuItem } from "../../lib/ContextMenu";
 import { useT } from "../settings/settings";
+import type { Group } from "../groups/groups";
 import { deleteNoteForever, duplicateNote, type Note } from "./notes";
-import { changeNote, record, recordNew } from "./undo";
+import { changeNote, changeNotes, record, recordNew } from "./undo";
 
 /** How a platform opens, archives and trashes a note (the desktop also closes its window). */
 export type CardActions = {
@@ -13,7 +14,7 @@ export type CardActions = {
 };
 
 /**
- * The menu of a note card (right-click on desktop, touch and hold on Android): what can be done to a
+ * The menu of a note card (right-click on desktop, the ⋮ button on Android): what can be done to a
  * note without opening it. Render `element` once next to the cards.
  */
 export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardActions) {
@@ -94,4 +95,101 @@ export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardAc
   );
 
   return { open: (e: MouseEvent, note: Note) => menu.open(e, items(note)), askDeleteForever, element };
+}
+
+/**
+ * The actions for several selected notes at once (Android's selection bar). Each change is one undo
+ * step; `done` runs after an action is picked (to end the selection). Render `element` once.
+ */
+export function useBulkMenu(mode: "notes" | "archive" | "trash", groups: Group[], done: () => void) {
+  const t = useT();
+
+  const menu = useContextMenu();
+
+  const confirm = useConfirm();
+
+  const run = (action: () => Promise<unknown>) => () => {
+    void action();
+
+    done();
+  };
+
+  const trashItem = (notes: Note[]): MenuItem => ({
+    label: t("note.trash"),
+    icon: "trash",
+    danger: true,
+    onSelect: () =>
+      confirm.ask({
+        title: t("confirm.trashNotes.title", { count: notes.length }),
+        message: t("confirm.trashNotes.message"),
+        action: t("note.trash"),
+        onConfirm: run(() => changeNotes(notes, { trashed_at: Date.now() }, "undo.trashed")),
+      }),
+  });
+
+  const groupItems = (notes: Note[]): MenuItem[] =>
+    [{ id: null, name: t("manager.ungrouped") }, ...groups].map((g) => ({
+      label: g.name,
+      icon: g.id === null ? "inbox" : "folder",
+      onSelect: run(() => changeNotes(notes, { group_id: g.id })),
+    }));
+
+  const items = (e: MouseEvent, notes: Note[]): MenuItem[] => {
+    if (mode === "trash") {
+      return [
+        { label: t("manager.restore"), icon: "restore", onSelect: run(() => changeNotes(notes, { trashed_at: null })) },
+        {
+          label: t("manager.deleteForever"),
+          icon: "trash",
+          danger: true,
+          onSelect: () =>
+            confirm.ask({
+              title: t("confirm.deleteNotes.title", { count: notes.length }),
+              message: t("confirm.deleteNotes.message"),
+              action: t("manager.deleteForever"),
+              onConfirm: run(() => Promise.all(notes.map((n) => deleteNoteForever(n.id)))),
+            }),
+        },
+      ];
+    }
+
+    if (mode === "archive") {
+      return [
+        { label: t("note.unarchive"), icon: "restore", onSelect: run(() => changeNotes(notes, { archived_at: null })) },
+        trashItem(notes),
+      ];
+    }
+
+    const allPinned = notes.every((n) => n.pinned === 1);
+
+    return [
+      {
+        label: allPinned ? t("note.unpin") : t("note.pin"),
+        icon: "pin",
+        onSelect: run(() => changeNotes(notes, { pinned: allPinned ? 0 : 1 })),
+      },
+      {
+        label: t("select.moveToGroup"),
+        icon: "folder",
+        // The menu closes and reopens as the group list in the same render.
+        onSelect: () => menu.open(e, groupItems(notes)),
+      },
+      {
+        label: t("note.archive"),
+        icon: "archive",
+        onSelect: run(() => changeNotes(notes, { archived_at: Date.now() }, "undo.archived")),
+      },
+      trashItem(notes),
+    ];
+  };
+
+  const element = (
+    <>
+      {menu.element}
+
+      {confirm.element}
+    </>
+  );
+
+  return { open: (e: MouseEvent, notes: Note[]) => menu.open(e, items(e, notes)), element };
 }
