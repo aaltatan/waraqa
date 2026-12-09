@@ -3,7 +3,8 @@ import { useConfirm } from "../../lib/ConfirmButton";
 import { useContextMenu, type MenuItem } from "../../lib/ContextMenu";
 import { useT } from "../settings/settings";
 import type { Group } from "../groups/groups";
-import { deleteNoteForever, duplicateNote, type Note } from "./notes";
+import type { Key } from "../../i18n";
+import { deleteNoteForever, duplicateNote, type Note, type NotePatch } from "./notes";
 import { changeNote, changeNotes, record, recordNew } from "./undo";
 
 /** How a platform opens, archives and trashes a note (the desktop also closes its window). */
@@ -98,10 +99,17 @@ export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardAc
 }
 
 /**
- * The actions for several selected notes at once (Android's selection bar). Each change is one undo
- * step; `done` runs after an action is picked (to end the selection). Render `element` once.
+ * The actions for several selected notes at once (selection bar on Android and in the Notes
+ * Manager). Each change is one undo step; `done` runs after an action is picked (to end the
+ * selection). `leave` runs after notes are archived or trashed (the desktop closes their windows).
+ * Render `element` once.
  */
-export function useBulkMenu(mode: "notes" | "archive" | "trash", groups: Group[], done: () => void) {
+export function useBulkMenu(
+  mode: "notes" | "archive" | "trash",
+  groups: Group[],
+  done: () => void,
+  leave?: (ids: string[]) => Promise<unknown>,
+) {
   const t = useT();
 
   const menu = useContextMenu();
@@ -114,6 +122,12 @@ export function useBulkMenu(mode: "notes" | "archive" | "trash", groups: Group[]
     done();
   };
 
+  const putAway = async (notes: Note[], patch: NotePatch, label: Key) => {
+    await changeNotes(notes, patch, label);
+
+    await leave?.(notes.map((n) => n.id));
+  };
+
   const trashItem = (notes: Note[]): MenuItem => ({
     label: t("note.trash"),
     icon: "trash",
@@ -123,7 +137,7 @@ export function useBulkMenu(mode: "notes" | "archive" | "trash", groups: Group[]
         title: t("confirm.trashNotes.title", { count: notes.length }),
         message: t("confirm.trashNotes.message"),
         action: t("note.trash"),
-        onConfirm: run(() => changeNotes(notes, { trashed_at: Date.now() }, "undo.trashed")),
+        onConfirm: run(() => putAway(notes, { trashed_at: Date.now() }, "undo.trashed")),
       }),
   });
 
@@ -177,7 +191,7 @@ export function useBulkMenu(mode: "notes" | "archive" | "trash", groups: Group[]
       {
         label: t("note.archive"),
         icon: "archive",
-        onSelect: run(() => changeNotes(notes, { archived_at: Date.now() }, "undo.archived")),
+        onSelect: run(() => putAway(notes, { archived_at: Date.now() }, "undo.archived")),
       },
       trashItem(notes),
     ];

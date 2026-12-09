@@ -1,11 +1,11 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from "react";
-import { archiveNote, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { archiveNote, closeNotes, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, renameGroup, type Group } from "../../features/groups/groups";
 import { colorHex, readableTextColor } from "../../features/notes/colors";
 import { emptyTrash, previewLines, type Note } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
-import { useCardMenu } from "../../features/notes/useCardMenu";
+import { useBulkMenu, useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, useUndoKeys } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
@@ -490,6 +490,73 @@ function NoteGrid({
 
   const menu = useCardMenu(mode, { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote });
 
+  // Ctrl+click selects cards, Shift+click a range from the last one clicked. Only cards shown count.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+
+  const anchor = useRef<string | null>(null);
+
+  const picked = notes.filter((n) => selected.has(n.id));
+
+  const selecting = picked.length > 0;
+
+  const clear = () => setSelected(new Set());
+
+  const bulk = useBulkMenu(mode, groups, clear, closeNotes);
+
+  // Ctrl+A selects every card shown, Esc ends the selection (both outside text fields).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target;
+
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) {
+        return;
+      }
+
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a" && notes.length > 0) {
+        e.preventDefault();
+
+        setSelected(new Set(notes.map((n) => n.id)));
+      } else if (e.key === "Escape") {
+        setSelected(new Set());
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, [notes]);
+
+  function onCardClick(e: MouseEvent, note: Note) {
+    const from = anchor.current === null ? -1 : notes.findIndex((n) => n.id === anchor.current);
+
+    if (e.shiftKey && from !== -1) {
+      const to = notes.indexOf(note);
+
+      const range = notes.slice(Math.min(from, to), Math.max(from, to) + 1).map((n) => n.id);
+
+      setSelected((s) => new Set([...s, ...range]));
+
+      return;
+    }
+
+    anchor.current = note.id;
+
+    // Archived and trashed notes can't go on the desktop, so a click there selects.
+    if (e.ctrlKey || e.metaKey || selecting || mode !== "notes") {
+      setSelected((s) => {
+        const next = new Set(s);
+
+        if (!next.delete(note.id)) {
+          next.add(note.id);
+        }
+
+        return next;
+      });
+    } else {
+      void openNote(note.id);
+    }
+  }
+
   if (notes.length === 0) {
     return loaded ? empty : null;
   }
@@ -500,33 +567,67 @@ function NoteGrid({
 
   return (
     <>
+      {selecting && (
+        <div className="mb-3 flex items-center gap-1 rounded-md bg-gray-200 px-2 py-1">
+          <button type="button" className={button} title={`${t("select.clear")} (Esc)`} onClick={clear}>
+            <Icon name="close" />
+          </button>
+
+          <span className="flex-1 font-semibold">{t("select.count", { count: picked.length })}</span>
+
+          {picked.length < notes.length && (
+            <button
+              type="button"
+              className={button}
+              title="Ctrl+A"
+              onClick={() => setSelected(new Set(notes.map((n) => n.id)))}
+            >
+              {t("select.all")}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={button}
+            title={t("select.actions")}
+            aria-label={t("select.actions")}
+            onClick={(e) => bulk.open(e, picked)}
+          >
+            <Icon name="more" className="size-4" />
+          </button>
+        </div>
+      )}
+
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
         {notes.map((note) => {
           const background = colorHex(note.color, dark);
 
           const groupName = groups.find((g) => g.id === note.group_id)?.name;
 
+          const isSelected = selected.has(note.id);
+
           return (
             <li
               key={note.id}
               // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
               draggable={mode === "notes"}
-              onContextMenu={(e) => menu.open(e, note)}
+              // Right-click on a selected card acts on the whole selection.
+              onContextMenu={(e) => (isSelected ? bulk.open(e, picked) : menu.open(e, note))}
               onDragStart={(e) => {
                 e.dataTransfer.setData(NOTE_DRAG, note.id);
 
                 e.dataTransfer.effectAllowed = "move";
               }}
-              className="flex h-44 flex-col overflow-hidden rounded-md shadow-sm ring-1 ring-black/10 transition-shadow hover:shadow-md"
+              // select-none: Shift+click would otherwise highlight the cards' text.
+              className={`flex h-44 flex-col overflow-hidden rounded-md shadow-sm transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-gray-900" : "ring-1 ring-black/10"}`}
               style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
               <button
                 type="button"
-                // Archived and trashed notes can't go on the desktop until they're taken out.
-                disabled={mode !== "notes"}
-                title={mode === "notes" ? t("manager.open") : undefined}
-                onClick={() => void openNote(note.id)}
-                className="flex min-h-0 flex-1 flex-col p-3 text-start enabled:hover:bg-black/5"
+                title={mode === "notes" && !selecting ? t("manager.open") : undefined}
+                aria-pressed={selecting || mode !== "notes" ? isSelected : undefined}
+                onClick={(e) => onCardClick(e, note)}
+                className="flex min-h-0 flex-1 flex-col p-3 text-start hover:bg-black/5"
               >
                 <span className="flex w-full items-center gap-1">
                   {note.pinned === 1 && (
@@ -610,6 +711,8 @@ function NoteGrid({
       </ul>
 
       {menu.element}
+
+      {bulk.element}
     </>
   );
 }

@@ -102,6 +102,13 @@ How to use Waraqa once it's installed. To get it, see [Download and install](ind
   and **Move to trash**, without opening the note. In Archive and Trash the menu has
   **Unarchive**, **Restore** and **Delete forever**. Buttons on cards are icons; hold the mouse
   over one to see what it does.
+- **Select several cards:** `Ctrl`+click cards to select them, `Shift`+click to select every card
+  between the last one clicked and this one, or `Ctrl+A` for all the cards shown. In Archive and
+  Trash a plain click selects too. While cards are selected, a click selects or unselects. The bar
+  above the cards (its **⋮**), or a right-click on a selected card, acts on all of them: **Pin**,
+  **Move to group**, **Archive** and **Move to trash** (in Archive: **Move out of archive**; in
+  Trash: **Restore** and **Delete forever**). `Esc` or **✕** ends the selection. `Ctrl+Z` or
+  **Undo** brings back the whole batch.
 - **New note:** `Ctrl+N` in the manager makes a note in the group that is open.
 - **Find notes:** `Ctrl+F` jumps to the box above the cards, which searches titles and text as you
   type (Arabic too: أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or
