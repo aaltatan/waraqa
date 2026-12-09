@@ -90,6 +90,17 @@ The first `pnpm tauri dev` compiles all the Rust libraries and takes several min
 runs take seconds. Edits to the UI (`src/`) appear instantly; edits to Rust (`src-tauri/`)
 make the app restart by itself.
 
+The dev app keeps its own Google sign-in and encryption key in Windows Credential Manager
+("Waraqa Google (dev)", "Waraqa encryption (dev)"), apart from the installed app's. So it starts
+signed out even when the installed Waraqa is signed in, and anything you try in it reaches your
+Google Drive only if you sign in to it yourself. Its notes database is still the installed app's
+(`%APPDATA%\com.waraqa.app\`). To try things on an empty database instead, give it another app
+id:
+
+```powershell
+pnpm tauri dev --config '{\"identifier\":\"com.waraqa.dev\"}'
+```
+
 ## Editor (optional)
 
 If you want to read the code, **VS Code** with these extensions works well: *rust-analyzer*,

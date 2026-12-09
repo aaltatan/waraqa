@@ -15,7 +15,12 @@ use keyring_core::Entry;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+/// Where the master key is kept; debug builds keep their own, like the sign-in (auth.rs).
+#[cfg(not(debug_assertions))]
 const SERVICE: &str = "Waraqa encryption";
+
+#[cfg(debug_assertions)]
+const SERVICE: &str = "Waraqa encryption (dev)";
 
 const KEY_ACCOUNT: &str = "master_key";
 

@@ -51,7 +51,13 @@ const SCOPES: &str = "https://www.googleapis.com/auth/drive.appdata openid email
 #[cfg(mobile)]
 const REDIRECT: &str = "com.waraqa.app:/oauth2redirect";
 
+/// Where the sign-in is kept. Debug builds (`pnpm tauri dev`) keep their own, so testing never
+/// signs in with, or syncs to, the Google account of the installed app.
+#[cfg(not(debug_assertions))]
 const SERVICE: &str = "Waraqa Google";
+
+#[cfg(debug_assertions)]
+const SERVICE: &str = "Waraqa Google (dev)";
 
 /// Credential Manager holds at most 2560 bytes per secret; refresh tokens can be longer, so they're split.
 const CHUNK: usize = 2000;
