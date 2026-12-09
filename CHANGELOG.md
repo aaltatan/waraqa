@@ -3,6 +3,20 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.15 — 2026-12-09
+
+### Added
+
+- Select several notes at once on Android: touch and hold a card, then tap more cards (or
+  **Select all**). **⋮** in the top bar pins them, moves them to a group, archives them or moves
+  them to the trash; in the Trash it restores them or deletes them forever. **Undo** brings back
+  the whole batch.
+
+### Changed
+
+- On Android a note's menu (Open, Pin, Duplicate, Archive, Move to trash) now opens from the
+  **⋮** button on its card, since touch and hold now selects.
+
 ## 0.1.14 — 2026-12-08
 
 ### Changed
