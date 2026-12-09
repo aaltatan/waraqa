@@ -1,0 +1,105 @@
+---
+title: Writing in a note
+nav_order: 4
+---
+
+# Writing in a note
+{: .no_toc }
+
+Formatting, checklists, Arabic and English, code and tables.
+{: .fs-6 .fw-300 }
+
+1. TOC
+{:toc}
+
+---
+
+## Formatting
+
+Select some text and use the **formatting bar** at the bottom of the note, or the usual keys:
+`Ctrl+B` bold, `Ctrl+I` italic, `Ctrl+U` underline. The bar also has strike, heading, highlight,
+text color, bullet and numbered lists, checklist and link.
+
+**Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
+(`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
+the common formatting and **Clear formatting**.
+
+You can also type a few characters and the note formats them for you:
+
+| Type | You get |
+|---|---|
+| `- ` or `* ` at the start of a line | a bullet list |
+| `1. ` | a numbered list |
+| `[] ` | a checklist item |
+| `# `, `## ` | a heading |
+| `**word**` | **bold** |
+
+{: .tip }
+Settings → **Formatting bar under notes** chooses when the bar shows: while you type (the
+default), always, or never.
+
+## Checklists
+
+Click the checklist button in the formatting bar, or type `[] ` at the start of a line. Click a
+box to tick it. The title bar shows how many are done, for example **2/6**, here and on the card
+in the Notes Manager.
+
+In **☰ → Checklist ▸**:
+
+- **Checklist ⇄ text** (`Alt+Shift+L`) turns the whole note into a checklist, or back to text.
+- **Uncheck all** clears every tick, handy for a shopping list you reuse.
+- **Checked to bottom** moves the ticked items below the open ones.
+
+## Arabic and English together
+
+Each paragraph takes its direction from its first letter, so an Arabic line reads right to left
+and an English line left to right, in the same note. Checkboxes move to the right side for Arabic
+items.
+
+![A pink note with Arabic and English lines and a mixed checklist](../assets/screenshots/desktop.jpg)
+
+## Code blocks
+
+Type three backticks and a language, such as ` ```js ` or ` ```python `, and press `Enter` (or just
+` ``` ` to let the note guess the language). The code gets colors like in a code editor. To get back
+to normal text, press `Enter` three times at the end of the block, or the down arrow.
+
+## Tables
+
+Type a border line such as `+------+-------+` and press `Enter`: it becomes a table with one column
+for each `+---+` piece. `Tab` moves to the next cell and adds a row at the end; `Shift+Tab` goes
+back.
+
+## Find and replace
+
+- `Ctrl+F` opens a find bar on the note. Every match is highlighted. `Enter` or `F3` goes to the
+  next one, `Shift+Enter` or `Shift+F3` to the previous one, `Esc` closes it.
+- `Ctrl+H` adds a Replace box with **Replace** (this match) and **All**.
+
+## Undo and redo
+
+The ↶ ↷ buttons at the start of the formatting bar, or `Ctrl+Z` / `Ctrl+Y`, undo and redo changes
+to the text.
+
+Changes to the note itself (its color, font, group, title, moving it to the trash…) are undone
+with `Ctrl+Z` when the cursor isn't in the text: click the title bar first, or press it in the
+Notes Manager.
+
+## Keys for faster editing
+
+These work like in a code editor such as VS Code:
+
+| Keys | What it does |
+|---|---|
+| `Alt+↑` / `Alt+↓` | Move the line up or down |
+| `Shift+Alt+↑` / `Shift+Alt+↓` | Copy the line up or down |
+| `Ctrl+Shift+K` | Delete the line |
+| `Ctrl+L` | Select the line |
+| `Ctrl+Enter` / `Ctrl+Shift+Enter` | New line below / above |
+| `Ctrl+]` / `Ctrl+[` | Indent / outdent |
+| `Tab` / `Shift+Tab` | Indent / outdent a list item, or add / remove a tab |
+| `Ctrl+D` | Select the word; press again to add the next place it appears |
+| `Alt+click` or `Ctrl+click` | Add another cursor |
+
+With several cursors, typing, `Backspace`, `Delete` and paste happen at every cursor at once.
+`Esc` or a plain click goes back to one cursor.

@@ -1,49 +1,76 @@
 ---
 title: Home
 nav_order: 1
+description: Sticky notes for the Windows desktop and Android, synced through your own Google Drive.
 ---
 
-# Waraqa (ورقة)
+# Sticky notes that float on your desktop
+{: .fs-9 }
 
-Sticky notes that float on your Windows desktop and sync to an Android phone through your own
-Google Drive. There's no server to run, it works offline, and it handles Arabic and English.
+Waraqa (ورقة, "a sheet of paper") puts colored notes right on your Windows desktop and keeps them
+the same on your Android phone. It's free, it works offline, and it handles Arabic and English
+side by side.
+{: .fs-6 .fw-300 }
 
-[Download the latest version](https://github.com/aaltatan/waraqa/releases/latest){: .btn .btn-primary }
-[User guide](user-guide.md){: .btn }
+[Download Waraqa](https://github.com/aaltatan/waraqa/releases/latest){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Get started](guide/getting-started.md){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+![Waraqa notes on a Windows desktop: a checklist, an Arabic note, meeting notes, a code snippet and a book list](assets/screenshots/desktop.jpg)
+
+---
+
+## What you can do
+
+### Notes right on the desktop
+
+Every note is its own small window. Drag it anywhere, resize it, give it a color, keep it on top
+of other windows, or roll it up to just its title. Closing a note only takes it off the desktop;
+it's never deleted by accident. [More about desktop notes](guide/desktop-notes.md)
+
+### All your notes in one place
+
+The **Notes Manager** shows every note as a colored card. Sort them into groups, add tags, pin the
+important ones, and find anything as you type, Arabic spelling included.
+[More about the Notes Manager](guide/notes-manager.md)
+
+![The Notes Manager with colored note cards and groups in the sidebar](assets/screenshots/manager.jpg)
+
+### Lists, formatting and Arabic
+
+Checklists that count what's done, bold and highlight, headings, tables and colored code. Each line
+picks its own direction, so Arabic and English sit happily in one note.
+[More about writing in a note](guide/writing.md)
+
+### Reminders
+
+Set a time on any note, once or repeating. When it's due the note pops up and Windows shows a
+notification. [More about reminders](guide/reminders.md)
+
+### The same notes on your phone
+
+Sign in with Google on each device and your notes stay in sync through a hidden folder in your
+own Google Drive. There's no Waraqa server, and you can turn on end-to-end encryption so Google
+only stores scrambled text. [More about sync](guide/sync.md)
+
+---
 
 ## Download and install
 
 Both files are on the [latest release](https://github.com/aaltatan/waraqa/releases/latest) page.
+Step-by-step instructions are in [Getting started](guide/getting-started.md).
 
-- **Windows 10 or 11:** download `Waraqa_<version>_x64-setup.exe` and run it. Windows may show
-  "Windows protected your PC" because the installer isn't signed with a paid certificate: click
-  **More info → Run anyway**. Or run `winget install aaltatan.Waraqa` in PowerShell, which skips
-  the warning (once the winget listing is approved). See the [code signing policy](code-signing.md).
-- **Android 7.0 or newer:** download `Waraqa_<version>.apk` on the phone and open it. Android asks
-  once to allow installing apps from your browser or file manager; allow it, then tap **Install**.
+| Device | File | Needs |
+|---|---|---|
+| Windows PC | `Waraqa_<version>_x64-setup.exe` | Windows 10 or 11 |
+| Android phone | `Waraqa_<version>.apk` | Android 7.0 or newer |
 
-To sync, open **Settings → Google Drive sync → Sign in with Google** on each device and use the
-same Google account. See the [user guide](user-guide.md) for everything else.
+{: .note }
+> Sign-in for sync is limited for now: only Google accounts added as test users can sign in, and
+> they have to sign in again every 7 days. Everything except sync works without signing in.
 
-> **Sign-in is limited for now.** The app's Google registration is in *Testing* mode, so only
-> Google accounts added as test users can sign in, and they have to sign in again every 7 days.
-> Everything except sync works without signing in. Details: [Google Drive setup](google-drive-setup.md).
+## Help
 
-## What it does
-
-- Notes as their own windows on the desktop: colors, fonts, transparency, always on top, roll up
-  to the title bar, snap to screen edges and to each other.
-- Rich text, tables and checklists, with each paragraph taking its own direction (Arabic or English).
-- Groups (show one group on the desktop at a time), tags, pin, archive, trash.
-- Search that understands Arabic spelling variants (أحمد finds احمد, حليب finds والحليب).
-- Reminders, one-time or repeating, with snooze, on Windows and Android.
-- Sync through a hidden folder in your own Google Drive, with optional end-to-end encryption.
-- Version history, templates, dark mode, print, export to Markdown or text, full backups.
-
-## For developers
-
-New to the stack? Read in this order: [Stack primer](stack-primer.md) →
-[Developer setup](developer-setup.md) → [Development workflow](development-workflow.md).
-Building and installing: [Windows](install-desktop.md), [Android](install-android.md).
-How sync works: [Sync protocol](sync-protocol.md). Why things are built this way:
-[Decisions](decisions/README.md).
+- New here? Start with [Getting started](guide/getting-started.md).
+- Something not working? See [Questions and answers](guide/faq.md).
+- Every feature on one page: the [full reference](user-guide.md).
+- Found a bug or have an idea? [Open an issue on GitHub](https://github.com/aaltatan/waraqa/issues).

@@ -10,13 +10,58 @@ relative_links:
   enabled: true
   collections: false
 search_enabled: true
+heading_anchors: true
 aux_links:
   "Download": "https://github.com/aaltatan/waraqa/releases/latest"
   "GitHub": "https://github.com/aaltatan/waraqa"
-footer_content: "Waraqa (ورقة) · <a href=\"https://github.com/aaltatan/waraqa\">source on GitHub</a>"
-# Individual ADRs are listed on the Decisions page, not in the sidebar.
+aux_links_new_tab: true
+callouts:
+  note:
+    title: Note
+    color: blue
+  tip:
+    title: Tip
+    color: green
+  warning:
+    title: Warning
+    color: red
+footer_content: "Waraqa (ورقة) · free and open source · <a href=\"https://github.com/aaltatan/waraqa\">GitHub</a> · <a href=\"https://aaltatan.github.io/waraqa/code-signing.html\">Code signing policy</a> · For developers: <a href=\"https://aaltatan.github.io/waraqa/stack-primer.html\">how it's built</a>, <a href=\"https://aaltatan.github.io/waraqa/developer-setup.html\">setup</a>, <a href=\"https://aaltatan.github.io/waraqa/decisions/\">decisions</a>"
+# The site's menu is for people using the app. Developer pages are still published (linked from
+# the footer and README) but kept out of the menu.
 defaults:
   - scope:
       path: "decisions"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "stack-primer.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "developer-setup.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "development-workflow.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "install-desktop.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "install-android.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "google-drive-setup.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "sync-protocol.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "code-signing.md"
     values:
       nav_exclude: true

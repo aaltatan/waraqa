@@ -1,0 +1,8 @@
+// Screenshots: keep their own size on wide screens, never wider than the page.
+.main-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+  margin: 0.5rem 0 1rem;
+}
