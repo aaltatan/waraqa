@@ -17,6 +17,8 @@ export function FilterBar(props: {
 
   const sortBy = useSettings((s) => s.device.sortBy);
 
+  const layout = useSettings((s) => s.device.managerLayout);
+
   const { filters } = props;
 
   // On a phone the filters fold away behind a button, so the notes start near the top.
@@ -113,6 +115,18 @@ export function FilterBar(props: {
               </option>
             ))}
           </select>
+
+          {!isMobile && (
+            <button
+              type="button"
+              title={layout === "grid" ? t("manager.listView") : t("manager.gridView")}
+              aria-label={layout === "grid" ? t("manager.listView") : t("manager.gridView")}
+              onClick={() => void saveDevice({ managerLayout: layout === "grid" ? "list" : "grid" })}
+              className="rounded p-1.5 text-gray-600 hover:bg-gray-200"
+            >
+              <Icon name={layout === "grid" ? "list" : "grid"} />
+            </button>
+          )}
         </>
       )}
 

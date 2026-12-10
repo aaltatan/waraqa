@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import { z } from "zod";
 import { execute, select } from "../../db";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
@@ -18,7 +19,7 @@ export async function openNote(id: string) {
 function openWindow(id: string, w: WindowRow | null) {
   const geometry =
     w && w.x !== null && w.y !== null && w.width !== null && w.height !== null
-      ? { x: w.x, y: w.y, width: w.width, height: w.height, always_on_top: w.always_on_top, rolled_up: w.rolled_up }
+      ? { x: w.x, y: w.y, width: w.width, height: w.height, always_on_top: w.always_on_top, rolled_up: w.rolled_up, minimized: w.minimized }
       : null;
 
   return invoke("open_note", { id, geometry });
@@ -85,6 +86,13 @@ export function hideAll() {
 }
 
 /** Hides every note on the desktop except this one. */
+/** Note menu → Locate in Notes Manager: the manager shows the note's card (app/manager/controller.ts). */
+export function locateNote(id: string) {
+  return emit(LOCATE, id);
+}
+
+export const LOCATE = "manager:locate";
+
 export function hideOthers(id: string) {
   return invoke("hide_notes", { except: id });
 }

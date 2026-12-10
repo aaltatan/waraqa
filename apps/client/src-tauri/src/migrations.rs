@@ -205,5 +205,14 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 9,
+        description: "notes minimized to a dot",
+        sql: "
+            -- Device-local, like rolled_up: the window shows only a small dot of the note's color.
+            ALTER TABLE note_windows ADD COLUMN minimized INTEGER NOT NULL DEFAULT 0;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

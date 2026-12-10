@@ -24,7 +24,7 @@ colored cards, and a full-screen editor. To get it, see
 - Tap a card to open the note; **+** makes a new one.
 - In a note, tap the title to rename it. The formatting bar under the note has color, text color,
   font and size: swipe it sideways to see all the buttons.
-- **⋮** at the top of a note has group, tags, reminder, pin, lock, insert date and time, archive,
+- **⋮** at the top of a note has group, tags, reminder, pin, lock, insert date and time, note info, archive,
   checklist, duplicate, save as template, export, trash and version history.
 - The phone's **back** button closes the note, the menu or the page you're on.
 - **↶ ↷** at the start of the formatting bar undo and redo.
@@ -38,7 +38,7 @@ Trash and Settings. The group you open there is also the group the widget shows.
 
 - **⋮** on a card: **Open**, **Pin**, **Duplicate**, **Archive** and **Move to trash**.
 - **Select several:** touch and hold a card, then tap more cards. **⋮** in the top bar then acts on
-  all of them. **✕** or back ends the selection.
+  all of them, and **Merge into one note** joins them. **✕** or back ends the selection.
 - **Search** sits above the cards. The button next to it opens the tag, color and reminder filters
   and the sort order; a dot on it means a filter is on.
 - The search button at the top finds a note, like `Ctrl+Alt+K` on Windows.

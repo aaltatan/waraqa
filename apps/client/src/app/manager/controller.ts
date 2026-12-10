@@ -14,7 +14,7 @@ import { flushSync, startSync, syncNow, syncOnFocus, syncSoon } from "../../feat
 import { translate } from "../../i18n";
 import { debounce } from "../../lib/debounce";
 import { onChange } from "../../lib/events";
-import { setView } from "./view";
+import { locate, setView } from "./view";
 
 // The desktop controller: there is exactly one, in the manager window, which stays alive in the tray.
 
@@ -64,6 +64,7 @@ async function scheduleReminders() {
     dueAt: dueAt(r),
     title: r.title || translate(lang, "note.untitled"),
     body: translate(lang, "reminder.due"),
+    sound: useSettings.getState().device.reminderSound,
   }));
 
   await invoke("set_reminders", { items });
@@ -112,6 +113,12 @@ export async function startDesktop() {
 
   // Typing saves often; one reschedule per burst is enough.
   const reschedule = debounce(() => void scheduleReminders(), 500);
+
+  await listen<string>(desktop.LOCATE, (e) => {
+    locate(e.payload);
+
+    void showManager();
+  });
 
   await onChange((change) => {
     if (change.type !== "device" && change.source !== "sync") {

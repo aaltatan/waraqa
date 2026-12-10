@@ -13,6 +13,7 @@ pub struct Geometry {
     height: u32,
     always_on_top: bool,
     rolled_up: bool,
+    minimized: bool,
 }
 
 /// Title bar height in logical px; must match TITLE_H in src/app/note/NoteWindow.tsx.
@@ -21,6 +22,9 @@ const TITLE_H: f64 = 32.0;
 /// Transparent margin (logical px) around the note for its drop shadow; must match SHADOW in
 /// NoteWindow.tsx. Saved geometry is the note itself, so the window is this much bigger all round.
 pub const SHADOW: f64 = 8.0;
+
+/// A minimized note's dot (logical px); must match DOT in NoteWindow.tsx.
+const DOT: f64 = 36.0;
 
 const PREFIX: &str = "note-";
 
@@ -108,8 +112,8 @@ pub async fn open_note(
             .set_position(PhysicalPosition::new(x - margin as i32, y - margin as i32))
             .map_err(|e| e.to_string())?;
 
-        // Rolled state is applied here, not by the page, so it can't race the restore above.
-        if g.rolled_up {
+        // Rolled and minimized states are applied here, not by the page, so they can't race the restore above.
+        if g.minimized || g.rolled_up {
             window
                 .set_min_size(None::<PhysicalSize<u32>>)
                 .map_err(|e| e.to_string())?;
@@ -117,10 +121,16 @@ pub async fn open_note(
             window.set_resizable(false).map_err(|e| e.to_string())?;
 
             window
-                .set_size(PhysicalSize::new(
-                    g.width + 2 * margin,
-                    (TITLE_H * scale).round() as u32 + 2 * margin,
-                ))
+                .set_size(if g.minimized {
+                    let dot = (DOT * scale).round() as u32 + 2 * margin;
+
+                    PhysicalSize::new(dot, dot)
+                } else {
+                    PhysicalSize::new(
+                        g.width + 2 * margin,
+                        (TITLE_H * scale).round() as u32 + 2 * margin,
+                    )
+                })
                 .map_err(|e| e.to_string())?;
         }
     }

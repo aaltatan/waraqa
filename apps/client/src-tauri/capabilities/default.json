@@ -17,6 +17,7 @@
     "sql:allow-execute",
     "log:default",
     "dialog:allow-save",
+    "dialog:allow-message",
     "dialog:allow-open",
     "fs:allow-write-text-file",
     "fs:allow-read-text-file",

@@ -7,8 +7,9 @@ import { updateNote, type Note, type NotePatch } from "./notes";
  * Undo / redo for changes to a note itself (look, group, pin, title, trash, archive, new). The body
  * has the editor's own undo. Each window keeps its own stack, in memory only.
  */
-// One step can change several notes at once (bulk actions); `before[i]` is `ids[i]`'s old values.
-type Step = { ids: string[]; before: NotePatch[]; after: NotePatch; at: number };
+// One step can change several notes at once (bulk actions); `before[i]` is `ids[i]`'s old values,
+// and `after` is the same change for all of them or (a merge) one change per note.
+type Step = { ids: string[]; before: NotePatch[]; after: NotePatch | NotePatch[]; at: number };
 
 const LIMIT = 50;
 
@@ -28,14 +29,21 @@ export function record(id: string, before: NotePatch, after: NotePatch, label: K
   recordMany([id], [before], after, label);
 }
 
-function recordMany(ids: string[], before: NotePatch[], after: NotePatch, label: Key | null) {
+function recordMany(ids: string[], before: NotePatch[], after: NotePatch | NotePatch[], label: Key | null) {
   const now = Date.now();
 
   const top = undos.at(-1);
 
   const sameNote = top?.ids.length === 1 && ids.length === 1 && top.ids[0] === ids[0];
 
-  if (top && sameNote && keysOf(top.after) === keysOf(after) && now - top.at < MERGE_MS) {
+  if (
+    top &&
+    sameNote &&
+    !Array.isArray(top.after) &&
+    !Array.isArray(after) &&
+    keysOf(top.after) === keysOf(after) &&
+    now - top.at < MERGE_MS
+  ) {
     top.after = after;
 
     top.at = now;
@@ -80,6 +88,18 @@ export async function changeNotes(notes: Note[], patch: NotePatch, label: Key | 
   );
 }
 
+/** A different change to each note, undone in one step (merging notes). */
+export async function changeEach(changes: { note: Note; patch: NotePatch }[], label: Key | null = null) {
+  await Promise.all(changes.map((c) => updateNote(c.note.id, c.patch)));
+
+  recordMany(
+    changes.map((c) => c.note.id),
+    changes.map((c) => beforeOf(c.note, c.patch)),
+    changes.map((c) => c.patch),
+    label,
+  );
+}
+
 /** A new (or duplicated) note: undoing it moves it to the trash. */
 export function recordNew(id: string) {
   record(id, { trashed_at: Date.now() }, { trashed_at: null });
@@ -93,7 +113,9 @@ async function move(from: Step[], to: Step[], side: "before" | "after") {
   }
 
   try {
-    await Promise.all(step.ids.map((id, i) => updateNote(id, side === "before" ? step.before[i] : step.after)));
+    const after = (i: number) => (Array.isArray(step.after) ? step.after[i] : step.after);
+
+    await Promise.all(step.ids.map((id, i) => updateNote(id, side === "before" ? step.before[i] : after(i))));
   } catch (e) {
     from.push(step);
 

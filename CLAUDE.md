@@ -150,7 +150,7 @@ Payloads, each validated with Zod:
 On the client, entities are also expanded into queryable tables (`notes`, `groups`, `tags`, `note_tags`, `reminders`) plus `notes_fts` (FTS5). The envelope is the unit of sync; the expanded tables are for the UI.
 
 ### 5.2 Device-local only (never synced)
-- `note_windows`: `note_id`, `x`, `y`, `width`, `height`, `monitor_name`, `visible`, `rolled_up`, `opacity`, `always_on_top`, `z_order`, `updated_at`.
+- `note_windows`: `note_id`, `x`, `y`, `width`, `height`, `monitor_name`, `visible`, `rolled_up`, `minimized` (shown as a small dot), `opacity`, `always_on_top`, `z_order`, `updated_at`.
 - `device_settings`: hotkeys, autostart, visible group, "transparent when unfocused", signed-in account name (tokens live in OS secure storage, never here).
 - `notes.local_only` (and `notes.has_conflict`): non-synced columns. A `local_only` note and its reminders stay out of the sync scan, so it never reaches Drive and other devices drop their copy ([ADR 0020](docs/decisions/0020-local-only-notes.md)).
 - `outbox`: pending changes, one row per entity (`entity_id`, `hlc`, `envelope`, `created_at`).

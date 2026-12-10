@@ -51,6 +51,9 @@ unroll it. The **⌃** button does the same (hold the mouse over the note to see
   to the front.
 - `Ctrl+Alt+F` brings all notes in front of other windows.
 - **Hide other notes** (`Alt+F3`) leaves only this note on the desktop.
+- **Minimize to a dot** (`Alt+M`, in **☰ → Window**) shrinks the note to a small round dot of its
+  color. Drag the dot to move it; double-click it to open the note again.
+- **Locate in Notes Manager** (in **☰ → Window**) opens the manager at this note's card.
 - Tray menu → **Cascade** stacks all notes neatly from the top-left corner.
 
 {: .tip }
@@ -73,9 +76,10 @@ works while the note is focused.
 | Lock (read-only) | `Alt+L` | Stops accidental changes (see below). |
 | Checklist ▸ | `Alt+Shift+L` | Turns the note into a checklist and back; untick all; move ticked items down. |
 | Color ▸, Font ▸, Size ▸ | | The note's look. |
-| Window ▸ | `Alt+T` | Always on top, roll up, fit height to text, hide other notes. |
+| Window ▸ | `Alt+T`, `Alt+M` | Always on top, roll up, fit height to text, minimize to a dot, hide other notes, locate in the Notes Manager. |
 | Duplicate | `Alt+D` | Makes a copy. |
 | Save as template | `Alt+Shift+S` | Use this note as a starting point for new ones. |
+| Note info | `Alt+I` | Created and edited dates, words and characters, group, last synced device. |
 | Export ▸ | `Alt+Shift+M`, `Alt+Shift+T`, `Alt+P` | Save as Markdown or text, or print. |
 | Archive | `Alt+Shift+A` | Takes the note off the desktop and out of the list, without deleting it. |
 | Move to trash | `Alt+Shift+Delete` | Moves it to the trash, where you can restore it. |

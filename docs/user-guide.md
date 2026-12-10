@@ -42,7 +42,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
     `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
   - **Color ▸**, **Font ▸**, **Size ▸**: the note's look (the current one is ticked)
   - **Window ▸** (**Always on top** `Alt+T`, **Roll up**, **Fit height to text** `Alt+Shift+F`,
-    **Hide other notes** `Alt+F3`), **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`,
+    **Minimize to a dot** `Alt+M`, **Hide other notes** `Alt+F3`, **Locate in Notes Manager**),
+    **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Note info** `Alt+I`,
     **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Print** `Alt+P`)
   - **Archive** `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`
 
@@ -53,10 +54,18 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Fit height to text** (`Alt+Shift+F`) makes the note exactly as tall as its text, so nothing
   scrolls and there's no empty space below. **Hide other notes** (`Alt+F3`) leaves only this note on
   the desktop; `Ctrl+Alt+S` or tray → **Show all notes** brings the others back.
+- **Minimize to a dot** (`Alt+M`) shrinks a note to a small round dot of its color, out of the way
+  but still on the desktop. Drag the dot to move it; **double-click** it (or right-click it for the
+  note menu) to open the note again. A dot stays a dot after a restart.
+- **Locate in Notes Manager** (note menu → **Window ▸**) opens the manager, clears its search and
+  filters, and scrolls to the note's card, which is outlined for a moment.
+- **Note info** (`Alt+I`) shows when the note was created and last edited, how many words and
+  characters it has, its group, and which device its last synced change came from.
 - **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
   (`Ctrl+Shift+V`, drops the formatting of what you copied), Select all, **Insert date and time**,
   **Search the web** for the selected words (opens your browser), and Bold, Italic, Underline,
-  Strike, Highlight and **Clear formatting**. In a locked note it only has Copy, Select all and
+  Strike, Highlight, **Change case ▸** (UPPERCASE, lowercase or Title Case, for the selected text;
+  formatting stays) and **Clear formatting**. In a locked note it only has Copy, Select all and
   Search.
 - **Editing keys like VS Code** (inside a note): `Alt+↑`/`Alt+↓` move the line, `Shift+Alt+↑`/`Shift+Alt+↓`
   duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
@@ -88,6 +97,9 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   next to its title, on the desktop and in the Notes Manager. In the note's commands (right-click
   the title bar; on Android the note's ☰ menu), **Uncheck all** clears every tick (handy for a
   list you reuse) and **Checked to bottom** moves the ticked items below the open ones.
+  Checking an item also checks every item indented under it (unchecking unchecks them), so ticking
+  "Trip" ticks "Tickets" and "Bags" too. **Tab** indents an item under the one above it,
+  **Shift+Tab** moves it back out.
 - **Tab** indents: it adds a tab in text, indents a list item, and moves to the next cell in a
   table. **Shift+Tab** undoes it: it removes a tab (the one before the cursor, else the one at the
   start of the line), outdents a list item, or goes back a cell. Neither jumps out of the note.
@@ -134,9 +146,16 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   between the last one clicked and this one, or `Ctrl+A` for all the cards shown. In Archive and
   Trash a plain click selects too. While cards are selected, a click selects or unselects. The bar
   above the cards (its **⋮**), or a right-click on a selected card, acts on all of them: **Pin**,
-  **Move to group**, **Archive** and **Move to trash** (in Archive: **Move out of archive**; in
+  **Move to group**, **Merge into one note**, **Archive** and **Move to trash** (in Archive: **Move out of archive**; in
   Trash: **Restore** and **Delete forever**). `Esc` or **✕** ends the selection. `Ctrl+Z` or
   **Undo** brings back the whole batch.
+- **Merge notes:** select two or more cards, then **Merge into one note**. The first card (in the
+  order shown) keeps its text and gets each other note's title (in bold) and text below a line;
+  the others go to the trash. **Undo** splits them again. Tags and reminders of the merged notes
+  stay with them in the trash.
+- **List view:** the button after the sort order switches the cards to a compact list, one row
+  per note (title, first line, group, date), and back. Selecting, right-click and dragging onto a
+  group work the same way.
 - **New note:** `Ctrl+N` in the manager makes a note in the group that is open.
 - **Find notes:** `Ctrl+F` jumps to the box above the cards, which searches titles and text as you
   type (Arabic too: أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or
@@ -164,7 +183,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   arrive from your other devices). **Restore** brings one back; the text it replaces is kept
   too, so a restore can be undone. Each device keeps the last 30 versions per note.
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner and Windows
-  shows a notification. In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
+  shows a notification with a sound (Settings → This computer → **Reminder sound**: Reminder,
+  Windows default, Alarm, Ringing or Silent). In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
   tomorrow; **Done** closes it. Repeating reminders move to the next date when
   you press Done.
 - **Templates:** note menu → **Save as template**. Then **New from template…** next to
@@ -212,7 +232,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **Restore** and **Delete forever**).
 - **Select several notes:** touch and hold a card, then tap more cards (tap again to unselect, or
   **Select all**). **⋮** in the top bar acts on all of them at once: **Pin**, **Move to group**,
-  **Archive** and **Move to trash** (in the Archive: **Move out of archive**; in the Trash:
+  **Merge into one note** (as on Windows), **Archive** and **Move to trash** (in the Archive: **Move out of archive**; in the Trash:
   **Restore** and **Delete forever**). **✕** or the back button ends the selection. **Undo** after
   trashing or archiving brings back the whole batch.
 - **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
@@ -221,7 +241,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
   **lock** (the note can't be changed until you unlock it, also with the 🔒 at the top), **insert
-  date and time**, archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
+  date and time**, **note info** (dates, word count, group), archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
   history. Color, text color, font and size are in the formatting bar under the note; swipe it
   sideways to see all the buttons.
   Once you have templates, **New from template…** sits at the top of the note list.

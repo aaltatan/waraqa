@@ -38,6 +38,7 @@ These are kept on this computer only:
   and reminders are always there.
 - **Make notes more transparent when not focused:** notes fade a little until you click them.
 - **Formatting bar under notes:** while typing in the note (the default), always, or never.
+- **Reminder sound:** Reminder (the default), Windows default, Alarm, Ringing or Silent.
 
 ## Google Drive sync, tags, templates and backup
 

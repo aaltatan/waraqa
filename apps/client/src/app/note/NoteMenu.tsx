@@ -14,6 +14,7 @@ import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
 import { useSettings, useT } from "../../features/settings/settings";
 import { insertDateTime } from "../../editor/commands";
+import { showNoteInfo } from "../../features/notes/info";
 import { onChange } from "../../lib/events";
 import { Icon, type IconName } from "../../lib/Icon";
 
@@ -246,6 +247,12 @@ export function NoteMenu(props: Props) {
               {t("note.insertDate")}
             </button>
           )}
+
+          <button type="button" onClick={() => void showNoteInfo(note, lang)} className={action}>
+            <Icon name="info" />
+
+            {t("info.title")}
+          </button>
 
           <button type="button" onClick={onArchive} className={action}>
             <Icon name={note.archived_at === null ? "archive" : "restore"} />

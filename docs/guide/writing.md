@@ -22,7 +22,8 @@ text color, bullet and numbered lists, checklist and link.
 
 **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
 (`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
-the common formatting and **Clear formatting**.
+the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case) and **Clear
+formatting**.
 
 You can also type a few characters and the note formats them for you:
 
@@ -49,6 +50,9 @@ In **☰ → Checklist ▸**:
 - **Checklist ⇄ text** (`Alt+Shift+L`) turns the whole note into a checklist, or back to text.
 - **Uncheck all** clears every tick, handy for a shopping list you reuse.
 - **Checked to bottom** moves the ticked items below the open ones.
+
+**Tab** indents an item under the one above it (`Shift+Tab` moves it back). Ticking an item also
+ticks every item under it, so ticking *Trip* ticks *Tickets* and *Bags* too.
 
 ## Arabic and English together
 

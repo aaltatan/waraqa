@@ -10,6 +10,7 @@ import { common, createLowlight } from "lowlight";
 import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
 import { ListDirection } from "./listDirection";
+import { NestedChecks } from "./nestedChecks";
 import { MultiCursor } from "./multiCursor";
 import { VscodeKeys } from "./vscodeKeys";
 
@@ -33,6 +34,7 @@ export function noteExtensions(placeholder: () => string) {
     MultiCursor,
     FindHighlight,
     ListDirection,
+    NestedChecks,
   ];
 }
 

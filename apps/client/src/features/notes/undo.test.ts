@@ -5,7 +5,7 @@ const updateNote = vi.fn<(id: string, patch: object) => Promise<void>>(() => Pro
 
 vi.mock("./notes", () => ({ updateNote }));
 
-const { changeNote, changeNotes, recordNew, redo, undo, useUndo } = await import("./undo");
+const { changeEach, changeNote, changeNotes, recordNew, redo, undo, useUndo } = await import("./undo");
 
 const note = { id: "n1", color: "yellow", pinned: 0, trashed_at: null } as Note;
 
@@ -95,5 +95,32 @@ describe("note undo", () => {
     expect(updateNote).toHaveBeenLastCalledWith("n3", { pinned: 1 });
 
     expect(updateNote).toHaveBeenCalledTimes(4);
+  });
+
+  it("a different change per note (a merge) is undone and redone in one step", async () => {
+    const other = { ...note, id: "n2" };
+
+    await changeEach([
+      { note, patch: { color: "blue" } },
+      { note: other, patch: { trashed_at: 5 } },
+    ]);
+
+    updateNote.mockClear();
+
+    await undo();
+
+    expect(updateNote.mock.calls).toEqual([
+      ["n1", { color: "yellow" }],
+      ["n2", { trashed_at: null }],
+    ]);
+
+    updateNote.mockClear();
+
+    await redo();
+
+    expect(updateNote.mock.calls).toEqual([
+      ["n1", { color: "blue" }],
+      ["n2", { trashed_at: 5 }],
+    ]);
   });
 });

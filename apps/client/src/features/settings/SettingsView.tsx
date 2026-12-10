@@ -7,7 +7,7 @@ import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
 import { TemplatesSection } from "../notes/TemplatePicker";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES } from "../notes/colors";
-import { FORMAT_BAR, HOTKEY_ACTIONS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
+import { FORMAT_BAR, HOTKEY_ACTIONS, REMINDER_SOUNDS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
 
@@ -166,6 +166,22 @@ export function SettingsView() {
               {FORMAT_BAR.map((v) => (
                 <option key={v} value={v}>
                   {t(`settings.formatBar.${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-3">
+            <span>{t("settings.reminderSound")}</span>
+
+            <select
+              value={device.reminderSound}
+              onChange={(e) => void saveDevice({ reminderSound: e.target.value as typeof device.reminderSound })}
+              className={field}
+            >
+              {REMINDER_SOUNDS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`settings.reminderSound.${v}`)}
                 </option>
               ))}
             </select>

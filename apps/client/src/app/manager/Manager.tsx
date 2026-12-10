@@ -9,7 +9,7 @@ import { useBulkMenu, useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, useUndoKeys } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
-import { isFiltered } from "../../features/search/filter";
+import { isFiltered, NO_FILTERS } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { openPalette, Palette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
@@ -100,6 +100,17 @@ export default function Manager() {
   ];
 
   const list = useNoteList();
+
+  // Locating a note shows every note, so its card isn't filtered out.
+  const locating = useManagerView((s) => s.locate);
+
+  const { setFilters } = list;
+
+  useEffect(() => {
+    if (locating) {
+      setFilters(NO_FILTERS);
+    }
+  }, [locating, setFilters]);
 
   const active = notes.filter((n) => n.trashed_at === null && n.archived_at === null);
 
@@ -488,6 +499,34 @@ function NoteGrid({
 
   const dark = useSettings((s) => s.dark);
 
+  // One row per note (title, first line, group, date) instead of cards; the toggle is in the filter bar.
+  const list = useSettings((s) => s.device.managerLayout === "list");
+
+  // The located note's card scrolls into view and is outlined for a moment.
+  const locating = useManagerView((s) => s.locate);
+
+  const flash = useManagerView((s) => s.flash);
+
+  useEffect(() => {
+    if (!locating || !notes.some((n) => n.id === locating)) {
+      return;
+    }
+
+    useManagerView.setState({ locate: null, flash: locating });
+
+    document.getElementById(`card-${locating}`)?.scrollIntoView({ block: "center" });
+  }, [locating, notes]);
+
+  useEffect(() => {
+    if (!flash) {
+      return;
+    }
+
+    const timer = setTimeout(() => useManagerView.setState({ flash: null }), 2000);
+
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   const menu = useCardMenu(mode, { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote });
 
   // Ctrl+click selects cards, Shift+click a range from the last one clicked. Only cards shown count.
@@ -598,7 +637,7 @@ function NoteGrid({
         </div>
       )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+      <ul className={list ? "flex flex-col gap-1" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3"}>
         {notes.map((note) => {
           const background = colorHex(note.color, dark);
 
@@ -609,6 +648,7 @@ function NoteGrid({
           return (
             <li
               key={note.id}
+              id={`card-${note.id}`}
               // Archived and trashed notes stay put; drag the others onto a group in the sidebar.
               draggable={mode === "notes"}
               // Right-click on a selected card acts on the whole selection.
@@ -619,7 +659,7 @@ function NoteGrid({
                 e.dataTransfer.effectAllowed = "move";
               }}
               // select-none: Shift+click would otherwise highlight the cards' text.
-              className={`flex h-44 flex-col overflow-hidden rounded-md shadow-sm transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-gray-900" : "ring-1 ring-black/10"}`}
+              className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-gray-900" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
               style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
             >
               <button
@@ -627,9 +667,9 @@ function NoteGrid({
                 title={mode === "notes" && !selecting ? t("manager.open") : undefined}
                 aria-pressed={selecting || mode !== "notes" ? isSelected : undefined}
                 onClick={(e) => onCardClick(e, note)}
-                className="flex min-h-0 flex-1 flex-col p-3 text-start hover:bg-black/5"
+                className={`flex min-h-0 min-w-0 flex-1 text-start hover:bg-black/5 ${list ? "items-center gap-3 px-3 py-1.5" : "flex-col p-3"}`}
               >
-                <span className="flex w-full items-center gap-1">
+                <span className={`flex items-center gap-1 ${list ? "w-2/5 max-w-56 shrink-0" : "w-full"}`}>
                   {note.pinned === 1 && (
                     <span title={t("note.pinned")} aria-label={t("note.pinned")}>
                       <Icon name="pin" className="size-3.5 shrink-0" />
@@ -653,21 +693,23 @@ function NoteGrid({
                   )}
                 </span>
 
-                <span className="mt-1 w-full text-xs opacity-80">
-                  {previewLines(note.content_text).map((line, i) => (
-                    <span key={i} dir="auto" className="block truncate">
-                      {line}
-                    </span>
-                  ))}
+                <span className={list ? "min-w-0 flex-1 text-xs opacity-80" : "mt-1 w-full text-xs opacity-80"}>
+                  {previewLines(note.content_text)
+                    .slice(0, list ? 1 : undefined)
+                    .map((line, i) => (
+                      <span key={i} dir="auto" className="block truncate">
+                        {line}
+                      </span>
+                    ))}
                 </span>
 
-                <span className="mt-auto pt-1">
+                <span className={list ? "shrink-0" : "mt-auto pt-1"}>
                   <TagChips ids={noteTags.get(note.id)} tags={tags} />
                 </span>
               </button>
 
-              <div className="flex items-center gap-1 px-2 pb-2 text-xs">
-                <span className="flex-1 truncate opacity-75">{date.format(note.updated_at)}</span>
+              <div className={`flex items-center gap-1 px-2 text-xs ${list ? "shrink-0" : "pb-2"}`}>
+                <span className={`truncate opacity-75 ${list ? "whitespace-nowrap" : "flex-1"}`}>{date.format(note.updated_at)}</span>
 
                 {trash ? (
                   <>

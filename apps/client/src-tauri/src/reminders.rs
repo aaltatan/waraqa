@@ -17,6 +17,8 @@ pub struct Due {
     due_at: i64,
     title: String,
     body: String,
+    /// A Windows toast sound (Default, Reminder, Alarm, Call); any other name is silent.
+    sound: String,
 }
 
 #[derive(serde::Serialize, Clone)]
@@ -69,6 +71,7 @@ pub fn start(app: AppHandle) {
                     .builder()
                     .title(&d.title)
                     .body(&d.body)
+                    .sound(&d.sound)
                     .show()
                 {
                     log::error!("reminder notification failed: {e}");

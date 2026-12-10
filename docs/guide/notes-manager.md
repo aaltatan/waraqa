@@ -26,6 +26,8 @@ edited. A checklist shows how many items are done (**2/6**), and pinned notes ha
 first.
 
 - **Click** a card to open the note on the desktop.
+- The button after the sort order switches to a **list**: one compact row per note. Click it again
+  for cards.
 - **Right-click** a card for quick actions, without opening the note:
 
 ![The card menu: Show on desktop, Pin to top of the list, Duplicate, Archive, Move to trash](../assets/screenshots/card-menu.jpg)
@@ -35,7 +37,9 @@ first.
 - `Ctrl`+click cards to select them, or `Shift`+click to select everything between two cards.
 - `Ctrl+A` selects all the cards shown.
 - The bar above the cards (its **⋮**), or a right-click on a selected card, then acts on all of
-  them: **Pin**, **Move to group**, **Archive** or **Move to trash**.
+  them: **Pin**, **Move to group**, **Merge into one note**, **Archive** or **Move to trash**.
+- **Merge into one note** keeps the first card's note and adds each other note's title and text
+  below it; the others go to the trash. **Undo** splits them again.
 - `Esc` or **✕** ends the selection. `Ctrl+Z` (or **Undo**) brings back the whole batch.
 
 ## Groups

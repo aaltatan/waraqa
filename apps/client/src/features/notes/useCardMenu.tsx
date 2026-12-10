@@ -6,6 +6,7 @@ import type { Group } from "../groups/groups";
 import type { Key } from "../../i18n";
 import { deleteNoteForever, duplicateNote, type Note, type NotePatch } from "./notes";
 import { changeNote, changeNotes, record, recordNew } from "./undo";
+import { mergeNotes } from "./merge";
 
 /** How a platform opens, archives and trashes a note (the desktop also closes its window). */
 export type CardActions = {
@@ -188,6 +189,15 @@ export function useBulkMenu(
         // The menu closes and reopens as the group list in the same render.
         onSelect: () => menu.open(e, groupItems(notes)),
       },
+      ...(notes.length > 1
+        ? ([
+            {
+              label: t("select.merge"),
+              icon: "merge",
+              onSelect: run(async () => leave?.(await mergeNotes(notes))),
+            },
+          ] satisfies MenuItem[])
+        : []),
       {
         label: t("note.archive"),
         icon: "archive",

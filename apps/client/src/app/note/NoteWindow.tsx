@@ -3,11 +3,11 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent, type JSONContent } from "@tiptap/react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
-import { insertDateTime, pastePlain } from "../../editor/commands";
+import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { archiveNote, hideOthers, openNote, searchWeb, trashNote } from "../../features/desktop/desktop";
+import { archiveNote, hideOthers, locateNote, openNote, searchWeb, trashNote } from "../../features/desktop/desktop";
 import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
@@ -17,6 +17,7 @@ import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
 import { RenameDialog } from "../../features/notes/RenameDialog";
 import { TaskBadge } from "../../features/notes/TaskBadge";
+import { showNoteInfo } from "../../features/notes/info";
 import { saveAsTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
@@ -28,14 +29,17 @@ import { onChange } from "../../lib/events";
 import { Icon } from "../../lib/Icon";
 import { NoteMenu } from "./NoteMenu";
 
-/** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
 /** A menu command, or a submenu of them. */
 type MenuEntry = MenuItem | { label: string; items: Command[] };
 
 /** A submenu command; `checked` shows a tick (the note's current color, font or size). */
 type Command = MenuItem & { checked?: boolean };
 
+/** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
 const TITLE_H = 32;
+
+/** A minimized note's dot (logical px); must match DOT in windows.rs. */
+const DOT = 36;
 
 /** Transparent margin (logical px) around the note for its shadow; must match SHADOW in windows.rs. */
 const SHADOW = 8;
@@ -102,6 +106,11 @@ function NoteView({ note }: { note: Note }) {
 
   const rolled = useRef(false);
 
+  // Minimized: the window shrinks to a dot of the note's color; double-click brings it back.
+  const minimized = useRef(false);
+
+  const [isMinimized, setIsMinimized] = useState(false);
+
   const expanded = useRef<PhysicalSize | null>(null);
 
   const dragFrom = useRef<{ x: number; y: number } | null>(null);
@@ -147,7 +156,7 @@ function NoteView({ note }: { note: Note }) {
 
           const at = { x: pos.x + m, y: pos.y + m };
 
-          await setWindow(id, rolled.current ? at : { ...at, width: size.width - 2 * m, height: size.height - 2 * m });
+          await setWindow(id, rolled.current || minimized.current ? at : { ...at, width: size.width - 2 * m, height: size.height - 2 * m });
         })();
       }, 300);
     };
@@ -187,13 +196,17 @@ function NoteView({ note }: { note: Note }) {
 
       setOpacity(row.opacity);
 
-      // Rust already sized the window rolled up; adopt that state and the saved expanded size.
-      if (row.rolled_up && row.width !== null && row.height !== null) {
+      // Rust already sized the window rolled up or minimized; adopt that state and the saved expanded size.
+      if ((row.rolled_up || row.minimized) && row.width !== null && row.height !== null) {
         expanded.current = new PhysicalSize(row.width + 2 * m, row.height + 2 * m);
 
-        rolled.current = true;
+        rolled.current = row.rolled_up;
 
-        setIsRolled(true);
+        setIsRolled(row.rolled_up);
+
+        minimized.current = row.minimized;
+
+        setIsMinimized(row.minimized);
       }
     });
 
@@ -207,7 +220,50 @@ function NoteView({ note }: { note: Note }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: win and save are stable for this window
   }, [id]);
 
+  async function setMinimized(next: boolean) {
+    if (next === minimized.current) {
+      return;
+    }
+
+    minimized.current = next;
+
+    setIsMinimized(next);
+
+    if (next) {
+      // A rolled note already holds its expanded size.
+      if (!rolled.current) {
+        expanded.current = await win.innerSize();
+      }
+
+      await win.setMinSize(null);
+
+      await win.setResizable(false);
+
+      await win.setSize(new LogicalSize(DOT + 2 * SHADOW, DOT + 2 * SHADOW));
+    } else if (rolled.current) {
+      const width = expanded.current?.toLogical(await win.scaleFactor()).width ?? 260 + 2 * SHADOW;
+
+      await win.setSize(new LogicalSize(width, TITLE_H + 2 * SHADOW));
+    } else {
+      // Resizable first: setSize is unreliable on a non-resizable window.
+      await win.setResizable(true);
+
+      if (expanded.current) {
+        await win.setSize(expanded.current);
+      }
+
+      await win.setMinSize(new LogicalSize(160 + 2 * SHADOW, 120 + 2 * SHADOW));
+    }
+
+    await setWindow(id, { minimized: next });
+  }
+
   async function setRolled(next: boolean) {
+    // Anything that needs the note (find, rename, options) brings a minimized one back first.
+    if (minimized.current) {
+      await setMinimized(false);
+    }
+
     if (next === rolled.current) {
       return;
     }
@@ -439,7 +495,14 @@ function NoteView({ note }: { note: Note }) {
             shortcut: "Alt+Shift+F",
             onSelect: () => void fitToContent(),
           },
+          {
+            label: isMinimized ? t("note.restore") : t("note.minimize"),
+            icon: "minimize",
+            shortcut: "Alt+M",
+            onSelect: () => void setMinimized(!minimized.current),
+          },
           { label: t("note.hideOthers"), icon: "eyeOff", shortcut: "Alt+F3", onSelect: () => void hideOthers(id) },
+          { label: t("note.locate"), icon: "locate", onSelect: () => void locateNote(id) },
         ],
       },
       {
@@ -459,6 +522,7 @@ function NoteView({ note }: { note: Note }) {
         shortcut: "Alt+Shift+S",
         onSelect: () => void saveAsTemplate(note, note.title || t("note.untitled")),
       },
+      { label: t("info.title"), icon: "info", shortcut: "Alt+I", onSelect: () => void showNoteInfo(note, lang) },
       {
         label: t("note.export"),
         items: [
@@ -621,6 +685,18 @@ function NoteView({ note }: { note: Note }) {
             await format(t("fmt.underline"), "Ctrl+U", () => chain().toggleUnderline().run()),
             await format(t("fmt.strike"), "Ctrl+Shift+S", () => chain().toggleStrike().run()),
             await format(t("fmt.highlight"), "Ctrl+Shift+H", () => chain().toggleHighlight().run()),
+            ...(from < to
+              ? [
+                  await Submenu.new({
+                    text: t("edit.changeCase"),
+                    items: await Promise.all(
+                      (["upper", "lower", "title"] as const).map((c) =>
+                        NativeMenuItem.new({ text: t(`edit.case.${c}`), action: () => changeCase(editor, c) }),
+                      ),
+                    ),
+                  }),
+                ]
+              : []),
             await format(t("fmt.clear"), undefined, () => chain().unsetAllMarks().run()),
           ];
 
@@ -645,6 +721,55 @@ function NoteView({ note }: { note: Note }) {
 
   const showFormatBar = formatBar === "always" || (formatBar === "focus" && focused);
 
+  // Start the OS drag only once the mouse moves: dragging on mousedown (data-tauri-drag-region)
+  // hands the press to Windows, which then swallows the second click of a double-click.
+  const drag = {
+    onMouseDown: (e: MouseEvent) => {
+      if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+        dragFrom.current = { x: e.screenX, y: e.screenY };
+      }
+    },
+    onMouseMove: (e: MouseEvent) => {
+      const from = dragFrom.current;
+
+      if (from && e.buttons & 1 && Math.hypot(e.screenX - from.x, e.screenY - from.y) > 3) {
+        dragFrom.current = null;
+
+        void win.startDragging();
+      }
+    },
+    onMouseUp: () => {
+      dragFrom.current = null;
+    },
+  };
+
+  if (isMinimized) {
+    return (
+      <div className="h-full" style={{ padding: SHADOW }}>
+        <div
+          {...drag}
+          role="button"
+          tabIndex={0}
+          title={`${note.title || t("note.untitled")} — ${t("note.restoreHint")}`}
+          aria-label={note.title || t("note.untitled")}
+          className="size-full cursor-default rounded-full"
+          style={{
+            backgroundColor: background,
+            border: `1px solid color-mix(in srgb, ${textColor} 25%, transparent)`,
+            boxShadow: "0 2px 6px rgb(0 0 0 / 30%), 0 0 1px rgb(0 0 0 / 20%)",
+          }}
+          onDoubleClick={() => void setMinimized(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              void setMinimized(false);
+            }
+          }}
+          onContextMenu={openMenu}
+        />
+      </div>
+    );
+  }
+
   return (
     // The transparent margin holds the note's shadow: the window is SHADOW px bigger all round.
     <div className="group h-full print:h-auto print:!p-0" style={{ padding: SHADOW }}>
@@ -662,25 +787,7 @@ function NoteView({ note }: { note: Note }) {
         <div
           className="flex shrink-0 cursor-default items-center gap-0.5 px-1 select-none print:hidden"
           style={{ height: TITLE_H, backgroundColor: `color-mix(in srgb, ${titleColor} ${alpha}%, transparent)` }}
-          // Start the OS drag only once the mouse moves: dragging on mousedown (data-tauri-drag-region)
-          // hands the press to Windows, which then swallows the second click of a double-click.
-          onMouseDown={(e) => {
-            if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
-              dragFrom.current = { x: e.screenX, y: e.screenY };
-            }
-          }}
-          onMouseMove={(e) => {
-            const from = dragFrom.current;
-
-            if (from && e.buttons & 1 && Math.hypot(e.screenX - from.x, e.screenY - from.y) > 3) {
-              dragFrom.current = null;
-
-              void win.startDragging();
-            }
-          }}
-          onMouseUp={() => {
-            dragFrom.current = null;
-          }}
+          {...drag}
           onDoubleClick={(e) => {
             if (!(e.target as HTMLElement).closest("button")) {
               void setRolled(!rolled.current);

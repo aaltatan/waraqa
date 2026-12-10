@@ -19,8 +19,11 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Calm notes: a soft shadow, window buttons that show when the mouse is over the note, a grouped
   note menu (with Color, Font and Size), and a formatting bar you can set to show while typing,
   always or never.
-- Fit a note's height to its text, hide every note but one, and a right-click menu in the text
-  (paste as plain text, insert date and time, search the web, formatting).
+- Fit a note's height to its text, minimize it to a dot, hide every note but one, and a
+  right-click menu in the text (paste as plain text, insert date and time, search the web, change
+  case, formatting).
+- Notes Manager as cards or a compact list; select several notes to move, archive or merge them
+  into one; "locate in manager" from any note.
 - Tray icon (double-click it for a new note) and global hotkeys: new note `Ctrl+Alt+N`, show/hide all `Ctrl+Alt+S`, bring to front
   `Ctrl+Alt+F`, Notes Manager `Ctrl+Alt+M` (all changeable).
 - Starts with Windows if you want, and only ever runs once.
@@ -36,14 +39,16 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 **Everywhere**
 - Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links,
   tables (type `+---+---+` and Enter), and bundled JetBrains Mono and MesloLGM Nerd Font.
-- Checklists, and "turn this note into a checklist" and back.
+- Checklists with nested items (ticking one ticks the items under it), and "turn this note into a
+  checklist" and back.
 - Arabic and English side by side: each paragraph takes its own direction, and the whole app
   is available in English or العربية.
 - Groups (show one group on the desktop at a time), tags, pin, archive, trash.
-- Lock a note so it can't be changed by accident (on every device).
+- Lock a note so it can't be changed by accident (on every device), and note info (dates, word
+  count, group).
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
   filters for tag, color and reminders, and several sort orders.
-- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning). Done on one device clears it on the others.
+- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows. Done on one device clears it on the others.
 - Version history per note, note templates, duplicate, dark mode, print, export as Markdown or
   text, and full backups to a file.
 

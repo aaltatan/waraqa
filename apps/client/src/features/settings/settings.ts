@@ -60,6 +60,10 @@ export const DeviceSettings = z.object({
   fadeUnfocused: z.boolean().catch(false),
   /** When a desktop note shows its formatting bar (everything in it is also in the right-click menu). */
   formatBar: z.enum(["focus", "always", "never"]).catch("focus"),
+  /** The Windows notification sound for reminders (Settings → This computer); Silent plays none. */
+  reminderSound: z.enum(["Reminder", "Default", "Alarm", "Call", "Silent"]).catch("Reminder"),
+  /** The Notes Manager shows cards, or one row per note. */
+  managerLayout: z.enum(["grid", "list"]).catch("grid"),
   /** Order of note lists (pinned notes always come first). */
   sortBy: z.enum(SORTS).catch("updated"),
   /** The Google account this device syncs with (the tokens themselves are in Credential Manager). */
@@ -78,6 +82,8 @@ export const DeviceSettings = z.object({
 });
 
 export const FORMAT_BAR = DeviceSettings.shape.formatBar.unwrap().options;
+
+export const REMINDER_SOUNDS = DeviceSettings.shape.reminderSound.unwrap().options;
 
 /** The choices for `syncEvery`, in seconds. */
 export const SYNC_EVERY = [5, 10, 30, 60, 300] as const;
