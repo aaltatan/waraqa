@@ -3,6 +3,36 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.17 — 2026-12-10
+
+### Added
+
+- **Merge notes:** select two or more notes (Windows or Android), then **Merge into one note**. The
+  first keeps its text and gets each other note's title and text below a line; the others go to
+  the trash. **Undo** splits them again.
+- **List view** in the Notes Manager: the button after the sort order shows one compact row per
+  note instead of cards.
+- **Minimize to a dot** (`Alt+M`): a note shrinks to a small round dot of its color; double-click
+  it to open the note again.
+- **Locate in Notes Manager** (note menu → Window): opens the manager at the note's card.
+- **Note info** (`Alt+I`, also on Android): created and edited dates, words and characters, group,
+  and the device its last synced change came from.
+- **Paper:** dots, lines or a grid behind a note's text (note menu → Paper). It syncs.
+- **Note colors** in Settings: Standard, Pastel (softer) or Bright (stronger), in light mode.
+- Right-click in a note's text: **Change case** (UPPERCASE, lowercase, Title Case) and **Insert
+  symbol** (✓ ✗ → ★ ☐ ☑ and common emoji).
+- **Copy as Markdown** (`Alt+Shift+C`) on Windows, and **Share…** on Android, which sends a note's
+  text to any app.
+- Right-click Waraqa's taskbar icon for **New note** and **Find a note**.
+- Settings → This computer: **Reminder sound** (Reminder, Windows default, Alarm, Ringing or
+  Silent), **Shadow under notes**, and whether the pin and roll-up buttons show only on hover.
+
+### Changed
+
+- Ticking a checklist item also ticks the items indented under it (unticking unticks them).
+- Reminders on Windows now play a sound; before, their notifications were silent. Choose
+  **Silent** in Settings to keep them quiet.
+
 ## 0.1.16 — 2026-12-09
 
 ### Added
