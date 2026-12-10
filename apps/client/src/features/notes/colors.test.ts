@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { colorHex, PALETTE_NAMES, readableTextColor } from "./colors";
+import { colorHex, PALETTE_NAMES, PALETTE_SET_NAMES, readableTextColor } from "./colors";
 
 describe("readableTextColor", () => {
-  it("uses dark text on every preset color", () => {
-    for (const name of PALETTE_NAMES) {
-      expect(readableTextColor(colorHex(name))).toBe("#1f1f1f");
+  it("uses dark text on every preset color, in every palette", () => {
+    for (const palette of PALETTE_SET_NAMES) {
+      for (const name of PALETTE_NAMES) {
+        expect(readableTextColor(colorHex(name, false, palette))).toBe("#1f1f1f");
+      }
     }
   });
 

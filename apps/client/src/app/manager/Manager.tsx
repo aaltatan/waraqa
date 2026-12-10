@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { archiveNote, closeNotes, openNote, showGroup, trashNote, newNote } from "../../features/desktop/desktop";
 import { createGroup, deleteGroup, renameGroup, type Group } from "../../features/groups/groups";
-import { colorHex, readableTextColor } from "../../features/notes/colors";
+import { colorHex, paperStyle, readableTextColor } from "../../features/notes/colors";
 import { emptyTrash, previewLines, type Note } from "../../features/notes/notes";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
@@ -65,6 +65,8 @@ export default function Manager() {
   const visibleGroup = useSettings((s) => s.device.visibleGroup);
 
   const dark = useSettings((s) => s.dark);
+
+  const palette = useSettings((s) => s.prefs.palette);
 
   const [newGroupName, setNewGroupName] = useState<string | null>(null);
 
@@ -266,7 +268,7 @@ export default function Manager() {
               onContextMenu={(e) => menu.open(e, groupMenu(g))}
               {...dropInto(g.id)}
             >
-              <span style={{ color: colorHex(g.color, dark) }}>
+              <span style={{ color: colorHex(g.color, dark, palette) }}>
                 <Icon name="folder" />
               </span>
 
@@ -499,6 +501,8 @@ function NoteGrid({
 
   const dark = useSettings((s) => s.dark);
 
+  const palette = useSettings((s) => s.prefs.palette);
+
   // One row per note (title, first line, group, date) instead of cards; the toggle is in the filter bar.
   const list = useSettings((s) => s.device.managerLayout === "list");
 
@@ -639,7 +643,7 @@ function NoteGrid({
 
       <ul className={list ? "flex flex-col gap-1" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3"}>
         {notes.map((note) => {
-          const background = colorHex(note.color, dark);
+          const background = colorHex(note.color, dark, palette);
 
           const groupName = groups.find((g) => g.id === note.group_id)?.name;
 
@@ -660,7 +664,11 @@ function NoteGrid({
               }}
               // select-none: Shift+click would otherwise highlight the cards' text.
               className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-gray-900" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
-              style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
+              style={{
+                backgroundColor: background,
+                color: note.text_color ?? readableTextColor(background),
+                ...paperStyle(note.paper, note.text_color ?? readableTextColor(background)),
+              }}
             >
               <button
                 type="button"

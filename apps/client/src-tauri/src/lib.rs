@@ -2,6 +2,8 @@ mod auth;
 #[cfg(any(test, target_os = "android"))]
 mod background;
 mod crypto;
+#[cfg(desktop)]
+mod jumplist;
 mod migrations;
 mod reminders;
 mod share;
@@ -30,8 +32,16 @@ pub fn run() {
     {
         // single-instance must be the first plugin.
         builder = builder
-            .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-                windows::show_manager(app)
+            .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+                // A jump list task (New note, Find a note) on the copy already running.
+                match jumplist::action(&args) {
+                    Some(action) => {
+                        use tauri::Emitter;
+
+                        let _ = app.emit("jump", action);
+                    }
+                    None => windows::show_manager(app),
+                }
             }))
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             // Quick capture: a new note from the clipboard's text (read only, main window only).
@@ -93,6 +103,12 @@ pub fn run() {
             crypto::crypto_decrypt,
             crypto::crypto_forget,
             share::take_incoming,
+            #[cfg(desktop)]
+            jumplist::take_launch,
+            #[cfg(desktop)]
+            jumplist::set_jump_list,
+            #[cfg(target_os = "android")]
+            share::share_text,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
@@ -117,8 +133,17 @@ pub fn run() {
             }
 
             #[cfg(desktop)]
-            if !std::env::args().any(|a| a == AUTOSTART_ARG) {
-                windows::show_manager(app.handle());
+            {
+                use tauri::Manager;
+
+                let args: Vec<String> = std::env::args().collect();
+
+                // Started from a jump list task: the page runs it once it's ready (take_launch).
+                app.manage(jumplist::Launch(std::sync::Mutex::new(jumplist::action(&args))));
+
+                if !args.iter().any(|a| a == AUTOSTART_ARG) {
+                    windows::show_manager(app.handle());
+                }
             }
 
             Ok(())

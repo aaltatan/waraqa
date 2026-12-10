@@ -67,6 +67,8 @@ const PAYLOADS = {
     pinned: z.boolean(),
     // Left out when false (see store.ts), and by older app versions.
     locked: z.boolean().optional(),
+    // Left out while plain (see store.ts), and by older app versions.
+    paper: z.string().optional(),
     archivedAt: nullableNumber,
     trashedAt: nullableNumber,
     createdAt: z.number(),

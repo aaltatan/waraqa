@@ -12,7 +12,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 
 - **Notes Manager** opens at start. Closing it hides it to the tray icon by the clock; click
   the icon (or press `Ctrl+Alt+M`) to bring it back. **Double-click** the icon for a new note.
-  **Quit** is in the tray menu.
+  **Quit** is in the tray menu. Right-click Waraqa's **taskbar** icon (or its pinned icon) for
+  **New note** and **Find a note**, also when Waraqa isn't running yet.
 - **New note:** `Ctrl+Alt+N`, the tray menu, or **+ New note** in the manager (inside a group, the
   note goes into that group). A new note is ready for typing straight away.
 - **New note from the clipboard:** copy some text anywhere (`Ctrl+C`), then press `Ctrl+Alt+V`
@@ -40,11 +41,12 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   - **Rename** `F2`, **Group, tags, reminder…** `Alt+O` (also opacity and version history),
     **Pin** `Alt+Shift+P`, **Lock** `Alt+L`, **Checklist ▸** (**Checklist ⇄ text**
     `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
-  - **Color ▸**, **Font ▸**, **Size ▸**: the note's look (the current one is ticked)
+  - **Color ▸**, **Font ▸**, **Size ▸**, **Paper ▸**: the note's look (the current one is ticked)
   - **Window ▸** (**Always on top** `Alt+T`, **Roll up**, **Fit height to text** `Alt+Shift+F`,
     **Minimize to a dot** `Alt+M`, **Hide other notes** `Alt+F3`, **Locate in Notes Manager**),
     **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Note info** `Alt+I`,
-    **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Print** `Alt+P`)
+    **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Copy as Markdown**
+    `Alt+Shift+C`, **Print** `Alt+P`)
   - **Archive** `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`
 
   The menu is a regular Windows menu, so it can reach outside a small note.
@@ -59,11 +61,17 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   note menu) to open the note again. A dot stays a dot after a restart.
 - **Locate in Notes Manager** (note menu → **Window ▸**) opens the manager, clears its search and
   filters, and scrolls to the note's card, which is outlined for a moment.
+- **Paper:** note menu → **Paper ▸** (or **Group, tags, reminder…**) puts **dots**, **lines** or a
+  **grid** behind the text, drawn faintly in the text color, or plain paper. It syncs like the
+  note's color and shows on its card too.
+- **Copy as Markdown** (`Alt+Shift+C`, note menu → **Export ▸**) puts the note on the clipboard as
+  Markdown, with its title as a heading, ready to paste into another app.
 - **Note info** (`Alt+I`) shows when the note was created and last edited, how many words and
   characters it has, its group, and which device its last synced change came from.
 - **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
   (`Ctrl+Shift+V`, drops the formatting of what you copied), Select all, **Insert date and time**,
-  **Search the web** for the selected words (opens your browser), and Bold, Italic, Underline,
+  **Search the web** for the selected words (opens your browser), **Insert symbol ▸** (✓ ✗ → ★ ♥ ⚠ ☐ ☑
+  and common emoji; Windows' own emoji panel, `Win+.`, has the rest), and Bold, Italic, Underline,
   Strike, Highlight, **Change case ▸** (UPPERCASE, lowercase or Title Case, for the selected text;
   formatting stays) and **Clear formatting**. In a locked note it only has Copy, Select all and
   Search.
@@ -191,7 +199,10 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **+ New note** in the manager starts a note with that text, color and font. Delete templates
   in Settings → Templates. Templates sync to your other devices.
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
-  dark), rounded or square note corners, defaults for new notes, start with Windows, fade unfocused notes, when the formatting bar shows, Google Drive sync and the
+  dark), **note colors** (Standard, Pastel for softer colors, or Bright for stronger ones; in light
+  mode, for every note), rounded or square note corners, defaults for new notes, start with
+  Windows, fade unfocused notes, **shadow under notes**, whether the pin and roll-up buttons show
+  only when the mouse is over a note, when the formatting bar shows, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync shortly after each edit, when you click into the manager or a
@@ -241,8 +252,10 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
   **lock** (the note can't be changed until you unlock it, also with the 🔒 at the top), **insert
-  date and time**, **note info** (dates, word count, group), archive, checklist, duplicate, save as template, export as Markdown or text, trash and version
-  history. Color, text color, font and size are in the formatting bar under the note; swipe it
+  date and time**, **note info** (dates, word count, group), **paper** (dots, lines or grid),
+  **Share…** (sends the note's text to any app through Android's share menu: messages, email,
+  another notes app), archive, checklist, duplicate, save as template, export as Markdown or
+  text, trash and version history. Color, text color, font and size are in the formatting bar under the note; swipe it
   sideways to see all the buttons.
   Once you have templates, **New from template…** sits at the top of the note list.
 - **Undo / redo:** the ↶ ↷ buttons at the start of the formatting bar undo and redo changes to

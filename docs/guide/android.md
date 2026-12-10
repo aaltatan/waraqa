@@ -24,7 +24,7 @@ colored cards, and a full-screen editor. To get it, see
 - Tap a card to open the note; **+** makes a new one.
 - In a note, tap the title to rename it. The formatting bar under the note has color, text color,
   font and size: swipe it sideways to see all the buttons.
-- **⋮** at the top of a note has group, tags, reminder, pin, lock, insert date and time, note info, archive,
+- **⋮** at the top of a note has group, tags, reminder, pin, lock, insert date and time, note info, paper, **Share…** (send the text to any app), archive,
   checklist, duplicate, save as template, export, trash and version history.
 - The phone's **back** button closes the note, the menu or the page you're on.
 - **↶ ↷** at the start of the formatting bar undo and redo.

@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { z } from "zod";
@@ -130,4 +132,16 @@ export async function exportNote(note: { title: string; content: string; content
   await writeTextFile(path, kind === "md" ? toMarkdown(note.content) : note.content_text);
 
   return true;
+}
+
+/** Export ▸ Copy as Markdown (Windows): the note, its title as a heading, on the clipboard. */
+export function copyMarkdown(note: { title: string; content: string }) {
+  return writeText((note.title ? `# ${note.title}
+
+` : "") + toMarkdown(note.content));
+}
+
+/** Share… (Android): the phone's share sheet with the note's text, so it can go to any app (src-tauri/src/share.rs). */
+export function shareNote(note: { title: string; content_text: string }) {
+  return invoke("share_text", { title: note.title, text: note.content_text });
 }

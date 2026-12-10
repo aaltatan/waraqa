@@ -10,9 +10,9 @@ import { useNoteEditor } from "../../editor/useNoteEditor";
 import { archiveNote, hideOthers, locateNote, openNote, searchWeb, trashNote } from "../../features/desktop/desktop";
 import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
-import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../../features/notes/colors";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PAPERS, paperStyle, readableTextColor } from "../../features/notes/colors";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
-import { exportNote } from "../../features/notes/markdown";
+import { copyMarkdown, exportNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
 import { RenameDialog } from "../../features/notes/RenameDialog";
@@ -37,6 +37,9 @@ type Command = MenuItem & { checked?: boolean };
 
 /** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
 const TITLE_H = 32;
+
+/** Insert symbol ▸ in the text menu; Windows' own emoji panel (Win+.) has the rest. */
+const SYMBOLS = ["✓", "✗", "•", "→", "←", "★", "♥", "⚠", "☐", "☑", "😀", "👍", "🙏", "🎉", "📌", "📅", "⏰", "💡", "🔥", "✅"];
 
 /** A minimized note's dot (logical px); must match DOT in windows.rs. */
 const DOT = 36;
@@ -94,7 +97,13 @@ function NoteView({ note }: { note: Note }) {
 
   const formatBar = useSettings((s) => s.device.formatBar);
 
+  const shadow = useSettings((s) => s.device.noteShadow);
+
+  const hoverButtons = useSettings((s) => s.device.hoverButtons);
+
   const dark = useSettings((s) => s.dark);
+
+  const palette = useSettings((s) => s.prefs.palette);
 
   const rounded = useSettings((s) => s.prefs.roundedNotes);
 
@@ -478,6 +487,15 @@ function NoteView({ note }: { note: Note }) {
           onSelect: () => void changeNote(note, { font_size: size }),
         })),
       },
+      {
+        label: t("note.paper"),
+        items: [null, ...PAPERS].map((paper) => ({
+          label: t(`paper.${paper ?? "plain"}`),
+          icon: "note",
+          checked: note.paper === paper,
+          onSelect: () => void changeNote(note, { paper }),
+        })),
+      },
     ],
     [
       {
@@ -533,6 +551,12 @@ function NoteView({ note }: { note: Note }) {
             onSelect: () => exportAs("md"),
           },
           { label: t("note.exportText"), icon: "download", shortcut: "Alt+Shift+T", onSelect: () => exportAs("txt") },
+          {
+            label: t("note.copyMarkdown"),
+            icon: "copy",
+            shortcut: "Alt+Shift+C",
+            onSelect: () => void copyMarkdown(note),
+          },
           {
             label: t("note.print"),
             icon: "print",
@@ -678,6 +702,18 @@ function NoteView({ note }: { note: Note }) {
             await format(t("edit.selectAll"), "Ctrl+A", () => chain().selectAll().run()),
             await separator(),
             await format(t("note.insertDate"), "Alt+Shift+D", () => insertDateTime(editor, lang)),
+            await Submenu.new({
+              text: t("edit.symbol"),
+              items: [
+                ...(await Promise.all(
+                  SYMBOLS.map((symbol) =>
+                    NativeMenuItem.new({ text: symbol, action: () => chain().insertContent(symbol).run() }),
+                  ),
+                )),
+                await separator(),
+                await NativeMenuItem.new({ text: t("edit.emojiPanel"), enabled: false }),
+              ],
+            }),
             ...(search ? [search] : []),
             await separator(),
             await format(t("fmt.bold"), "Ctrl+B", () => chain().toggleBold().run()),
@@ -704,7 +740,7 @@ function NoteView({ note }: { note: Note }) {
     })();
   };
 
-  const background = colorHex(note.color, dark);
+  const background = colorHex(note.color, dark, palette);
 
   const textColor = note.text_color ?? readableTextColor(background);
 
@@ -717,7 +753,7 @@ function NoteView({ note }: { note: Note }) {
 
   // Window buttons show while the mouse is over the note (or while they're switched on), so a small
   // note keeps room for its title. Their commands are also in the note menu.
-  const onHover = "hidden group-hover:flex";
+  const onHover = hoverButtons ? "hidden group-hover:flex" : "";
 
   const showFormatBar = formatBar === "always" || (formatBar === "focus" && focused);
 
@@ -781,7 +817,9 @@ function NoteView({ note }: { note: Note }) {
           // Keeps notes of the same color apart when they sit side by side.
           border: `1px solid color-mix(in srgb, ${textColor} 25%, transparent)`,
           // Lifts the note off the desktop; fainter as the note gets more transparent.
-          boxShadow: `0 2px 6px rgb(0 0 0 / ${Math.round(alpha * 0.3)}%), 0 0 1px rgb(0 0 0 / ${Math.round(alpha * 0.2)}%)`,
+          boxShadow: shadow
+            ? `0 2px 6px rgb(0 0 0 / ${Math.round(alpha * 0.3)}%), 0 0 1px rgb(0 0 0 / ${Math.round(alpha * 0.2)}%)`
+            : undefined,
         }}
       >
         <div
@@ -899,7 +937,11 @@ function NoteView({ note }: { note: Note }) {
             <EditorContent
               editor={editor}
               className={`flex-1 overflow-auto px-3 py-2 print:overflow-visible ${menuOpen ? "hidden" : ""}`}
-              style={{ fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`, fontSize: note.font_size }}
+              style={{
+                fontFamily: `"${note.font_family}", "Segoe UI", Tahoma, sans-serif`,
+                fontSize: note.font_size,
+                ...paperStyle(note.paper, textColor),
+              }}
               onContextMenu={openTextMenu}
             />
 

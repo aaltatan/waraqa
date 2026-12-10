@@ -37,6 +37,7 @@
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
 | Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage (debug builds use their own "… (dev)" entries, so dev runs never sync to the real account). Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
+| Windows APIs | `windows` crate (Windows only, the version Tauri uses): the taskbar jump list (`jumplist.rs`) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
 ## 3. Repository layout
@@ -141,7 +142,7 @@ type Envelope = {
 ```
 
 Payloads, each validated with Zod:
-- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `contentBases?` (that clock and the 9 before it, newest first; missing from older app versions), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `locked?` (read-only; left out while false, so older notes and app versions are unaffected), `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
+- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `contentBases?` (that clock and the 9 before it, newest first; missing from older app versions), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `locked?` (read-only; left out while false, so older notes and app versions are unaffected), `paper?` (`dots`/`lines`/`grid` behind the text; left out while plain), `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.

@@ -214,5 +214,14 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE note_windows ADD COLUMN minimized INTEGER NOT NULL DEFAULT 0;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 10,
+        description: "paper textures",
+        sql: "
+            -- Synced: dots, lines or grid behind a note's text; NULL is plain.
+            ALTER TABLE notes ADD COLUMN paper TEXT;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

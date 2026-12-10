@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import { createGroup, type Group } from "../../features/groups/groups";
-import { colorHex, readableTextColor } from "../../features/notes/colors";
+import { colorHex, paperStyle, readableTextColor } from "../../features/notes/colors";
 import {
   createNote,
   fromText,
@@ -670,6 +670,8 @@ function Drawer(props: {
 
   const dark = useSettings((s) => s.dark);
 
+  const palette = useSettings((s) => s.prefs.palette);
+
   const [newGroup, setNewGroup] = useState<string | null>(null);
 
   const { screen } = props;
@@ -717,7 +719,7 @@ function Drawer(props: {
             className={item(isGroup(g.id))}
             onClick={() => props.onPick({ kind: "notes", group: g.id })}
           >
-            <span style={{ color: colorHex(g.color, dark) }}>
+            <span style={{ color: colorHex(g.color, dark, palette) }}>
               <Icon name="folder" className="size-4" />
             </span>
 
@@ -837,6 +839,8 @@ function Cards({
 }) {
   const dark = useSettings((s) => s.dark);
 
+  const palette = useSettings((s) => s.prefs.palette);
+
   const t = useT();
 
   const trash = mode === "trash";
@@ -855,7 +859,7 @@ function Cards({
     <>
       <ul className="columns-2 gap-3 pb-20 sm:columns-3 lg:columns-4">
         {notes.map((note) => {
-          const background = colorHex(note.color, dark);
+          const background = colorHex(note.color, dark, palette);
 
           const isSelected = selected?.has(note.id) === true;
 
@@ -871,7 +875,11 @@ function Cards({
                 }
               }}
               className={`relative mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm select-none ${isSelected ? "ring-3 ring-gray-900" : "ring-1 ring-black/10"}`}
-              style={{ backgroundColor: background, color: note.text_color ?? readableTextColor(background) }}
+              style={{
+                backgroundColor: background,
+                color: note.text_color ?? readableTextColor(background),
+                ...paperStyle(note.paper, note.text_color ?? readableTextColor(background)),
+              }}
             >
               <button
                 type="button"
@@ -963,6 +971,8 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
 
   const dark = useSettings((s) => s.dark);
 
+  const palette = useSettings((s) => s.prefs.palette);
+
   const { editor, save } = useNoteEditor(note);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1014,7 +1024,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
     };
   }, [note.id]);
 
-  const background = colorHex(note.color, dark);
+  const background = colorHex(note.color, dark, palette);
 
   return (
     <div
@@ -1104,7 +1114,11 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
       <EditorContent
         editor={editor}
         className={`min-h-0 flex-1 overflow-auto px-4 py-3 ${menuOpen ? "hidden" : ""}`}
-        style={{ fontFamily: `"${note.font_family}", "Segoe UI", sans-serif`, fontSize: note.font_size + 2 }}
+        style={{
+          fontFamily: `"${note.font_family}", "Segoe UI", sans-serif`,
+          fontSize: note.font_size + 2,
+          ...paperStyle(note.paper, note.text_color ?? readableTextColor(background)),
+        }}
       />
 
       {editor && !menuOpen && note.locked !== 1 && (

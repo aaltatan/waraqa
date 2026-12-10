@@ -20,6 +20,8 @@ export const NoteRow = z.object({
   pinned: z.number(),
   /** 1: read-only, so it can't be changed by accident. */
   locked: z.number(),
+  /** Dots, lines or grid behind the text (see PAPERS); null is plain. */
+  paper: z.enum(["dots", "lines", "grid"]).nullable().catch(null),
   archived_at: z.number().nullable(),
   trashed_at: z.number().nullable(),
   created_at: z.number(),
@@ -43,6 +45,7 @@ const EDITABLE = [
   "group_id",
   "pinned",
   "locked",
+  "paper",
   "archived_at",
   "trashed_at",
 ] as const;
@@ -62,7 +65,7 @@ export async function getNote(id: string): Promise<Note | null> {
 }
 
 type NewNote = Pick<Note, "color" | "font_family" | "font_size" | "group_id"> &
-  Partial<Pick<Note, "title" | "content" | "content_text">>;
+  Partial<Pick<Note, "title" | "content" | "content_text" | "paper">>;
 
 /** Creates the note and marks it visible on this device's desktop. */
 export async function createNote(init: NewNote) {
@@ -71,8 +74,8 @@ export async function createNote(init: NewNote) {
   const now = Date.now();
 
   await execute(
-    `INSERT INTO notes (id, title, content, content_text, color, font_family, font_size, group_id, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+    `INSERT INTO notes (id, title, content, content_text, color, font_family, font_size, group_id, paper, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, $9, $9)`,
     [
       id,
       init.title ?? "",
@@ -83,6 +86,7 @@ export async function createNote(init: NewNote) {
       init.font_size,
       init.group_id,
       now,
+      init.paper ?? null,
     ],
   );
 

@@ -22,7 +22,8 @@ text color, bullet and numbered lists, checklist and link.
 
 **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
 (`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
-the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case) and **Clear
+**Insert symbol ▸** (✓ ✗ → ★ ☐ ☑ and common emoji; `Win+.` opens Windows' emoji panel for
+the rest), the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case) and **Clear
 formatting**.
 
 You can also type a few characters and the note formats them for you:

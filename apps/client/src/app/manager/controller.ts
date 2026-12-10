@@ -74,6 +74,12 @@ function applyLanguage() {
   const lang = useSettings.getState().prefs.language;
 
   void getCurrentWindow().setTitle(`${translate(lang, "app.name")} — ${translate(lang, "manager.title")}`);
+
+  // The taskbar jump list's tasks, in the UI language (src-tauri/src/jumplist.rs).
+  void invoke("set_jump_list", {
+    newNote: translate(lang, "hotkey.newNote"),
+    find: translate(lang, "hotkey.search"),
+  }).catch((e: unknown) => console.error("jump list", e));
 }
 
 function applyDeviceHotkeys() {
@@ -83,12 +89,23 @@ function applyDeviceHotkeys() {
     toggleAll: desktop.toggleAll,
     bringToFront: desktop.bringToFront,
     manager: actions.manager,
-    search: () => {
-      openPalette();
-
-      return showManager();
-    },
+    search: findNote,
   });
+}
+
+function findNote() {
+  openPalette();
+
+  return showManager();
+}
+
+/** A taskbar jump list task, from this start or (as a `jump` event) from a later one. */
+function runJump(action: string | null) {
+  if (action === "newNote") {
+    void desktop.newNote();
+  } else if (action === "search") {
+    void findNote();
+  }
 }
 
 const Fired = z.object({ noteId: z.string() });
@@ -113,6 +130,10 @@ export async function startDesktop() {
 
   // Typing saves often; one reschedule per burst is enough.
   const reschedule = debounce(() => void scheduleReminders(), 500);
+
+  await listen<string>("jump", (e) => runJump(e.payload));
+
+  runJump(await invoke<string | null>("take_launch"));
 
   await listen<string>(desktop.LOCATE, (e) => {
     locate(e.payload);

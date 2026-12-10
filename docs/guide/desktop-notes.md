@@ -55,6 +55,7 @@ unroll it. The **⌃** button does the same (hold the mouse over the note to see
   color. Drag the dot to move it; double-click it to open the note again.
 - **Locate in Notes Manager** (in **☰ → Window**) opens the manager at this note's card.
 - Tray menu → **Cascade** stacks all notes neatly from the top-left corner.
+- Right-click Waraqa's icon on the **taskbar** for **New note** and **Find a note**.
 
 {: .tip }
 With many notes, use [groups](notes-manager.md#groups): the desktop shows one group at a time.
@@ -75,12 +76,12 @@ works while the note is focused.
 | Pin to top of the list | `Alt+Shift+P` | Keeps the note first in the Notes Manager. |
 | Lock (read-only) | `Alt+L` | Stops accidental changes (see below). |
 | Checklist ▸ | `Alt+Shift+L` | Turns the note into a checklist and back; untick all; move ticked items down. |
-| Color ▸, Font ▸, Size ▸ | | The note's look. |
+| Color ▸, Font ▸, Size ▸, Paper ▸ | | The note's look; Paper puts dots, lines or a grid behind the text. |
 | Window ▸ | `Alt+T`, `Alt+M` | Always on top, roll up, fit height to text, minimize to a dot, hide other notes, locate in the Notes Manager. |
 | Duplicate | `Alt+D` | Makes a copy. |
 | Save as template | `Alt+Shift+S` | Use this note as a starting point for new ones. |
 | Note info | `Alt+I` | Created and edited dates, words and characters, group, last synced device. |
-| Export ▸ | `Alt+Shift+M`, `Alt+Shift+T`, `Alt+P` | Save as Markdown or text, or print. |
+| Export ▸ | `Alt+Shift+M`, `Alt+Shift+T`, `Alt+Shift+C`, `Alt+P` | Save as Markdown or text, copy as Markdown, or print. |
 | Archive | `Alt+Shift+A` | Takes the note off the desktop and out of the list, without deleting it. |
 | Move to trash | `Alt+Shift+Delete` | Moves it to the trash, where you can restore it. |
 

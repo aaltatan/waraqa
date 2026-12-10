@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from "@tiptap/react";
 import { listGroups, type Group } from "../../features/groups/groups";
 import { duplicateNote, setLocalOnly, type Note, type NotePatch } from "../../features/notes/notes";
 import { changeNote, recordNew } from "../../features/notes/undo";
-import { exportNote } from "../../features/notes/markdown";
+import { exportNote, shareNote } from "../../features/notes/markdown";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { saveAsTemplate } from "../../features/notes/templates";
 import { isMobile } from "../../lib/platform";
@@ -17,6 +17,7 @@ import { insertDateTime } from "../../editor/commands";
 import { showNoteInfo } from "../../features/notes/info";
 import { onChange } from "../../lib/events";
 import { Icon, type IconName } from "../../lib/Icon";
+import { PAPERS } from "../../features/notes/colors";
 
 type Props = {
   note: Note;
@@ -141,6 +142,20 @@ export function NoteMenu(props: Props) {
           {groups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
+            </option>
+          ))}
+        </select>
+      </Row>
+
+      <Row label={t("note.paper")} icon="note">
+        <select
+          value={note.paper ?? ""}
+          onChange={(e) => set({ paper: PAPERS.find((p) => p === e.target.value) ?? null })}
+          className={field}
+        >
+          {[null, ...PAPERS].map((paper) => (
+            <option key={paper ?? ""} value={paper ?? ""}>
+              {t(`paper.${paper ?? "plain"}`)}
             </option>
           ))}
         </select>
@@ -289,6 +304,18 @@ export function NoteMenu(props: Props) {
 
             {t("template.save")}
           </button>
+
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => void shareNote(note).catch((e: unknown) => setError(String(e)))}
+              className={action}
+            >
+              <Icon name="upload" />
+
+              {t("note.share")}
+            </button>
+          )}
 
           <button type="button" onClick={() => exportAs("md")} className={action}>
             <Icon name="download" />

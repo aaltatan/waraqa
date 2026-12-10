@@ -25,6 +25,7 @@ export const COLUMNS = {
       groupId: "group_id",
       pinned: "pinned",
       locked: "locked",
+      paper: "paper",
       archivedAt: "archived_at",
       trashedAt: "trashed_at",
       createdAt: "created_at",
@@ -73,10 +74,10 @@ export async function saveKeyring(keyring: string) {
 const BOOLEAN_FIELDS = new Set(["pinned", "locked"]);
 
 /**
- * Fields added after release are left out while false, so notes recorded before stay unchanged
- * (no re-upload of every note) and older app versions see what they always saw.
+ * Fields added after release are left out while they hold their default, so notes recorded before
+ * stay unchanged (no re-upload of every note) and older app versions see what they always saw.
  */
-const OMIT_FALSE = new Set(["locked"]);
+const OMIT_DEFAULT: Record<string, unknown> = { locked: false, paper: null };
 
 type TableType = keyof typeof COLUMNS;
 
@@ -256,7 +257,7 @@ export const sqliteStore: Store = {
         for (const [field, column] of Object.entries(map)) {
           const value = BOOLEAN_FIELDS.has(field) ? row[column] === 1 : row[column];
 
-          if (!(OMIT_FALSE.has(field) && value === false)) {
+          if (!(field in OMIT_DEFAULT && value === OMIT_DEFAULT[field])) {
             fields[field] = value;
           }
         }

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "note",
-  "description": "Note windows (Windows only): own window controls, events, sql, saving an exported note, reading clipboard text (Paste as plain text)",
+  "description": "Note windows (Windows only): own window controls, events, sql, saving an exported note, reading and writing clipboard text (Paste as plain text, Copy as Markdown)",
   "platforms": [
     "windows",
     "macOS",
@@ -25,6 +25,7 @@
     "dialog:allow-message",
     "fs:allow-write-text-file",
     "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
     "log:default"
   ]
 }

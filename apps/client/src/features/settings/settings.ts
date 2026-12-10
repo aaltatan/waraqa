@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { execute, select } from "../../db";
 import { applyDocumentLang, translate, type Key, type Vars } from "../../i18n";
 import { notifyChange } from "../../lib/events";
+import { PALETTE_SET_NAMES } from "../notes/colors";
 import { SORTS } from "../search/filter";
 import { SEARCH_METHODS } from "../search/methods";
 
@@ -31,6 +32,8 @@ export const Prefs = z.object({
   noteFontSize: z.number().catch(14),
   /** Rounded corners on desktop note windows. */
   roundedNotes: z.boolean().catch(true),
+  /** Which set of the preset note colors to use in light mode (features/notes/colors.ts). */
+  palette: z.enum(PALETTE_SET_NAMES).catch("standard"),
   // shortcut: one synced field for the whole list, so templates added on two devices at the same
   // time keep only one device's list; give templates their own entity if that starts to matter.
   templates: z.array(Template).catch([]),
@@ -58,6 +61,10 @@ export const DeviceSettings = z.object({
   /** Group shown on the desktop; null = all notes. */
   visibleGroup: z.string().nullable().catch(null),
   fadeUnfocused: z.boolean().catch(false),
+  /** A soft shadow under desktop notes (the window keeps its margin for it either way). */
+  noteShadow: z.boolean().catch(true),
+  /** Pin and roll-up show only while the mouse is over a note; false shows them always. */
+  hoverButtons: z.boolean().catch(true),
   /** When a desktop note shows its formatting bar (everything in it is also in the right-click menu). */
   formatBar: z.enum(["focus", "always", "never"]).catch("focus"),
   /** The Windows notification sound for reminders (Settings → This computer); Silent plays none. */

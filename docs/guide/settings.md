@@ -22,6 +22,9 @@ Open **Settings** at the bottom of the Notes Manager's sidebar, or from the tray
 
 - **Language:** English or العربية. In Arabic the whole app turns right to left.
 - **Theme:** same as Windows, light or dark. Note colors get darker shades in dark mode.
+- **Note colors:** Standard, Pastel (softer) or Bright (stronger) shades of the same colors, for
+  every note in light mode. It syncs to your other devices; the Android widget keeps the standard
+  shades.
 - **Rounded note corners:** untick for square notes.
 
 ![The Notes Manager in Arabic, with the sidebar on the right](../assets/screenshots/manager-arabic.jpg)
@@ -38,6 +41,9 @@ These are kept on this computer only:
   and reminders are always there.
 - **Make notes more transparent when not focused:** notes fade a little until you click them.
 - **Formatting bar under notes:** while typing in the note (the default), always, or never.
+- **Shadow under notes:** on (the default) or off.
+- **Show the pin and roll-up buttons only when the mouse is over a note:** on (the default), or
+  off to always show them.
 - **Reminder sound:** Reminder (the default), Windows default, Alarm, Ringing or Silent.
 
 ## Google Drive sync, tags, templates and backup

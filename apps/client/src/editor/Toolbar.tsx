@@ -21,6 +21,8 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
 
   const dark = useSettings((s) => s.dark);
 
+  const palette = useSettings((s) => s.prefs.palette);
+
   const [linkOpen, setLinkOpen] = useState(false);
 
   const [styleOpen, setStyleOpen] = useState(false);
@@ -137,7 +139,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
             aria-pressed={note.color === name}
             onClick={() => set({ color: name })}
             className={swatch}
-            style={{ backgroundColor: colorHex(name, dark) }}
+            style={{ backgroundColor: colorHex(name, dark, palette) }}
           />
         ))}
 
@@ -149,7 +151,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
           <input
             type="color"
             aria-label={t("note.customColor")}
-            value={colorHex(note.color)}
+            value={colorHex(note.color, false, palette)}
             onChange={(e) => set({ color: e.target.value })}
             className="absolute inset-0 cursor-pointer opacity-0"
           />
@@ -169,7 +171,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         <input
           type="color"
           aria-label={t("note.textColor")}
-          value={note.text_color ?? readableTextColor(colorHex(note.color, dark))}
+          value={note.text_color ?? readableTextColor(colorHex(note.color, dark, palette))}
           onChange={(e) => set({ text_color: e.target.value })}
           className={`cursor-pointer ${isMobile ? "h-10 w-12" : "h-5 w-7"}`}
         />
@@ -239,7 +241,7 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         onClick={() => setStyleOpen(true)}
         className={`flex shrink-0 items-center justify-center rounded hover:bg-current/15 ${SIZE}`}
       >
-        <span className={swatch} style={{ backgroundColor: colorHex(note.color, dark) }} />
+        <span className={swatch} style={{ backgroundColor: colorHex(note.color, dark, palette) }} />
       </button>
 
       <select

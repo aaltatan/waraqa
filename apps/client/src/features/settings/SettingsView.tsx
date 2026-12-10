@@ -6,7 +6,7 @@ import { BackupSection } from "../backup/BackupSection";
 import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
 import { TemplatesSection } from "../notes/TemplatePicker";
-import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES } from "../notes/colors";
+import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PALETTE_SET_NAMES } from "../notes/colors";
 import { FORMAT_BAR, HOTKEY_ACTIONS, REMINDER_SOUNDS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
@@ -68,6 +68,22 @@ export function SettingsView() {
           </select>
         </label>
 
+        <label className="flex items-center gap-3">
+          <span className="w-32">{t("settings.palette")}</span>
+
+          <select
+            value={prefs.palette}
+            onChange={(e) => void savePrefs({ palette: e.target.value as Prefs["palette"] })}
+            className={field}
+          >
+            {PALETTE_SET_NAMES.map((p) => (
+              <option key={p} value={p}>
+                {t(`settings.palette.${p}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {!isMobile && (
           <label className="flex items-center gap-2">
             <input
@@ -97,7 +113,7 @@ export function SettingsView() {
                 aria-pressed={prefs.noteColor === name}
                 onClick={() => void savePrefs({ noteColor: name })}
                 className="size-6 rounded-full border border-black/20 aria-pressed:ring-2 aria-pressed:ring-gray-700"
-                style={{ backgroundColor: colorHex(name, dark) }}
+                style={{ backgroundColor: colorHex(name, dark, prefs.palette) }}
               />
             ))}
           </div>
@@ -153,6 +169,26 @@ export function SettingsView() {
             />
 
             {t("settings.fade")}
+          </label>
+
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={device.noteShadow}
+              onChange={(e) => void saveDevice({ noteShadow: e.target.checked })}
+            />
+
+            {t("settings.noteShadow")}
+          </label>
+
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={device.hoverButtons}
+              onChange={(e) => void saveDevice({ hoverButtons: e.target.checked })}
+            />
+
+            {t("settings.hoverButtons")}
           </label>
 
           <label className="flex items-center gap-3">

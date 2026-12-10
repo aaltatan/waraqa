@@ -30,8 +30,37 @@ export function isPaletteName(color: string): color is PaletteName {
   return Object.hasOwn(PALETTE, color);
 }
 
-export function colorHex(color: string, dark = false): string {
-  return isPaletteName(color) ? (dark ? DARK_PALETTE : PALETTE)[color] : color;
+/** Other sets of the same colors (Settings → Palette). Dark mode keeps DARK_PALETTE whichever is chosen. */
+const PALETTE_SETS: Record<PaletteSet, Record<PaletteName, string>> = {
+  standard: PALETTE,
+  pastel: {
+    yellow: "#fff8cc",
+    green: "#e3f7dc",
+    blue: "#e1effe",
+    pink: "#ffe6ef",
+    purple: "#efe7ff",
+    orange: "#ffe9cc",
+    gray: "#eeeeee",
+    white: "#ffffff",
+  },
+  bright: {
+    yellow: "#ffe066",
+    green: "#9be38a",
+    blue: "#94c9ff",
+    pink: "#ff9ec4",
+    purple: "#c4a6ff",
+    orange: "#ffb35c",
+    gray: "#c8c8c8",
+    white: "#ffffff",
+  },
+};
+
+export const PALETTE_SET_NAMES = ["standard", "pastel", "bright"] as const;
+
+export type PaletteSet = (typeof PALETTE_SET_NAMES)[number];
+
+export function colorHex(color: string, dark = false, palette: PaletteSet = "standard"): string {
+  return isPaletteName(color) ? (dark ? DARK_PALETTE : PALETTE_SETS[palette])[color] : color;
 }
 
 const DARK = "#1f1f1f";
@@ -73,3 +102,30 @@ export const FONTS = [
 ];
 
 export const FONT_SIZES = [11, 12, 13, 14, 16, 18, 20, 24, 28];
+
+/** Patterns behind a note's text; a note stores the name, or null for plain paper. */
+export const PAPERS = ["dots", "lines", "grid"] as const;
+
+export type Paper = (typeof PAPERS)[number];
+
+/**
+ * CSS for a paper pattern, drawn in a faint shade of the text color. Sizes are in em, so lines
+ * follow the note's font size; "local" makes the pattern scroll with the text.
+ */
+export function paperStyle(paper: Paper | null, textColor: string) {
+  if (!paper) {
+    return {};
+  }
+
+  const ink = `color-mix(in srgb, ${textColor} 18%, transparent)`;
+
+  const line = (to: string) => `linear-gradient(to ${to}, transparent calc(100% - 1px), ${ink} calc(100% - 1px))`;
+
+  const patterns = {
+    dots: { backgroundImage: `radial-gradient(circle, ${ink} 1px, transparent 1.5px)`, backgroundSize: "1.2em 1.2em" },
+    lines: { backgroundImage: line("bottom"), backgroundSize: "100% 1.5em" },
+    grid: { backgroundImage: `${line("bottom")}, ${line("right")}`, backgroundSize: "1.2em 1.2em" },
+  };
+
+  return { ...patterns[paper], backgroundAttachment: "local" };
+}

@@ -138,3 +138,73 @@ mod tests {
         assert_eq!(json, r#"{"kind":"open","id":"abc"}"#);
     }
 }
+
+/// Opens Android's share sheet with a note's text (note menu → Share…), so it can go to any app.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn share_text(webview: tauri::Webview, title: String, text: String) -> Result<(), String> {
+    webview
+        .with_webview(move |platform| {
+            platform.jni_handle().exec(move |env, activity, _| {
+                if let Err(e) = send_intent(env, activity, &title, &text) {
+                    log::error!("share failed: {e}");
+                }
+            });
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// `startActivity(Intent.createChooser(Intent(ACTION_SEND) with the text, null))`.
+#[cfg(target_os = "android")]
+fn send_intent(
+    env: &mut jni::JNIEnv,
+    activity: &jni::objects::JObject,
+    title: &str,
+    text: &str,
+) -> jni::errors::Result<()> {
+    use jni::objects::{JObject, JValue};
+
+    let action = env.new_string("android.intent.action.SEND")?;
+
+    let intent = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::Object(&action)])?;
+
+    let mime = env.new_string("text/plain")?;
+
+    env.call_method(
+        &intent,
+        "setType",
+        "(Ljava/lang/String;)Landroid/content/Intent;",
+        &[JValue::Object(&mime)],
+    )?;
+
+    for (key, value) in [("android.intent.extra.SUBJECT", title), ("android.intent.extra.TEXT", text)] {
+        let key = env.new_string(key)?;
+
+        let value = env.new_string(value)?;
+
+        env.call_method(
+            &intent,
+            "putExtra",
+            "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&key), JValue::Object(&value)],
+        )?;
+    }
+
+    let chooser = env
+        .call_static_method(
+            "android/content/Intent",
+            "createChooser",
+            "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+            &[JValue::Object(&intent), JValue::Object(&JObject::null())],
+        )?
+        .l()?;
+
+    env.call_method(
+        activity,
+        "startActivity",
+        "(Landroid/content/Intent;)V",
+        &[JValue::Object(&chooser)],
+    )?;
+
+    Ok(())
+}

@@ -24,7 +24,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
   case, formatting).
 - Notes Manager as cards or a compact list; select several notes to move, archive or merge them
   into one; "locate in manager" from any note.
-- Tray icon (double-click it for a new note) and global hotkeys: new note `Ctrl+Alt+N`, show/hide all `Ctrl+Alt+S`, bring to front
+- A taskbar jump list (New note, Find a note), a tray icon (double-click it for a new note) and global hotkeys: new note `Ctrl+Alt+N`, show/hide all `Ctrl+Alt+S`, bring to front
   `Ctrl+Alt+F`, Notes Manager `Ctrl+Alt+M` (all changeable).
 - Starts with Windows if you want, and only ever runs once.
 
@@ -46,6 +46,9 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Groups (show one group on the desktop at a time), tags, pin, archive, trash.
 - Lock a note so it can't be changed by accident (on every device), and note info (dates, word
   count, group).
+- Paper patterns behind the text (dots, lines, grid), a choice of color palettes (standard,
+  pastel, bright), and a symbols menu.
+- Copy a note as Markdown on Windows; share its text to any app on Android.
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
   filters for tag, color and reminders, and several sort orders.
 - Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows. Done on one device clears it on the others.

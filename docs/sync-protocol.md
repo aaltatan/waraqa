@@ -150,7 +150,7 @@ number goes past them, so it never reuses a number other devices have already re
 Merging is a pure function in `sync/merge.ts`. It must give **the same result on every device,
 in any order** changes arrive, applied once or many times.
 
-- **Scalar fields** (title, color, font, group, pinned, locked, archivedAt, trashedAt, reminder fields…):
+- **Scalar fields** (title, color, font, group, pinned, locked, paper, archivedAt, trashedAt, reminder fields…):
   each has a clock in `payload.clocks[field]`; the higher HLC wins.
 - **Sets** (a note's tags): stored as one field per tag, `"tag:<tagId>": true`, each with its
   own clock `clocks["tag:<tagId>"]`. Removing a tag drops the field but keeps (bumps) its clock,
