@@ -10,7 +10,7 @@ import { pollChanged, startSync, stop, syncNow, useSyncStatus } from "./sync";
 const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
 const primary =
-  "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+  "inline-flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-on-accent hover:bg-accent/85 disabled:opacity-60";
 
 /** True once `on` has stayed true for `ms`. */
 function useAfter(on: boolean, ms: number) {

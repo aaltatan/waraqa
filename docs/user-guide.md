@@ -214,7 +214,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   in Settings → Templates. Templates sync to your other devices.
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
   dark), **note colors** (Standard, Pastel for softer colors, or Bright for stronger ones; in light
-  mode, for every note), rounded or square note corners, defaults for new notes, start with
+  mode, for every note), **accent color** (main buttons and the ring around selected notes:
+  black and white, or a color), rounded or square note corners, defaults for new notes, start with
   Windows, fade unfocused notes, **shadow under notes**, whether the pin and roll-up buttons show
   only when the mouse is over a note, whether the note title always shows (or only under the
   mouse), when the formatting bar shows, Google Drive sync and the

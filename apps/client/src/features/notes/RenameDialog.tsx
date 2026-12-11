@@ -51,7 +51,7 @@ export function RenameDialog({ note, onClose }: { note: Note; onClose: () => voi
 
           <button
             type="submit"
-            className="rounded bg-gray-900 px-3 py-1 text-sm font-medium text-white hover:bg-gray-700"
+            className="rounded bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:bg-accent/85"
           >
             {t("note.renameSave")}
           </button>

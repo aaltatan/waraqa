@@ -527,7 +527,7 @@ export default function MobileApp() {
           aria-label={t("manager.newNote")}
           onClick={() => void addNote()}
           style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
-          className="fixed end-5 flex size-14 items-center justify-center rounded-full bg-gray-900 text-white shadow-lg active:bg-gray-700"
+          className="fixed end-5 flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg active:bg-accent/85"
         >
           <Icon name="plus" className="size-6" />
         </button>
@@ -628,7 +628,7 @@ function NotificationPrompt() {
 
               <button
                 type="button"
-                className="rounded bg-gray-900 px-3 py-2 text-white active:bg-gray-700"
+                className="rounded bg-accent px-3 py-2 text-on-accent active:bg-accent/85"
                 onClick={() =>
                   void requestPermission().then((answer) => {
                     if (answer === "granted") {
@@ -645,7 +645,7 @@ function NotificationPrompt() {
           ) : (
             <button
               type="button"
-              className="rounded bg-gray-900 px-3 py-2 text-white active:bg-gray-700"
+              className="rounded bg-accent px-3 py-2 text-on-accent active:bg-accent/85"
               onClick={close}
             >
               {t("notify.close")}
@@ -874,7 +874,7 @@ function Cards({
                   onSelect(note.id);
                 }
               }}
-              className={`relative mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm select-none ${isSelected ? "ring-3 ring-gray-900" : "ring-1 ring-black/10"}`}
+              className={`relative mb-3 break-inside-avoid overflow-hidden rounded-xl shadow-sm select-none ${isSelected ? "ring-3 ring-accent" : "ring-1 ring-black/10"}`}
               style={{
                 backgroundColor: background,
                 color: note.text_color ?? readableTextColor(background),
@@ -915,7 +915,7 @@ function Cards({
 
               {selected ? (
                 isSelected && (
-                  <span className="pointer-events-none absolute end-2 top-2 flex size-7 items-center justify-center rounded-full bg-gray-900 text-white">
+                  <span className="pointer-events-none absolute end-2 top-2 flex size-7 items-center justify-center rounded-full bg-accent text-on-accent">
                     <Icon name="check" className="size-4" />
                   </span>
                 )

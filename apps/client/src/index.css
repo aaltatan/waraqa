@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* The app accent (Settings → Accent color): primary buttons and selection rings. The default is
+   the gray scale, so it follows dark mode; a chosen accent (settings.ts applyAccent) sets both. */
+@theme {
+  --color-accent: var(--color-gray-900);
+  --color-on-accent: var(--color-white);
+}
+
 html,
 body,
 #root {

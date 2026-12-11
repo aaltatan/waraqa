@@ -54,7 +54,7 @@ export function FilterBar(props: {
         >
           <Icon name="filter" className="size-5" />
 
-          {narrowed && <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-gray-900" />}
+          {narrowed && <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-accent" />}
         </button>
       )}
 

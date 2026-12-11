@@ -29,7 +29,7 @@ const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gr
 /** Drag-and-drop type for a note card being dragged onto a group. */
 const NOTE_DRAG = "application/x-waraqa-note";
 
-const primary = "inline-flex items-center gap-1.5 rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700";
+const primary = "inline-flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-on-accent hover:bg-accent/85";
 
 export default function Manager() {
   const t = useT();
@@ -176,7 +176,7 @@ export default function Manager() {
     },
   });
 
-  const dropRing = (groupId: string | null) => (dropTarget === (groupId ?? "") ? "ring-2 ring-gray-900" : "");
+  const dropRing = (groupId: string | null) => (dropTarget === (groupId ?? "") ? "ring-2 ring-accent" : "");
 
   // Like Simple Sticky Notes: picking a group also puts that group on the desktop.
   // All notes only filters the list; the tray's Show group ▸ All notes widens the desktop.
@@ -663,7 +663,7 @@ function NoteGrid({
                 e.dataTransfer.effectAllowed = "move";
               }}
               // select-none: Shift+click would otherwise highlight the cards' text.
-              className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-gray-900" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
+              className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-accent" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
               style={{
                 backgroundColor: background,
                 color: note.text_color ?? readableTextColor(background),

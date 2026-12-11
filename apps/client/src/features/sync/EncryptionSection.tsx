@@ -9,7 +9,7 @@ const MIN_LENGTH = 8;
 
 const field = "w-full max-w-xs rounded border border-gray-300 bg-white px-2 py-1";
 
-const primary = "rounded bg-gray-900 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-60";
+const primary = "rounded bg-accent px-3 py-1.5 text-on-accent hover:bg-accent/85 disabled:opacity-60";
 
 /** Under Google Drive sync: turn end-to-end encryption on, or unlock it on another device. */
 export function EncryptionSection() {

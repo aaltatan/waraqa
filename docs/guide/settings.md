@@ -25,6 +25,9 @@ Open **Settings** at the bottom of the Notes Manager's sidebar, or from the tray
 - **Note colors:** Standard, Pastel (softer) or Bright (stronger) shades of the same colors, for
   every note in light mode. It syncs to your other devices; the Android widget keeps the standard
   shades.
+- **Accent color:** the color of the app's main buttons (Save, Sign in, the phone's **+**) and of
+  the ring around selected notes. Black and white (the default), blue, teal, green, purple, pink
+  or orange. It syncs to your other devices.
 - **Rounded note corners:** untick for square notes.
 
 ![The Notes Manager in Arabic, with the sidebar on the right](../assets/screenshots/manager-arabic.jpg)

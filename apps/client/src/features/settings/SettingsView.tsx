@@ -8,7 +8,7 @@ import { SyncSection } from "../sync/SyncSection";
 import { TagsSection } from "../tags/TagsSection";
 import { TemplatesSection } from "../notes/TemplatePicker";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PALETTE_SET_NAMES } from "../notes/colors";
-import { FORMAT_BAR, HOTKEY_ACTIONS, REMINDER_SOUNDS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
+import { ACCENT_NAMES, FORMAT_BAR, HOTKEY_ACTIONS, REMINDER_SOUNDS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
 
@@ -92,6 +92,24 @@ export function SettingsView() {
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="flex items-center gap-3">
+          <span className="w-32">{t("settings.accent")}</span>
+
+          <select
+            value={prefs.accent}
+            onChange={(e) => void savePrefs({ accent: e.target.value as Prefs["accent"] })}
+            className={field}
+          >
+            {ACCENT_NAMES.map((a) => (
+              <option key={a} value={a}>
+                {t(`settings.accent.${a}`)}
+              </option>
+            ))}
+          </select>
+
+          <span className="size-4 rounded-full bg-accent" aria-hidden />
         </label>
 
         {!isMobile && (

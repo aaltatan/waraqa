@@ -8,6 +8,19 @@ import { PALETTE_SET_NAMES } from "../notes/colors";
 import { SORTS } from "../search/filter";
 import { SEARCH_METHODS } from "../search/methods";
 
+/** App accent colors (Settings → Accent color); gray is the default black/white look. Each is dark enough for white text in light and dark mode. */
+export const ACCENTS = {
+  gray: null,
+  blue: "#2563eb",
+  teal: "#0d9488",
+  green: "#16a34a",
+  purple: "#7c3aed",
+  pink: "#db2777",
+  orange: "#ea580c",
+} as const;
+
+export const ACCENT_NAMES = Object.keys(ACCENTS) as (keyof typeof ACCENTS)[];
+
 // `.catch` gives every field a default, so a missing or damaged row still parses.
 
 /** A note to start new notes from (Note menu → Save as template). */
@@ -34,6 +47,8 @@ export const Prefs = z.object({
   roundedNotes: z.boolean().catch(true),
   /** Which set of the preset note colors to use in light mode (features/notes/colors.ts). */
   palette: z.enum(PALETTE_SET_NAMES).catch("standard"),
+  /** The app's accent color: primary buttons and selection rings (index.css). */
+  accent: z.enum(ACCENT_NAMES as [keyof typeof ACCENTS, ...(keyof typeof ACCENTS)[]]).catch("gray"),
   // shortcut: one synced field for the whole list, so templates added on two devices at the same
   // time keep only one device's list; give templates their own entity if that starts to matter.
   templates: z.array(Template).catch([]),
@@ -131,6 +146,25 @@ function applyTheme(theme: Prefs["theme"]) {
   useSettings.setState({ dark });
 }
 
+/** Overrides index.css's --color-accent; gray removes it, back to the gray scale. */
+function applyAccent(accent: Prefs["accent"]) {
+  const style = document.documentElement.style;
+
+  const hex = ACCENTS[accent];
+
+  if (hex) {
+    style.setProperty("--color-accent", hex);
+
+    style.setProperty("--color-on-accent", "#ffffff");
+
+    return;
+  }
+
+  style.removeProperty("--color-accent");
+
+  style.removeProperty("--color-on-accent");
+}
+
 const Row = z.object({ value: z.string() });
 
 async function readJson(table: "settings" | "device_settings"): Promise<unknown> {
@@ -159,6 +193,8 @@ export async function loadSettings() {
 
   applyTheme(prefs.theme);
 
+  applyAccent(prefs.accent);
+
   useSettings.setState({ prefs, device, loaded: true });
 }
 
@@ -172,6 +208,8 @@ export async function savePrefs(patch: Partial<Prefs>) {
   applyDocumentLang(prefs.language);
 
   applyTheme(prefs.theme);
+
+  applyAccent(prefs.accent);
 
   await notifyChange({ type: "settings" });
 }
