@@ -25,7 +25,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Notes Manager as cards or a compact list; select several notes to move, archive or merge them
   into one; "locate in manager" from any note.
 - A taskbar jump list (New note, Find a note), a tray icon (double-click it for a new note) and global hotkeys: new note `Ctrl+Alt+N`, show/hide all `Ctrl+Alt+S`, bring to front
-  `Ctrl+Alt+F`, Notes Manager `Ctrl+Alt+M` (all changeable).
+  `Ctrl+Alt+F`, next note `Ctrl+Alt+G`, Notes Manager `Ctrl+Alt+M` (all changeable).
 - Starts with Windows if you want, and only ever runs once.
 
 **On Android**

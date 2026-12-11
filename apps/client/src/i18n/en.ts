@@ -261,6 +261,7 @@ export const en = {
   "hotkey.newNote": "New note",
   "hotkey.toggleAll": "Show / hide all notes",
   "hotkey.bringToFront": "Bring all notes to front",
+  "hotkey.nextNote": "Go to the next note",
   "hotkey.manager": "Open Notes Manager",
   "hotkey.search": "Find a note",
   "hotkey.quickCapture": "New note from clipboard",

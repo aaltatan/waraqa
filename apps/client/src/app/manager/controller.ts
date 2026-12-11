@@ -88,6 +88,7 @@ function applyDeviceHotkeys() {
     quickCapture: desktop.captureClipboard,
     toggleAll: desktop.toggleAll,
     bringToFront: desktop.bringToFront,
+    nextNote: desktop.focusNextNote,
     manager: actions.manager,
     search: findNote,
   });

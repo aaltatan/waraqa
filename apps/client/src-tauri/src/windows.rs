@@ -197,6 +197,30 @@ pub fn bring_notes_to_front(app: AppHandle) {
     }
 }
 
+/// The "next note" hotkey: focuses the visible note after the focused one (creation order, wrapping
+/// around), or the first one when no note has focus.
+#[tauri::command]
+pub fn focus_next_note(app: AppHandle) {
+    let visible: Vec<_> = note_windows(&app)
+        .into_iter()
+        .filter(|w| w.is_visible().unwrap_or(false))
+        .collect();
+
+    let focused = visible.iter().position(|w| w.is_focused().unwrap_or(false));
+
+    if let Some(window) = next_index(visible.len(), focused).map(|i| &visible[i]) {
+        let _ = window.set_focus();
+    }
+}
+
+fn next_index(count: usize, focused: Option<usize>) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+
+    Some(focused.map_or(0, |i| (i + 1) % count))
+}
+
 /// Stacks every note window diagonally from the primary monitor's top-left corner.
 #[tauri::command]
 pub fn cascade_notes(app: AppHandle) {
@@ -264,7 +288,18 @@ fn clamp(x: i32, y: i32, width: u32, monitors: &[Rect], primary: Option<Rect>) -
 
 #[cfg(test)]
 mod tests {
-    use super::clamp;
+    use super::{clamp, next_index};
+
+    #[test]
+    fn next_note_wraps_and_starts_at_the_first() {
+        assert_eq!(next_index(0, None), None);
+
+        assert_eq!(next_index(3, None), Some(0));
+
+        assert_eq!(next_index(3, Some(1)), Some(2));
+
+        assert_eq!(next_index(3, Some(2)), Some(0));
+    }
 
     const PRIMARY: (i32, i32, u32, u32) = (0, 0, 1920, 1080);
 

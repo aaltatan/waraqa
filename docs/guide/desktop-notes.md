@@ -50,6 +50,8 @@ unroll it. The **⌃** button does the same (hold the mouse over the note to see
 - `Ctrl+Alt+S` hides every note while you're working in one, and otherwise brings them all back
   to the front.
 - `Ctrl+Alt+F` brings all notes in front of other windows.
+- `Ctrl+Alt+G` moves to the next note on the desktop (press it again for the one after), so you can
+  go through your notes without the mouse.
 - **Hide other notes** (`Alt+F3`) leaves only this note on the desktop.
 - **Minimize to a dot** (`Alt+M`, in **☰ → Window**) shrinks the note to a small round dot of its
   color. Drag the dot to move it; double-click it to open the note again.

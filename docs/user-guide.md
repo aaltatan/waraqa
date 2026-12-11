@@ -142,6 +142,9 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   in one, and otherwise brings them all to the front (also when they're covered by another app). If no notes are on the desktop, it puts all the notes of the
   group shown on the desktop there (every note, if that's **All notes**). With hundreds
   of notes that's hundreds of windows, so working one group at a time is lighter.
+- **Next note:** `Ctrl+Alt+G` puts the keyboard in the next note on the desktop (in the order the
+  notes were made, back to the first after the last). When no note has focus it starts with the
+  first one. Hidden notes are skipped.
 - **Trash and deleting:** **Move to trash** (right-click a card, or the note menu) is always safe: the note waits in **Trash**, where the ↺ icon restores it. Anything that can't be
   undone (**Delete forever**, **Empty trash**, deleting a group, tag or template, signing out)
   first opens a box that says exactly what will happen; nothing is deleted until you press its

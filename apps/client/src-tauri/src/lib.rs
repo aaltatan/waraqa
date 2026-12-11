@@ -91,6 +91,8 @@ pub fn run() {
             #[cfg(desktop)]
             windows::bring_notes_to_front,
             #[cfg(desktop)]
+            windows::focus_next_note,
+            #[cfg(desktop)]
             windows::cascade_notes,
             auth::auth_sign_in,
             auth::auth_token,

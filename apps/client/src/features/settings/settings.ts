@@ -45,6 +45,7 @@ const Hotkeys = z.object({
   newNote: z.string().catch("Ctrl+Alt+N"),
   toggleAll: z.string().catch("Ctrl+Alt+S"),
   bringToFront: z.string().catch("Ctrl+Alt+F"),
+  nextNote: z.string().catch("Ctrl+Alt+G"),
   manager: z.string().catch("Ctrl+Alt+M"),
   search: z.string().catch("Ctrl+Alt+K"),
   quickCapture: z.string().catch("Ctrl+Alt+V"),

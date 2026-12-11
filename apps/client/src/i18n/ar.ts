@@ -262,6 +262,7 @@ export const ar: Record<keyof typeof en, string> = {
   "hotkey.newNote": "ملاحظة جديدة",
   "hotkey.toggleAll": "إظهار / إخفاء كل الملاحظات",
   "hotkey.bringToFront": "إحضار كل الملاحظات إلى المقدمة",
+  "hotkey.nextNote": "الانتقال إلى الملاحظة التالية",
   "hotkey.manager": "فتح مدير الملاحظات",
   "hotkey.search": "البحث عن ملاحظة",
   "hotkey.quickCapture": "ملاحظة جديدة من الحافظة",

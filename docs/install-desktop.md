@@ -58,7 +58,7 @@ The `.exe` is a single file. Copy it to any other Windows PC to install there to
 
 - Turn on **Start with Windows** in Settings if you want your notes back after every restart.
 - Default hotkeys: `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring all
-  to front, `Ctrl+Alt+M` Notes Manager. All can be changed in Settings.
+  to front, `Ctrl+Alt+G` next note, `Ctrl+Alt+M` Notes Manager. All can be changed in Settings.
 - To sync: Settings → Google Drive sync → **Sign in with Google**. The installer only signs in if
   the app was registered and its client IDs put in `apps/client/src-tauri/.env` before building
   ([google-drive-setup.md](google-drive-setup.md)).

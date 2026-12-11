@@ -63,6 +63,7 @@ These keys work from anywhere in Windows, even when Waraqa isn't in front.
 | `Ctrl+Alt+N` | New note |
 | `Ctrl+Alt+S` | Show / hide all notes |
 | `Ctrl+Alt+F` | Bring all notes to front |
+| `Ctrl+Alt+G` | Go to the next note |
 | `Ctrl+Alt+M` | Open the Notes Manager |
 | `Ctrl+Alt+K` | Find a note |
 | `Ctrl+Alt+V` | New note from the clipboard |

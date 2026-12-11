@@ -122,6 +122,11 @@ export function bringToFront() {
   return invoke("bring_notes_to_front");
 }
 
+/** Focuses the next note on the desktop, so you can go through them from the keyboard. */
+export function focusNextNote() {
+  return invoke("focus_next_note");
+}
+
 export function cascade() {
   return invoke("cascade_notes");
 }
