@@ -3,6 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
 import { EditorContent, type JSONContent } from "@tiptap/react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
+import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "../../editor/blockStyle";
 import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { Toolbar } from "../../editor/Toolbar";
@@ -668,6 +669,8 @@ function NoteView({ note }: { note: Note }) {
 
     const selected = editor.state.doc.textBetween(from, to, " ").trim();
 
+    const style = blockStyleAt(editor.state);
+
     const run = (command: () => unknown) => () => void command();
 
     const format = (label: string, accelerator: string | undefined, command: () => unknown) =>
@@ -733,6 +736,30 @@ function NoteView({ note }: { note: Note }) {
                   }),
                 ]
               : []),
+            await Submenu.new({
+              text: t("fmt.align"),
+              items: await Promise.all(
+                ALIGNS.map((a) =>
+                  CheckMenuItem.new({
+                    text: t(`fmt.align.${a}`),
+                    checked: style.textAlign === a,
+                    action: () => chain().command(({ tr }) => applyBlockStyle(tr, { textAlign: a })).run(),
+                  }),
+                ),
+              ),
+            }),
+            await Submenu.new({
+              text: t("fmt.lineHeight"),
+              items: await Promise.all(
+                LINE_HEIGHTS.map((h) =>
+                  CheckMenuItem.new({
+                    text: h === DEFAULT_LINE_HEIGHT ? t("fmt.lineHeight.default", { value: h }) : h,
+                    checked: style.lineHeight === h,
+                    action: () => chain().command(({ tr }) => applyBlockStyle(tr, { lineHeight: h })).run(),
+                  }),
+                ),
+              ),
+            }),
             await format(t("fmt.clear"), undefined, () => chain().unsetAllMarks().run()),
           ];
 

@@ -18,13 +18,18 @@ Formatting, checklists, Arabic and English, code and tables.
 
 Select some text and use the **formatting bar** at the bottom of the note, or the usual keys:
 `Ctrl+B` bold, `Ctrl+I` italic, `Ctrl+U` underline. The bar also has strike, heading, highlight,
-text color, bullet and numbered lists, checklist and link.
+text color, alignment (each click moves to the next: start, center, end, justify), bullet and
+numbered lists, checklist and link. On Android it also has line spacing.
 
 **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
 (`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
 **Insert symbol ▸** (✓ ✗ → ★ ☐ ☑ and common emoji; `Win+.` opens Windows' emoji panel for
-the rest), the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case) and **Clear
-formatting**.
+the rest), the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case),
+**Alignment ▸**, **Line spacing ▸** (1, 1.15, 1.5 or 2) and **Clear formatting**.
+
+{: .tip }
+Alignment follows the paragraph's language: "start" is the right side for Arabic and the left side
+for English, so mixed notes line up the way you'd expect.
 
 You can also type a few characters and the note formats them for you:
 

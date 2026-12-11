@@ -7,6 +7,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { Extension } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
+import { BlockStyleAttrs } from "./blockStyle";
 import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
 import { ListDirection } from "./listDirection";
@@ -35,6 +36,7 @@ export function noteExtensions(placeholder: () => string) {
     FindHighlight,
     ListDirection,
     NestedChecks,
+    BlockStyleAttrs,
   ];
 }
 

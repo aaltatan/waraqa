@@ -73,8 +73,16 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **Search the web** for the selected words (opens your browser), **Insert symbol ▸** (✓ ✗ → ★ ♥ ⚠ ☐ ☑
   and common emoji; Windows' own emoji panel, `Win+.`, has the rest), and Bold, Italic, Underline,
   Strike, Highlight, **Change case ▸** (UPPERCASE, lowercase or Title Case, for the selected text;
-  formatting stays) and **Clear formatting**. In a locked note it only has Copy, Select all and
-  Search.
+  formatting stays), **Alignment ▸**, **Line spacing ▸** and **Clear formatting**. In a locked note
+  it only has Copy, Select all and Search.
+- **Alignment and line spacing** work per paragraph (or on every paragraph you select).
+  Alignment is *start*, *center*, *end* or *justify*: start means the side the paragraph's
+  language starts on, so an Arabic paragraph aligned to start sits on the right and an English one
+  on the left. Line spacing is 1, 1.15, 1.5 (the default) or 2. On Windows they're in the
+  right-click text menu; the formatting bar's alignment button (on both Windows and Android) steps
+  through the four alignments, and on Android the bar also has a line-spacing box. Both sync with
+  the note. An older copy of Waraqa shows such paragraphs with the default look, and drops the
+  setting if you edit that paragraph there.
 - **Editing keys like VS Code** (inside a note): `Alt+↑`/`Alt+↓` move the line, `Shift+Alt+↑`/`Shift+Alt+↓`
   duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
   a new line below / above, `Ctrl+]` / `Ctrl+[` indent / outdent. `Ctrl+D` selects the word at the

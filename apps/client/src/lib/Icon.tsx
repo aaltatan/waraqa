@@ -52,12 +52,16 @@ const PATHS = {
   listOrdered: "M10 6h11M10 12h11M10 18h11M4 4h1v5M4 9h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1",
   undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   redo: "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
+  alignStart: "M3 6h18M3 12h12M3 18h16",
+  alignCenter: "M3 6h18M6 12h12M4 18h16",
+  alignEnd: "M3 6h18M9 12h12M5 18h16",
+  alignJustify: "M3 6h18M3 12h18M3 18h18",
 };
 
 export type IconName = keyof typeof PATHS;
 
 /** Icons that point a direction, mirrored in right-to-left layouts. */
-const DIRECTIONAL = new Set<IconName>(["back", "logIn", "logOut", "undo", "redo"]);
+const DIRECTIONAL = new Set<IconName>(["back", "logIn", "logOut", "undo", "redo", "alignStart", "alignEnd"]);
 
 /** Small stroke icon; decorative, so the surrounding button carries the label. */
 export function Icon({ name, className = "size-3.5" }: { name: IconName; className?: string }) {

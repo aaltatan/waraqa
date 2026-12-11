@@ -5,7 +5,8 @@ import type { Note, NotePatch } from "../features/notes/notes";
 import { changeNote } from "../features/notes/undo";
 import { useSettings, useT } from "../features/settings/settings";
 import type { Key } from "../i18n";
-import { Icon } from "../lib/Icon";
+import { Icon, type IconName } from "../lib/Icon";
+import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "./blockStyle";
 import { isMobile } from "../lib/platform";
 
 const HIGHLIGHT = "#fcd34d";
@@ -47,8 +48,14 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? "#000000",
+      ...blockStyleAt(e.state),
     }),
   });
+
+  // One button cycles start → center → end → justify, showing the current alignment.
+  const nextAlign = ALIGNS[(ALIGNS.indexOf(active.textAlign) + 1) % ALIGNS.length];
+
+  const alignIcon = `align${active.textAlign[0].toUpperCase()}${active.textAlign.slice(1)}` as IconName;
 
   const chain = () => editor.chain().focus();
 
@@ -218,6 +225,12 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
         />
       </label>
 
+      {button(<Icon name={alignIcon} className={iconSize} />, `fmt.align.${nextAlign}`, false, () =>
+        chain()
+          .command(({ tr }) => applyBlockStyle(tr, { textAlign: nextAlign }))
+          .run(),
+      )}
+
       {button(<Icon name="list" className={iconSize} />, "fmt.bulletList", active.bulletList, () =>
         chain().toggleBulletList().run(),
       )}
@@ -271,6 +284,27 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
           </option>
         ))}
       </select>
+
+      {/* Windows has this in the right-click text menu; a phone has no such menu. */}
+      {isMobile && (
+        <select
+          title={t("fmt.lineHeight")}
+          aria-label={t("fmt.lineHeight")}
+          value={active.lineHeight}
+          onChange={(e) =>
+            chain()
+              .command(({ tr }) => applyBlockStyle(tr, { lineHeight: e.target.value }))
+              .run()
+          }
+          className={select}
+        >
+          {LINE_HEIGHTS.map((h) => (
+            <option key={h} value={h}>
+              {h === DEFAULT_LINE_HEIGHT ? t("fmt.lineHeight.default", { value: h }) : h}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 }
