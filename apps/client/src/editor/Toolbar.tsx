@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../features/notes/colors";
 import type { Note, NotePatch } from "../features/notes/notes";
@@ -17,7 +17,16 @@ const SIZE = isMobile ? "h-10 min-w-10 text-base" : "h-6 min-w-5 text-xs";
 const ROW = isMobile ? "flex-nowrap overflow-x-auto" : "flex-wrap";
 
 /** Compact formatting bar shown at the bottom of a focused note, with the note's color and font. */
-export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
+export function Toolbar({
+  editor,
+  note,
+  onPreview,
+}: {
+  editor: Editor;
+  note: Note;
+  /** Hovering a color swatch shows that color on the note (null: back to the note's own). */
+  onPreview?: (color: string | null) => void;
+}) {
   const t = useT();
 
   const dark = useSettings((s) => s.dark);
@@ -27,6 +36,15 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
   const [linkOpen, setLinkOpen] = useState(false);
 
   const [styleOpen, setStyleOpen] = useState(false);
+
+  // The color row can close (or the bar hide) under the mouse, with no mouseleave to end the preview.
+  useEffect(() => {
+    if (!styleOpen) {
+      return;
+    }
+
+    return () => onPreview?.(null);
+  }, [styleOpen, onPreview]);
 
   const set = (patch: NotePatch) => void changeNote(note, patch);
 
@@ -145,6 +163,8 @@ export function Toolbar({ editor, note }: { editor: Editor; note: Note }) {
             aria-label={t(`color.${name}`)}
             aria-pressed={note.color === name}
             onClick={() => set({ color: name })}
+            onMouseEnter={() => onPreview?.(name)}
+            onMouseLeave={() => onPreview?.(null)}
             className={swatch}
             style={{ backgroundColor: colorHex(name, dark, palette) }}
           />

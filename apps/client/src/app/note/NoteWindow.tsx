@@ -114,6 +114,9 @@ function NoteView({ note }: { note: Note }) {
 
   const [renaming, setRenaming] = useState(false);
 
+  /** A color swatch under the mouse in the formatting bar (Toolbar): shown, not saved. */
+  const [previewColor, setPreviewColor] = useState<string | null>(null);
+
   const rolled = useRef(false);
 
   // Minimized: the window shrinks to a dot of the note's color; double-click brings it back.
@@ -769,7 +772,7 @@ function NoteView({ note }: { note: Note }) {
     })();
   };
 
-  const background = colorHex(note.color, dark, palette);
+  const background = colorHex(previewColor ?? note.color, dark, palette);
 
   const textColor = note.text_color ?? readableTextColor(background);
 
@@ -974,7 +977,9 @@ function NoteView({ note }: { note: Note }) {
               onContextMenu={openTextMenu}
             />
 
-            {editor && showFormatBar && !menuOpen && !locked && <Toolbar editor={editor} note={note} />}
+            {editor && showFormatBar && !menuOpen && !locked && (
+              <Toolbar editor={editor} note={note} onPreview={setPreviewColor} />
+            )}
           </>
         )}
 

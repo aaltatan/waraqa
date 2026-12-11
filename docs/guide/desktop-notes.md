@@ -93,7 +93,8 @@ Each note has its own color, text color, font and size:
 
 - In the formatting bar, click the **color dot** for the note color (yellow, green, blue, pink,
   purple, orange, gray, white or any custom color) and a text color. The text color is picked
-  for you so it stays readable; you can change it.
+  for you so it stays readable; you can change it. On Windows, resting the mouse on a color
+  shows it on the note before you click; moving away puts the note's own color back.
 - The font and size boxes sit next to it.
 - Or use **☰ → Color ▸ / Font ▸ / Size ▸**.
 
