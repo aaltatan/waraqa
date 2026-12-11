@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { isMobile } from "../../lib/platform";
 import { acceleratorFromEvent, useHotkeyFailures } from "../desktop/hotkeys";
@@ -10,6 +11,15 @@ import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PALETTE_SET_NAMES } from ".
 import { FORMAT_BAR, HOTKEY_ACTIONS, REMINDER_SOUNDS, saveDevice, savePrefs, useSettings, useT, type Prefs } from "./settings";
 
 const field = "rounded border border-gray-300 bg-white px-2 py-1";
+
+/** Reminder sound → Sound file…: a .wav the scheduler plays itself (src-tauri/src/reminders.rs). */
+async function pickSoundFile() {
+  const path = await open({ multiple: false, directory: false, filters: [{ name: "WAV", extensions: ["wav"] }] });
+
+  if (path) {
+    await saveDevice({ reminderSound: "File", reminderSoundFile: path });
+  }
+}
 
 export function SettingsView() {
   const t = useT();
@@ -207,21 +217,39 @@ export function SettingsView() {
             </select>
           </label>
 
-          <label className="flex items-center gap-3">
-            <span>{t("settings.reminderSound")}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-3">
+              <span>{t("settings.reminderSound")}</span>
 
-            <select
-              value={device.reminderSound}
-              onChange={(e) => void saveDevice({ reminderSound: e.target.value as typeof device.reminderSound })}
-              className={field}
-            >
-              {REMINDER_SOUNDS.map((v) => (
-                <option key={v} value={v}>
-                  {t(`settings.reminderSound.${v}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <select
+                value={device.reminderSound}
+                onChange={(e) => {
+                  const sound = e.target.value as typeof device.reminderSound;
+
+                  // Choosing "Sound file…" asks for the file; cancelling keeps the old sound.
+                  void (sound === "File" ? pickSoundFile() : saveDevice({ reminderSound: sound }));
+                }}
+                className={field}
+              >
+                {REMINDER_SOUNDS.map((v) => (
+                  <option key={v} value={v}>
+                    {t(`settings.reminderSound.${v}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {device.reminderSound === "File" && (
+              <button
+                type="button"
+                onClick={() => void pickSoundFile()}
+                title={device.reminderSoundFile}
+                className={`${field} max-w-60 truncate`}
+              >
+                {device.reminderSoundFile.split(/[\\/]/).pop() || t("settings.reminderSound.choose")}
+              </button>
+            )}
+          </div>
         </section>
       )}
 

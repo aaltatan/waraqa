@@ -56,7 +56,9 @@ const actions: TrayActions = {
 };
 
 async function scheduleReminders() {
-  const lang = useSettings.getState().prefs.language;
+  const { prefs, device } = useSettings.getState();
+
+  const lang = prefs.language;
 
   const items = (await listPending()).map((r) => ({
     reminderId: r.id,
@@ -64,7 +66,8 @@ async function scheduleReminders() {
     dueAt: dueAt(r),
     title: r.title || translate(lang, "note.untitled"),
     body: translate(lang, "reminder.due"),
-    sound: useSettings.getState().device.reminderSound,
+    sound: device.reminderSound,
+    soundFile: device.reminderSound === "File" && device.reminderSoundFile ? device.reminderSoundFile : null,
   }));
 
   await invoke("set_reminders", { items });

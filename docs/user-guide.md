@@ -204,7 +204,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   too, so a restore can be undone. Each device keeps the last 30 versions per note.
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner and Windows
   shows a notification with a sound (Settings → This computer → **Reminder sound**: Reminder,
-  Windows default, Alarm, Ringing or Silent). In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
+  Windows default, Alarm, Ringing, Silent, or **Sound file (.wav)…** to play your own WAV file). In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
   tomorrow; **Done** closes it. Repeating reminders move to the next date when
   you press Done.
 - **Templates:** note menu → **Save as template**. Then **New from template…** next to

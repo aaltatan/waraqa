@@ -53,6 +53,7 @@ windows-native-keyring-store = "1.1.0"
 # The taskbar jump list (jumplist.rs); the same version Tauri already builds with.
 windows = { version = "0.62", features = [
   "Win32_Foundation",
+  "Win32_Media_Audio",
   "Win32_Storage_EnhancedStorage",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",

@@ -30,7 +30,7 @@ the cards in the Notes Manager.
 ## When it's due
 
 The note pops up in front of your other windows with a banner, and Windows shows a notification.
-Its sound is in [Settings](settings.md) → **Reminder sound** (or Silent).
+Its sound is in [Settings](settings.md) → **Reminder sound** (or Silent, or your own .wav file).
 
 ![A note with the reminder banner: Snooze and Done](../assets/screenshots/reminder.jpg)
 

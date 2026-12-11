@@ -255,6 +255,8 @@ export const ar: Record<keyof typeof en, string> = {
   "settings.reminderSound.Alarm": "منبّه",
   "settings.reminderSound.Call": "رنين",
   "settings.reminderSound.Silent": "صامت",
+  "settings.reminderSound.File": "ملف صوتي (‎.wav)…",
+  "settings.reminderSound.choose": "اختيار ملف…",
   "note.window": "النافذة",
   "note.checklist": "قائمة المهام",
   "note.export": "تصدير",

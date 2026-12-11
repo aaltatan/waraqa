@@ -19,6 +19,9 @@ pub struct Due {
     body: String,
     /// A Windows toast sound (Default, Reminder, Alarm, Call); any other name is silent.
     sound: String,
+    /// A .wav file to play instead (Settings → Reminder sound → Sound file); the toast is then silent.
+    #[serde(default)]
+    sound_file: Option<String>,
 }
 
 #[derive(serde::Serialize, Clone)]
@@ -77,6 +80,10 @@ pub fn start(app: AppHandle) {
                     log::error!("reminder notification failed: {e}");
                 }
 
+                if let Some(file) = &d.sound_file {
+                    play_file(file);
+                }
+
                 let _ = app.emit(
                     "reminder:due",
                     Fired {
@@ -88,3 +95,22 @@ pub fn start(app: AppHandle) {
         }
     });
 }
+
+/// Plays a .wav file without waiting for it to end. shortcut: Windows' PlaySound reads WAV only;
+/// MP3 and other formats would need an audio crate.
+#[cfg(windows)]
+fn play_file(path: &str) {
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
+    use windows::core::HSTRING;
+
+    let played = unsafe {
+        PlaySoundW(&HSTRING::from(path), None, SND_FILENAME | SND_ASYNC | SND_NODEFAULT)
+    };
+
+    if !played.as_bool() {
+        log::error!("reminder sound file could not be played");
+    }
+}
+
+#[cfg(not(windows))]
+fn play_file(_path: &str) {}

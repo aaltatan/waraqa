@@ -44,7 +44,7 @@ These are kept on this computer only:
 - **Shadow under notes:** on (the default) or off.
 - **Show the pin and roll-up buttons only when the mouse is over a note:** on (the default), or
   off to always show them.
-- **Reminder sound:** Reminder (the default), Windows default, Alarm, Ringing or Silent.
+- **Reminder sound:** Reminder (the default), Windows default, Alarm, Ringing, Silent, or **Sound file (.wav)…**, which asks for a WAV file of your own (other formats such as MP3 don't play; convert them to WAV first). Click the file name to pick another. If the file is moved or deleted, the reminder shows without a sound.
 
 ## Google Drive sync, tags, templates and backup
 

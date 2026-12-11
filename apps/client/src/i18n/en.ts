@@ -254,6 +254,8 @@ export const en = {
   "settings.reminderSound.Alarm": "Alarm",
   "settings.reminderSound.Call": "Ringing",
   "settings.reminderSound.Silent": "Silent",
+  "settings.reminderSound.File": "Sound file (.wav)…",
+  "settings.reminderSound.choose": "Choose a file…",
   "note.window": "Window",
   "note.checklist": "Checklist",
   "note.export": "Export",

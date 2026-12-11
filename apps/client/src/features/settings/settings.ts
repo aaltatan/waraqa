@@ -69,7 +69,9 @@ export const DeviceSettings = z.object({
   /** When a desktop note shows its formatting bar (everything in it is also in the right-click menu). */
   formatBar: z.enum(["focus", "always", "never"]).catch("focus"),
   /** The Windows notification sound for reminders (Settings → This computer); Silent plays none. */
-  reminderSound: z.enum(["Reminder", "Default", "Alarm", "Call", "Silent"]).catch("Reminder"),
+  reminderSound: z.enum(["Reminder", "Default", "Alarm", "Call", "Silent", "File"]).catch("Reminder"),
+  /** The .wav file played when reminderSound is File (src-tauri/src/reminders.rs). */
+  reminderSoundFile: z.string().catch(""),
   /** The Notes Manager shows cards, or one row per note. */
   managerLayout: z.enum(["grid", "list"]).catch("grid"),
   /** Order of note lists (pinned notes always come first). */
