@@ -26,6 +26,30 @@ const DARK_PALETTE: Record<PaletteName, string> = {
 
 export const PALETTE_NAMES = Object.keys(PALETTE) as PaletteName[];
 
+/**
+ * More colors under the presets in the color panel (Toolbar): a stronger row and a deep row for
+ * light text. Saved as plain "#rrggbb" like a custom color, so older app versions show them too.
+ * shortcut: no dark-mode variants (custom colors keep theirs as chosen); add some if they look harsh.
+ */
+export const EXTRA_COLORS = [
+  "#ffd54f",
+  "#aed581",
+  "#4dd0e1",
+  "#64b5f6",
+  "#f06292",
+  "#ba68c8",
+  "#ff8a65",
+  "#a1887f",
+  "#c62828",
+  "#2e7d32",
+  "#00695c",
+  "#1565c0",
+  "#283593",
+  "#6a1b9a",
+  "#4e342e",
+  "#37474f",
+];
+
 export function isPaletteName(color: string): color is PaletteName {
   return Object.hasOwn(PALETTE, color);
 }

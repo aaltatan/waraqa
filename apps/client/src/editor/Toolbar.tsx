@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../features/notes/colors";
+import { colorHex, EXTRA_COLORS, FONT_SIZES, FONTS, PALETTE_NAMES, readableTextColor } from "../features/notes/colors";
 import type { Note, NotePatch } from "../features/notes/notes";
 import { changeNote } from "../features/notes/undo";
 import { useSettings, useT } from "../features/settings/settings";
@@ -167,6 +167,21 @@ export function Toolbar({
             onMouseLeave={() => onPreview?.(null)}
             className={swatch}
             style={{ backgroundColor: colorHex(name, dark, palette) }}
+          />
+        ))}
+
+        {EXTRA_COLORS.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            title={hex}
+            aria-label={hex}
+            aria-pressed={note.color === hex}
+            onClick={() => set({ color: hex })}
+            onMouseEnter={() => onPreview?.(hex)}
+            onMouseLeave={() => onPreview?.(null)}
+            className={swatch}
+            style={{ backgroundColor: hex }}
           />
         ))}
 

@@ -106,7 +106,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   when you drag them together.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
   heading, highlight, text color, lists, checklist and link, then the note's own look: the color
-  dot (note color and text color; rest the mouse on a color to preview it on the note), font
+  dot (note color, from 8 presets, 16 stronger and deeper shades or any custom color, and text
+  color; rest the mouse on a color to preview it on the note), font
   and size. Settings → **Formatting bar under notes** chooses
   when it shows: while you type in the note (the default), always, or never (then use the
   right-click menu in the text for formatting, and the note menu's **Color ▸**, **Font ▸** and
