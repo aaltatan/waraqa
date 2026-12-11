@@ -1,12 +1,6 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import Manager from "./app/manager/Manager";
-import { startDesktop } from "./app/manager/controller";
-import MobileApp from "./app/mobile/MobileApp";
-import { startMobile } from "./app/mobile/controller";
-import NoteWindow from "./app/note/NoteWindow";
-import RenameWindow from "./app/note/RenameWindow";
 import { loadSettings } from "./features/settings/settings";
 import { onChange } from "./lib/events";
 import { isMobile } from "./lib/platform";
@@ -19,15 +13,25 @@ const isNote = label.startsWith("note-");
 /** A note's Rename window (windows.rs open_rename). */
 const isRename = label.startsWith("rename-");
 
+// Each kind of window loads only its own code: a desktop full of notes then doesn't parse the
+// manager, settings and sync engine once per note.
+const Manager = lazy(() => import("./app/manager/Manager"));
+
+const MobileApp = lazy(() => import("./app/mobile/MobileApp"));
+
+const NoteWindow = lazy(() => import("./app/note/NoteWindow"));
+
+const RenameWindow = lazy(() => import("./app/note/RenameWindow"));
+
 // Module scope, not an effect: runs once per page even under StrictMode.
 if (isMobile) {
-  void startMobile();
+  void import("./app/mobile/controller").then((m) => m.startMobile());
 } else if (isNote || isRename) {
   void loadSettings();
 
   void onChange((c) => (c.type === "settings" || c.type === "device") && void loadSettings());
 } else {
-  void startDesktop();
+  void import("./app/manager/controller").then((m) => m.startDesktop());
 }
 
 function Root() {
@@ -48,6 +52,8 @@ function Root() {
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <Root />
+    <Suspense fallback={null}>
+      <Root />
+    </Suspense>
   </React.StrictMode>,
 );

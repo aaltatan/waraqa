@@ -55,12 +55,15 @@ fn note_windows(app: &AppHandle) -> Vec<WebviewWindow> {
 }
 
 /// Opens (or shows and focuses) the note window, restoring saved physical geometry.
+/// `focus: false` (restoring many notes at once) shows a new window without activating it, so the
+/// notes don't pass focus around while they load.
 // async on purpose: building a webview window from a sync command deadlocks on Windows (wry#583).
 #[tauri::command]
 pub async fn open_note(
     app: AppHandle,
     id: String,
     geometry: Option<Geometry>,
+    focus: Option<bool>,
 ) -> Result<(), String> {
     let label = format!("{PREFIX}{id}");
 
@@ -133,6 +136,15 @@ pub async fn open_note(
                 })
                 .map_err(|e| e.to_string())?;
         }
+    }
+
+    if focus == Some(false) {
+        // Not focusable while it is shown, so showing doesn't activate it; focusable again right after.
+        window.set_focusable(false).map_err(|e| e.to_string())?;
+
+        window.show().map_err(|e| e.to_string())?;
+
+        return window.set_focusable(true).map_err(|e| e.to_string());
     }
 
     window.show().map_err(|e| e.to_string())?;

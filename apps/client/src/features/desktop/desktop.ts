@@ -16,13 +16,14 @@ export async function openNote(id: string) {
   await openWindow(id, await getWindow(id));
 }
 
-function openWindow(id: string, w: WindowRow | null) {
+/** `focus: false` when many notes open at once (restoreVisible): new windows show without taking focus. */
+function openWindow(id: string, w: WindowRow | null, focus = true) {
   const geometry =
     w && w.x !== null && w.y !== null && w.width !== null && w.height !== null
       ? { x: w.x, y: w.y, width: w.width, height: w.height, always_on_top: w.always_on_top, rolled_up: w.rolled_up, minimized: w.minimized }
       : null;
 
-  return invoke("open_note", { id, geometry });
+  return invoke("open_note", { id, geometry, focus });
 }
 
 function visibleGroup() {
@@ -43,7 +44,7 @@ export async function restoreVisible(): Promise<number> {
     [visibleGroup()],
   );
 
-  await Promise.all(rows.map((w) => openWindow(w.note_id, w)));
+  await Promise.all(rows.map((w) => openWindow(w.note_id, w, false)));
 
   return rows.length;
 }
