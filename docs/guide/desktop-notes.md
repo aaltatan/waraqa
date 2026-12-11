@@ -83,7 +83,7 @@ works while the note is focused.
 | Duplicate | `Alt+D` | Makes a copy. |
 | Save as template | `Alt+Shift+S` | Use this note as a starting point for new ones. |
 | Note info | `Alt+I` | Created and edited dates, words and characters, group, last synced device. |
-| Export ▸ | `Alt+Shift+M`, `Alt+Shift+T`, `Alt+Shift+C`, `Alt+P` | Save as Markdown or text, copy as Markdown, or print. |
+| Export ▸ | `Alt+Shift+M`, `Alt+Shift+T`, `Alt+Shift+C`, `Alt+P` | Save as Markdown or text, copy as Markdown, print, or send the text by email or WhatsApp (opens your mail app or WhatsApp with the text filled in; very long notes are cut). |
 | Archive | `Alt+Shift+A` | Takes the note off the desktop and out of the list, without deleting it. |
 | Move to trash | `Alt+Shift+Delete` | Moves it to the trash, where you can restore it. |
 

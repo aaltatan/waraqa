@@ -13,7 +13,7 @@ import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PAPERS, paperStyle, readableTextColor } from "../../features/notes/colors";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
-import { copyMarkdown, exportNote } from "../../features/notes/markdown";
+import { copyMarkdown, exportNote, sendNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
 import { RenameDialog } from "../../features/notes/RenameDialog";
@@ -558,6 +558,8 @@ function NoteView({ note }: { note: Note }) {
             shortcut: "Alt+Shift+C",
             onSelect: () => void copyMarkdown(note),
           },
+          { label: t("note.sendEmail"), icon: "upload", onSelect: () => void sendNote(note, "email") },
+          { label: t("note.sendWhatsApp"), icon: "upload", onSelect: () => void sendNote(note, "whatsapp") },
           {
             label: t("note.print"),
             icon: "print",

@@ -179,6 +179,62 @@ pub fn search_web(app: AppHandle, text: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Note menu → Send by email / Send to WhatsApp: opens the mail app or WhatsApp with the note's
+/// text. Like `search_web`, the address is built here so a page can't open anything else.
+#[tauri::command]
+pub fn share_to(app: AppHandle, target: String, title: String, text: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let url = share_url(&target, &title, &text).ok_or("unknown share target")?;
+
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Windows refuses longer addresses (INTERNET_MAX_URL_LENGTH is 2083), so long notes are cut.
+const MAX_SHARE_URL: usize = 2000;
+
+fn share_url(target: &str, title: &str, text: &str) -> Option<String> {
+    let start = match target {
+        "email" => format!("mailto:?subject={}&body=", encode(title)),
+        "whatsapp" => "https://wa.me/?text=".to_string(),
+        _ => return None,
+    };
+
+    let body = if target == "whatsapp" && !title.is_empty() {
+        format!("{title}\n\n{text}")
+    } else {
+        text.to_string()
+    };
+
+    let mut url = start;
+
+    for c in body.chars() {
+        let piece = encode(c.encode_utf8(&mut [0; 4]));
+
+        if url.len() + piece.len() > MAX_SHARE_URL {
+            break;
+        }
+
+        url.push_str(&piece);
+    }
+
+    Some(url)
+}
+
+/// Percent-encodes all but unreserved characters (spaces become %20, not `+`: mail apps show `+`).
+fn encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 /// True when a note window has focus. Visible alone isn't enough: notes covered by another app
 /// count as visible, so the toggle hotkey would hide them instead of bringing them up.
 #[tauri::command]
@@ -288,7 +344,26 @@ fn clamp(x: i32, y: i32, width: u32, monitors: &[Rect], primary: Option<Rect>) -
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp, next_index};
+    use super::{MAX_SHARE_URL, clamp, next_index, share_url};
+
+    #[test]
+    fn share_links_encode_text_and_stay_short() {
+        assert_eq!(
+            share_url("email", "Hi there", "a+b\nسلام").as_deref(),
+            Some("mailto:?subject=Hi%20there&body=a%2Bb%0A%D8%B3%D9%84%D8%A7%D9%85")
+        );
+
+        assert_eq!(
+            share_url("whatsapp", "T", "x").as_deref(),
+            Some("https://wa.me/?text=T%0A%0Ax")
+        );
+
+        assert_eq!(share_url("ftp", "", ""), None);
+
+        let long = share_url("email", "", &"س".repeat(5000)).unwrap_or_default();
+
+        assert!(long.len() <= MAX_SHARE_URL && long.ends_with("%D8%B3"));
+    }
 
     #[test]
     fn next_note_wraps_and_starts_at_the_first() {

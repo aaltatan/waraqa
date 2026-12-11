@@ -35,6 +35,8 @@ export const ar: Record<keyof typeof en, string> = {
   "note.exportText": "تصدير كنص",
   "note.copyMarkdown": "نسخ بتنسيق Markdown",
   "note.share": "مشاركة…",
+  "note.sendEmail": "إرسال بالبريد الإلكتروني",
+  "note.sendWhatsApp": "إرسال إلى واتساب",
   "note.exported": "تم الحفظ.",
   "note.rename": "إعادة التسمية",
   "note.renameTitle": "إعادة تسمية الملاحظة",

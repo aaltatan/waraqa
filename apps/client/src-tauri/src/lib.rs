@@ -87,6 +87,8 @@ pub fn run() {
             #[cfg(desktop)]
             windows::search_web,
             #[cfg(desktop)]
+            windows::share_to,
+            #[cfg(desktop)]
             windows::note_focused,
             #[cfg(desktop)]
             windows::bring_notes_to_front,

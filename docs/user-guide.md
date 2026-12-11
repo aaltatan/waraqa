@@ -46,7 +46,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
     **Minimize to a dot** `Alt+M`, **Hide other notes** `Alt+F3`, **Locate in Notes Manager**),
     **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Note info** `Alt+I`,
     **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Copy as Markdown**
-    `Alt+Shift+C`, **Print** `Alt+P`)
+    `Alt+Shift+C`, **Print** `Alt+P`, **Send by email**, **Send to WhatsApp**: opens your mail
+    app or WhatsApp with the note's text filled in; very long notes are cut)
   - **Archive** `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`
 
   The menu is a regular Windows menu, so it can reach outside a small note.

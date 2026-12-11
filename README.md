@@ -48,7 +48,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
   count, group).
 - Paper patterns behind the text (dots, lines, grid), a choice of color palettes (standard,
   pastel, bright), and a symbols menu.
-- Copy a note as Markdown on Windows; share its text to any app on Android.
+- Copy a note as Markdown or send it by email or WhatsApp on Windows; share its text to any app on Android.
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
   filters for tag, color and reminders, and several sort orders.
 - Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows. Done on one device clears it on the others.

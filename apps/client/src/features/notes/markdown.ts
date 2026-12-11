@@ -145,3 +145,8 @@ export function copyMarkdown(note: { title: string; content: string }) {
 export function shareNote(note: { title: string; content_text: string }) {
   return invoke("share_text", { title: note.title, text: note.content_text });
 }
+
+/** Send by email / Send to WhatsApp (Windows): the mail app or WhatsApp with the note's text (windows.rs share_to). */
+export function sendNote(note: { title: string; content_text: string }, target: "email" | "whatsapp") {
+  return invoke("share_to", { target, title: note.title, text: note.content_text });
+}

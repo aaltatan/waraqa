@@ -32,6 +32,8 @@ export const en = {
   "note.exportText": "Export as text",
   "note.copyMarkdown": "Copy as Markdown",
   "note.share": "Share…",
+  "note.sendEmail": "Send by email",
+  "note.sendWhatsApp": "Send to WhatsApp",
   "note.exported": "Saved.",
   "note.rename": "Rename",
   "note.renameTitle": "Rename note",
