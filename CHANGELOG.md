@@ -3,6 +3,35 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.18 — 2026-12-12
+
+### Added
+
+- **Alignment and line spacing** per paragraph: start, center, end or justify, and spacing 1,
+  1.15, 1.5 or 2. On Windows they're in the right-click text menu; the formatting bar's alignment
+  button works on both Windows and Android, and Android's bar also has a line-spacing box. They
+  sync with the note.
+- **Next note** (`Ctrl+Alt+G`): puts the keyboard in the next note on the desktop. It can be
+  changed in Settings like the other hotkeys.
+- **Send by email** and **Send to WhatsApp** (note menu → Export on Windows): opens your mail app
+  or WhatsApp with the note's text filled in.
+- **Your own reminder sound:** Settings → Reminder sound → **Sound file (.wav)…** on Windows.
+- **16 more note colors**, deeper shades, in the color panel. Rest the mouse on a color to
+  preview it on the note before you pick it.
+- **Accent color** in Settings: the main buttons and the ring around selected notes can be a
+  color instead of black and white.
+- **Show the note title** setting: turn it off to show a note's title only when the mouse is over
+  it.
+- **Fit width to text** (`Alt+Shift+W`) and **Fit width and height to text** (`Alt+Shift+Z`),
+  next to Fit height.
+- Icons beside the commands in a note's menu, the right-click text menu and the tray menu.
+
+### Changed
+
+- **Rename** and **Note info** open in the middle of the screen instead of inside the note.
+- Notes that open together (at start-up, or Show all) no longer take the keyboard from the app
+  you're in, and each note window loads a little less code.
+
 ## 0.1.17 — 2026-12-10
 
 ### Added

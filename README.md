@@ -19,7 +19,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Calm notes: a soft shadow, window buttons that show when the mouse is over the note, a grouped
   note menu (with Color, Font and Size), and a formatting bar you can set to show while typing,
   always or never.
-- Fit a note's height to its text, minimize it to a dot, hide every note but one, and a
+- Fit a note's height, width or both to its text, show its title only under the mouse, minimize it to a dot, hide every note but one, and a
   right-click menu in the text (paste as plain text, insert date and time, search the web, change
   case, formatting).
 - Notes Manager as cards or a compact list; select several notes to move, archive or merge them
@@ -47,11 +47,11 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Lock a note so it can't be changed by accident (on every device), and note info (dates, word
   count, group).
 - Paper patterns behind the text (dots, lines, grid), a choice of color palettes (standard,
-  pastel, bright), and a symbols menu.
+  pastel, bright) plus 16 deeper shades, an accent color for the app's buttons, and a symbols menu.
 - Copy a note as Markdown or send it by email or WhatsApp on Windows; share its text to any app on Android.
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
   filters for tag, color and reminders, and several sort orders.
-- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows. Done on one device clears it on the others.
+- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows (or your own .wav file). Done on one device clears it on the others.
 - Version history per note, note templates, duplicate, dark mode, print, export as Markdown or
   text, and full backups to a file.
 
