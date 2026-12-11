@@ -244,6 +244,7 @@ export const en = {
   "settings.fade": "Make notes more transparent when not focused",
   "settings.noteShadow": "Shadow under notes",
   "settings.hoverButtons": "Show the pin and roll-up buttons only when the mouse is over a note",
+  "settings.showTitle": "Always show the note title (off: only when the mouse is over a note)",
   "settings.formatBar": "Formatting bar under notes",
   "settings.formatBar.focus": "While typing in the note",
   "settings.formatBar.always": "Always",

@@ -245,6 +245,7 @@ export const ar: Record<keyof typeof en, string> = {
   "settings.fade": "زيادة شفافية الملاحظات عند عدم التركيز عليها",
   "settings.noteShadow": "ظل تحت الملاحظات",
   "settings.hoverButtons": "إظهار زرّي التثبيت والطي فقط عند مرور الفأرة فوق الملاحظة",
+  "settings.showTitle": "إظهار عنوان الملاحظة دائمًا (عند الإيقاف: فقط عند مرور الفأرة فوقها)",
   "settings.formatBar": "شريط التنسيق أسفل الملاحظات",
   "settings.formatBar.focus": "أثناء الكتابة في الملاحظة",
   "settings.formatBar.always": "دائماً",

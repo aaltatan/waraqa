@@ -66,6 +66,8 @@ export const DeviceSettings = z.object({
   noteShadow: z.boolean().catch(true),
   /** Pin and roll-up show only while the mouse is over a note; false shows them always. */
   hoverButtons: z.boolean().catch(true),
+  /** The note's title shows in its title bar always; false shows it only while the mouse is over the note. */
+  showTitle: z.boolean().catch(true),
   /** When a desktop note shows its formatting bar (everything in it is also in the right-click menu). */
   formatBar: z.enum(["focus", "always", "never"]).catch("focus"),
   /** The Windows notification sound for reminders (Settings → This computer); Silent plays none. */

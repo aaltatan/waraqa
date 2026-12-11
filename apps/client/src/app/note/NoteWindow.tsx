@@ -102,6 +102,8 @@ function NoteView({ note }: { note: Note }) {
 
   const hoverButtons = useSettings((s) => s.device.hoverButtons);
 
+  const showTitle = useSettings((s) => s.device.showTitle);
+
   const dark = useSettings((s) => s.dark);
 
   const palette = useSettings((s) => s.prefs.palette);
@@ -876,7 +878,11 @@ function NoteView({ note }: { note: Note }) {
             <Icon name="menu" />
           </button>
 
-          <span dir="auto" className="flex-1 truncate px-1 text-sm font-medium">
+          {/* Hidden, not removed, so the empty bar still drags the note; a rolled-up note keeps it. */}
+          <span
+            dir="auto"
+            className={`flex-1 truncate px-1 text-sm font-medium ${showTitle || isRolled ? "" : "invisible group-hover:visible"}`}
+          >
             {note.title || t("note.untitled")}
           </span>
 

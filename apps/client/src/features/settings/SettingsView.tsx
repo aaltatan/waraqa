@@ -201,6 +201,16 @@ export function SettingsView() {
             {t("settings.hoverButtons")}
           </label>
 
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={device.showTitle}
+              onChange={(e) => void saveDevice({ showTitle: e.target.checked })}
+            />
+
+            {t("settings.showTitle")}
+          </label>
+
           <label className="flex items-center gap-3">
             <span>{t("settings.formatBar")}</span>
 

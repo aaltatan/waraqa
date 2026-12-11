@@ -216,7 +216,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   dark), **note colors** (Standard, Pastel for softer colors, or Bright for stronger ones; in light
   mode, for every note), rounded or square note corners, defaults for new notes, start with
   Windows, fade unfocused notes, **shadow under notes**, whether the pin and roll-up buttons show
-  only when the mouse is over a note, when the formatting bar shows, Google Drive sync and the
+  only when the mouse is over a note, whether the note title always shows (or only under the
+  mouse), when the formatting bar shows, Google Drive sync and the
   global hotkeys.
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync shortly after each edit, when you click into the manager or a
