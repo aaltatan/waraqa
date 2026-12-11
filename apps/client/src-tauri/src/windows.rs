@@ -235,6 +235,46 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
+/// Rename (F2): a small window of its own in the middle of the screen, so a small note doesn't
+/// squeeze it. It sends the title back with a `note:rename` event (src/app/note/RenameWindow.tsx).
+/// Async: on Windows, a window built in a synchronous command never loads its page.
+#[tauri::command]
+pub async fn open_rename(app: AppHandle, id: String, window_title: String) -> Result<(), String> {
+    let label = format!("rename-{id}");
+
+    if let Some(window) = app.get_webview_window(&label) {
+        return window.set_focus().map_err(|e| e.to_string());
+    }
+
+    // The page reads the note's current title itself: an App URL is a file path, so a #fragment
+    // or ?query added here would be escaped into the file name.
+    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+    .title(window_title)
+    .inner_size(360.0, 130.0)
+    .center()
+    .resizable(false)
+    .maximizable(false)
+    .minimizable(false)
+    .skip_taskbar(true)
+    .always_on_top(true)
+    .focused(true)
+    .build()
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// Note info: a message box with no owner window, so Windows centers it on the screen, not on the note.
+#[tauri::command]
+pub fn show_info(app: AppHandle, title: String, text: String) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+    app.dialog()
+        .message(text)
+        .title(title)
+        .kind(MessageDialogKind::Info)
+        .show(|_| {});
+}
+
 /// True when a note window has focus. Visible alone isn't enough: notes covered by another app
 /// count as visible, so the toggle hotkey would hide them instead of bringing them up.
 #[tauri::command]

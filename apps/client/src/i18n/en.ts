@@ -75,6 +75,8 @@ export const en = {
   "note.restoreHint": "double-click to open",
   "note.locate": "Locate in Notes Manager",
   "note.fitContent": "Fit height to text",
+  "note.fitWidth": "Fit width to text",
+  "note.fitSize": "Fit width and height to text",
   "edit.cut": "Cut",
   "edit.copy": "Copy",
   "edit.paste": "Paste",

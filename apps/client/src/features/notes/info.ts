@@ -1,8 +1,10 @@
+import { invoke } from "@tauri-apps/api/core";
 import { message } from "@tauri-apps/plugin-dialog";
 import { z } from "zod";
 import { select } from "../../db";
 import { translate, type Lang } from "../../i18n";
 import { hlcNode, hlcNodeOf } from "../../lib/hlc";
+import { isMobile } from "../../lib/platform";
 import { listGroups } from "../groups/groups";
 import { deviceId, deviceNames } from "../sync/store";
 import type { Note } from "./notes";
@@ -43,5 +45,10 @@ export async function showNoteInfo(note: Note, lang: Lang) {
     ...(device ? [`${t("info.device")}: ${device}`] : []),
   ];
 
-  await message(lines.join("\n"), { title: note.title || t("note.untitled"), kind: "info" });
+  const title = note.title || t("note.untitled");
+
+  // On Windows, a box with no owner window (windows.rs show_info), so it opens mid-screen, not over a small note.
+  await (isMobile
+    ? message(lines.join("\n"), { title, kind: "info" })
+    : invoke("show_info", { title, text: lines.join("\n") }));
 }

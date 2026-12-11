@@ -9,6 +9,7 @@ import { saveAsTemplate } from "../../features/notes/templates";
 import { isMobile } from "../../lib/platform";
 import { HistoryList } from "../../features/history/HistoryList";
 import { RenameDialog } from "../../features/notes/RenameDialog";
+import { openRename } from "../../features/desktop/desktop";
 import { ReminderEditor } from "../../features/reminders/ReminderEditor";
 import type { Reminder } from "../../features/reminders/reminders";
 import { TagEditor } from "../../features/tags/TagEditor";
@@ -187,7 +188,12 @@ export function NoteMenu(props: Props) {
 
       {props.actions !== false && (
         <div className={`flex flex-wrap pt-1 ${isMobile ? "gap-2" : "gap-1"}`}>
-          <button type="button" onClick={() => setRenaming(true)} className={action}>
+          <button
+            type="button"
+            // Windows: a window of its own in the middle of the screen; a phone has room for the dialog.
+            onClick={() => (isMobile ? setRenaming(true) : void openRename(note.id, t("note.renameTitle")))}
+            className={action}
+          >
             <Icon name="edit" />
 
             {t("note.rename")}

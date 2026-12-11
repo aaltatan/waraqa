@@ -189,3 +189,13 @@ export async function archiveNote(id: string) {
 
   await invoke("close_notes", { ids: [id] });
 }
+
+/** The event a rename window sends with the new title (src/app/note/RenameWindow.tsx). */
+export const RENAME = "note:rename";
+
+export const Renamed = z.object({ id: z.string(), title: z.string() });
+
+/** Rename (F2) in a small window centered on the screen (windows.rs open_rename). */
+export function openRename(id: string, windowTitle: string) {
+  return invoke("open_rename", { id, windowTitle });
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "rename",
+  "description": "Rename windows (Windows only): read settings for language and theme, send the new title to the note window, close themselves",
+  "platforms": [
+    "windows",
+    "macOS",
+    "linux"
+  ],
+  "windows": [
+    "rename-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "sql:default",
+    "log:default"
+  ]
+}

@@ -8,7 +8,17 @@ import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
-import { archiveNote, hideOthers, locateNote, openNote, searchWeb, trashNote } from "../../features/desktop/desktop";
+import {
+  archiveNote,
+  hideOthers,
+  locateNote,
+  openNote,
+  openRename,
+  RENAME,
+  Renamed,
+  searchWeb,
+  trashNote,
+} from "../../features/desktop/desktop";
 import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PAPERS, paperStyle, readableTextColor } from "../../features/notes/colors";
@@ -16,7 +26,6 @@ import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../featu
 import { copyMarkdown, exportNote, sendNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
-import { RenameDialog } from "../../features/notes/RenameDialog";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { showNoteInfo } from "../../features/notes/info";
 import { saveAsTemplate } from "../../features/notes/templates";
@@ -24,14 +33,15 @@ import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
 import { useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
-import { CheckMenuItem, Menu, MenuItem as NativeMenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { CheckMenuItem, IconMenuItem, Menu, MenuItem as NativeMenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import type { MenuItem } from "../../lib/ContextMenu";
 import { onChange } from "../../lib/events";
-import { Icon } from "../../lib/Icon";
+import { Icon, type IconName } from "../../lib/Icon";
+import { menuIcon } from "../../lib/menuIcon";
 import { NoteMenu } from "./NoteMenu";
 
 /** A menu command, or a submenu of them. */
-type MenuEntry = MenuItem | { label: string; items: Command[] };
+type MenuEntry = MenuItem | { label: string; icon: IconName; items: Command[] };
 
 /** A submenu command; `checked` shows a tick (the note's current color, font or size). */
 type Command = MenuItem & { checked?: boolean };
@@ -114,7 +124,18 @@ function NoteView({ note }: { note: Note }) {
 
   const locked = note.locked === 1;
 
-  const [renaming, setRenaming] = useState(false);
+  // The title from this note's Rename window, saved here so Ctrl+Z in the note undoes it.
+  useEffect(() => {
+    const unlisten = listen(RENAME, (e) => {
+      const renamed = Renamed.safeParse(e.payload);
+
+      if (renamed.success && renamed.data.id === note.id) {
+        void changeNote(note, { title: renamed.data.title });
+      }
+    });
+
+    return () => void unlisten.then((stop) => stop());
+  }, [note]);
 
   /** A color swatch under the mouse in the formatting bar (Toolbar): shown, not saved. */
   const [previewColor, setPreviewColor] = useState<string | null>(null);
@@ -330,8 +351,12 @@ function NoteView({ note }: { note: Note }) {
     void setWindow(id, { opacity: value });
   }
 
-  /** Sets the window's height so the whole text shows without scrolling (or empty space below it). */
-  async function fitToContent() {
+  /**
+   * Fits the window to the text: the width to its longest line (unwrapped), the height so the whole
+   * text shows without scrolling or empty space below it, or both (width first, so the height is
+   * measured after the text re-wraps).
+   */
+  async function fitToContent(fitWidth: boolean, fitHeight: boolean) {
     if (rolled.current) {
       await setRolled(false);
 
@@ -345,6 +370,36 @@ function NoteView({ note }: { note: Note }) {
 
     if (!page || !box) {
       return;
+    }
+
+    let width = window.innerWidth;
+
+    if (fitWidth) {
+      // max-content lays every paragraph out on one line, so this is the longest line's width.
+      page.style.setProperty("width", "max-content");
+
+      const line = page.getBoundingClientRect().width;
+
+      page.style.removeProperty("width");
+
+      const padding = parseFloat(getComputedStyle(box).paddingLeft) + parseFloat(getComputedStyle(box).paddingRight);
+
+      // shortcut: capped at 60% of the screen so one long paragraph doesn't make a screen-wide note.
+      width = Math.ceil(
+        Math.min(
+          Math.max(window.innerWidth + line + padding - box.clientWidth, 160 + 2 * SHADOW),
+          screen.availWidth * 0.6,
+        ),
+      );
+
+      await win.setSize(new LogicalSize(width, window.innerHeight));
+
+      if (!fitHeight) {
+        return;
+      }
+
+      // Let the text re-wrap at the new width before measuring its height.
+      await new Promise((r) => setTimeout(r, 100));
     }
 
     // The text's own height: .ProseMirror is stretched to fill the box, so measure to its last block.
@@ -363,7 +418,7 @@ function NoteView({ note }: { note: Note }) {
       screen.availHeight,
     );
 
-    await win.setSize(new LogicalSize(window.innerWidth, Math.ceil(height)));
+    await win.setSize(new LogicalSize(width, Math.ceil(height)));
   }
 
   async function close() {
@@ -417,7 +472,7 @@ function NoteView({ note }: { note: Note }) {
         onSelect: () => {
           void setRolled(false);
 
-          setRenaming(true);
+          void openRename(note.id, t("note.renameTitle"));
         },
       },
       {
@@ -446,6 +501,7 @@ function NoteView({ note }: { note: Note }) {
         ? ([
             {
               label: t("note.checklist"),
+              icon: "checklist",
               items: [
                 {
                   label: t("note.toChecklist"),
@@ -468,6 +524,7 @@ function NoteView({ note }: { note: Note }) {
     [
       {
         label: t("note.color"),
+        icon: "color",
         items: PALETTE_NAMES.map((name) => ({
           label: t(`color.${name}`),
           icon: "color",
@@ -477,6 +534,7 @@ function NoteView({ note }: { note: Note }) {
       },
       {
         label: t("note.font"),
+        icon: "font",
         items: FONTS.map((font) => ({
           label: font,
           icon: "font",
@@ -486,6 +544,7 @@ function NoteView({ note }: { note: Note }) {
       },
       {
         label: t("note.fontSize"),
+        icon: "size",
         items: FONT_SIZES.map((size) => ({
           label: String(size),
           icon: "font",
@@ -495,6 +554,7 @@ function NoteView({ note }: { note: Note }) {
       },
       {
         label: t("note.paper"),
+        icon: "note",
         items: [null, ...PAPERS].map((paper) => ({
           label: t(`paper.${paper ?? "plain"}`),
           icon: "note",
@@ -506,6 +566,7 @@ function NoteView({ note }: { note: Note }) {
     [
       {
         label: t("note.window"),
+        icon: "layers",
         items: [
           { label: t("note.onTop"), icon: "layers", shortcut: "Alt+T", onSelect: () => void toggleOnTop() },
           {
@@ -515,9 +576,21 @@ function NoteView({ note }: { note: Note }) {
           },
           {
             label: t("note.fitContent"),
-            icon: "down",
+            icon: "fitHeight",
             shortcut: "Alt+Shift+F",
-            onSelect: () => void fitToContent(),
+            onSelect: () => void fitToContent(false, true),
+          },
+          {
+            label: t("note.fitWidth"),
+            icon: "fitWidth",
+            shortcut: "Alt+Shift+W",
+            onSelect: () => void fitToContent(true, false),
+          },
+          {
+            label: t("note.fitSize"),
+            icon: "fitSize",
+            shortcut: "Alt+Shift+Z",
+            onSelect: () => void fitToContent(true, true),
           },
           {
             label: isMinimized ? t("note.restore") : t("note.minimize"),
@@ -549,6 +622,7 @@ function NoteView({ note }: { note: Note }) {
       { label: t("info.title"), icon: "info", shortcut: "Alt+I", onSelect: () => void showNoteInfo(note, lang) },
       {
         label: t("note.export"),
+        icon: "download",
         items: [
           {
             label: t("note.exportMarkdown"),
@@ -637,13 +711,19 @@ function NoteView({ note }: { note: Note }) {
   const openMenu = (e: MouseEvent) => {
     e.preventDefault();
 
-    const native = (item: Command) =>
+    // A choice list (color, font, size, paper) shows a tick on the current one instead of an icon.
+    const native = async (item: Command) =>
       item.checked === undefined
-        ? NativeMenuItem.new({ text: item.label, accelerator: item.shortcut, action: item.onSelect })
+        ? IconMenuItem.new({
+            text: item.label,
+            icon: await menuIcon(item.icon),
+            accelerator: item.shortcut,
+            action: item.onSelect,
+          })
         : CheckMenuItem.new({ text: item.label, checked: item.checked, action: item.onSelect });
 
     void (async () => {
-      const entries: (NativeMenuItem | CheckMenuItem | PredefinedMenuItem | Submenu)[] = [];
+      const entries: (IconMenuItem | CheckMenuItem | PredefinedMenuItem | Submenu)[] = [];
 
       for (const section of sections) {
         if (entries.length > 0) {
@@ -653,7 +733,11 @@ function NoteView({ note }: { note: Note }) {
         for (const entry of section) {
           entries.push(
             "items" in entry
-              ? await Submenu.new({ text: entry.label, items: await Promise.all(entry.items.map(native)) })
+              ? await Submenu.new({
+                  text: entry.label,
+                  icon: await menuIcon(entry.icon),
+                  items: await Promise.all(entry.items.map(native)),
+                })
               : await native(entry),
           );
         }
@@ -680,8 +764,8 @@ function NoteView({ note }: { note: Note }) {
 
     const run = (command: () => unknown) => () => void command();
 
-    const format = (label: string, accelerator: string | undefined, command: () => unknown) =>
-      NativeMenuItem.new({ text: label, accelerator, action: run(command) });
+    const format = async (label: string, accelerator: string | undefined, icon: IconName, command: () => unknown) =>
+      IconMenuItem.new({ text: label, accelerator, icon: await menuIcon(icon), action: run(command) });
 
     const chain = () => editor.chain().focus();
 
@@ -690,7 +774,8 @@ function NoteView({ note }: { note: Note }) {
 
       const search =
         selected &&
-        (await NativeMenuItem.new({
+        (await IconMenuItem.new({
+          icon: await menuIcon("search"),
           text: t("edit.searchWeb", { text: selected.length > 30 ? `${selected.slice(0, 30)}…` : selected }),
           action: () => void searchWeb(selected),
         }));
@@ -698,22 +783,23 @@ function NoteView({ note }: { note: Note }) {
       const entries = locked
         ? [
             await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
-            await format(t("edit.selectAll"), "Ctrl+A", () => chain().selectAll().run()),
+            await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
             ...(search ? [await separator(), search] : []),
           ]
         : [
-            await format(t("fmt.undo"), "Ctrl+Z", () => chain().undo().run()),
-            await format(t("fmt.redo"), "Ctrl+Y", () => chain().redo().run()),
+            await format(t("fmt.undo"), "Ctrl+Z", "undo", () => chain().undo().run()),
+            await format(t("fmt.redo"), "Ctrl+Y", "redo", () => chain().redo().run()),
             await separator(),
             await PredefinedMenuItem.new({ item: "Cut", text: t("edit.cut") }),
             await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
             await PredefinedMenuItem.new({ item: "Paste", text: t("edit.paste") }),
-            await format(t("edit.pastePlain"), "Ctrl+Shift+V", async () => pastePlain(editor, await readText())),
-            await format(t("edit.selectAll"), "Ctrl+A", () => chain().selectAll().run()),
+            await format(t("edit.pastePlain"), "Ctrl+Shift+V", "paste", async () => pastePlain(editor, await readText())),
+            await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
             await separator(),
-            await format(t("note.insertDate"), "Alt+Shift+D", () => insertDateTime(editor, lang)),
+            await format(t("note.insertDate"), "Alt+Shift+D", "calendar", () => insertDateTime(editor, lang)),
             await Submenu.new({
               text: t("edit.symbol"),
+              icon: await menuIcon("smile"),
               items: [
                 ...(await Promise.all(
                   SYMBOLS.map((symbol) =>
@@ -721,23 +807,28 @@ function NoteView({ note }: { note: Note }) {
                   ),
                 )),
                 await separator(),
-                await NativeMenuItem.new({ text: t("edit.emojiPanel"), enabled: false }),
+                await IconMenuItem.new({ text: t("edit.emojiPanel"), icon: await menuIcon("smile"), enabled: false }),
               ],
             }),
             ...(search ? [search] : []),
             await separator(),
-            await format(t("fmt.bold"), "Ctrl+B", () => chain().toggleBold().run()),
-            await format(t("fmt.italic"), "Ctrl+I", () => chain().toggleItalic().run()),
-            await format(t("fmt.underline"), "Ctrl+U", () => chain().toggleUnderline().run()),
-            await format(t("fmt.strike"), "Ctrl+Shift+S", () => chain().toggleStrike().run()),
-            await format(t("fmt.highlight"), "Ctrl+Shift+H", () => chain().toggleHighlight().run()),
+            await format(t("fmt.bold"), "Ctrl+B", "bold", () => chain().toggleBold().run()),
+            await format(t("fmt.italic"), "Ctrl+I", "italic", () => chain().toggleItalic().run()),
+            await format(t("fmt.underline"), "Ctrl+U", "underline", () => chain().toggleUnderline().run()),
+            await format(t("fmt.strike"), "Ctrl+Shift+S", "strike", () => chain().toggleStrike().run()),
+            await format(t("fmt.highlight"), "Ctrl+Shift+H", "highlight", () => chain().toggleHighlight().run()),
             ...(from < to
               ? [
                   await Submenu.new({
                     text: t("edit.changeCase"),
+                    icon: await menuIcon("textCase"),
                     items: await Promise.all(
-                      (["upper", "lower", "title"] as const).map((c) =>
-                        NativeMenuItem.new({ text: t(`edit.case.${c}`), action: () => changeCase(editor, c) }),
+                      (["upper", "lower", "title"] as const).map(async (c) =>
+                        IconMenuItem.new({
+                          text: t(`edit.case.${c}`),
+                          icon: await menuIcon("textCase"),
+                          action: () => changeCase(editor, c),
+                        }),
                       ),
                     ),
                   }),
@@ -745,6 +836,7 @@ function NoteView({ note }: { note: Note }) {
               : []),
             await Submenu.new({
               text: t("fmt.align"),
+              icon: await menuIcon("alignStart"),
               items: await Promise.all(
                 ALIGNS.map((a) =>
                   CheckMenuItem.new({
@@ -757,6 +849,7 @@ function NoteView({ note }: { note: Note }) {
             }),
             await Submenu.new({
               text: t("fmt.lineHeight"),
+              icon: await menuIcon("lineHeight"),
               items: await Promise.all(
                 LINE_HEIGHTS.map((h) =>
                   CheckMenuItem.new({
@@ -767,7 +860,7 @@ function NoteView({ note }: { note: Note }) {
                 ),
               ),
             }),
-            await format(t("fmt.clear"), undefined, () => chain().unsetAllMarks().run()),
+            await format(t("fmt.clear"), undefined, "eraser", () => chain().unsetAllMarks().run()),
           ];
 
       await (await Menu.new({ items: entries })).popup();
@@ -988,8 +1081,6 @@ function NoteView({ note }: { note: Note }) {
             )}
           </>
         )}
-
-        {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
       </div>
     </div>
   );

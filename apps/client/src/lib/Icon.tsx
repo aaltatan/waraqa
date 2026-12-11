@@ -56,12 +56,35 @@ const PATHS = {
   alignCenter: "M3 6h18M6 12h12M4 18h16",
   alignEnd: "M3 6h18M9 12h12M5 18h16",
   alignJustify: "M3 6h18M3 12h18M3 18h18",
+  bold: "M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z",
+  italic: "M19 4h-9M14 20H5M15 4L9 20",
+  underline: "M6 4v6a6 6 0 0 0 12 0V4M4 20h16",
+  strike: "M16 4H9a3 3 0 0 0-2.8 4M14 12a4 4 0 0 1 0 8H6M4 12h16",
+  paste: "M9 3h6v4H9zM8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2",
+  selectAll:
+    "M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1",
+  calendar: "M4 5h16v16H4zM16 3v4M8 3v4M4 11h16",
+  smile: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01",
+  textCase: "M3 18l4-11 4 11M4.5 14h5M17 11a3 3 0 1 0 0 7 3 3 0 0 0 0-7M20 10v8",
+  lineHeight: "M5 3v18M3 5l2-2 2 2M3 19l2 2 2-2M11 6h10M11 12h10M11 18h10",
+  eraser: "M7 21l-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 21zM22 21H7M5 11l9 9",
+  size: "M4 7V5h10v2M9 5v14M7 19h4M14 12v-1h7v1M17.5 11v8M16 19h3",
+  fitHeight: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
+  fitWidth: "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4",
+  fitSize: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
 };
 
 export type IconName = keyof typeof PATHS;
 
 /** Icons that point a direction, mirrored in right-to-left layouts. */
 const DIRECTIONAL = new Set<IconName>(["back", "logIn", "logOut", "undo", "redo", "alignStart", "alignEnd"]);
+
+/** The icon as an SVG document, for drawing it outside React (src/lib/menuIcon.ts). */
+export function iconSvg(name: IconName, color: string, size: number, rtl: boolean) {
+  const flip = rtl && DIRECTIONAL.has(name) ? ' transform="translate(24 0) scale(-1 1)"' : "";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[name]}"${flip}/></svg>`;
+}
 
 /** Small stroke icon; decorative, so the surrounding button carries the label. */
 export function Icon({ name, className = "size-3.5" }: { name: IconName; className?: string }) {

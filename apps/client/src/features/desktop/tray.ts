@@ -1,7 +1,9 @@
 import { defaultWindowIcon } from "@tauri-apps/api/app";
-import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { CheckMenuItem, IconMenuItem, Menu, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { translate, type Key } from "../../i18n";
+import type { IconName } from "../../lib/Icon";
+import { menuIcon } from "../../lib/menuIcon";
 import { listGroups } from "../groups/groups";
 import { useSettings } from "../settings/settings";
 
@@ -37,7 +39,8 @@ export async function refreshTray(actions: TrayActions) {
 
   const t = (key: Key) => translate(prefs.language, key);
 
-  const item = (text: string, action: () => unknown) => MenuItem.new({ text, action: () => void action() });
+  const item = async (text: string, icon: IconName, action: () => unknown) =>
+    IconMenuItem.new({ text, icon: await menuIcon(icon), action: () => void action() });
 
   const separator = () => PredefinedMenuItem.new({ item: "Separator" });
 
@@ -60,20 +63,20 @@ export async function refreshTray(actions: TrayActions) {
 
   const menu = await Menu.new({
     items: [
-      await item(t("manager.newNote"), actions.newNote),
-      await item(t("tray.quickCapture"), actions.quickCapture),
+      await item(t("manager.newNote"), "plus", actions.newNote),
+      await item(t("tray.quickCapture"), "paste", actions.quickCapture),
       await separator(),
-      await item(t("tray.showAll"), actions.showAll),
-      await item(t("tray.hideAll"), actions.hideAll),
-      await item(t("tray.bringToFront"), actions.bringToFront),
-      await item(t("tray.cascade"), actions.cascade),
-      await Submenu.new({ text: t("tray.showGroup"), items: groupItems }),
+      await item(t("tray.showAll"), "eye", actions.showAll),
+      await item(t("tray.hideAll"), "eyeOff", actions.hideAll),
+      await item(t("tray.bringToFront"), "layers", actions.bringToFront),
+      await item(t("tray.cascade"), "copy", actions.cascade),
+      await Submenu.new({ text: t("tray.showGroup"), icon: await menuIcon("folder"), items: groupItems }),
       await separator(),
-      await item(t("manager.title"), actions.manager),
-      await item(t("tray.syncNow"), actions.syncNow),
-      await item(t("manager.settings"), actions.settings),
+      await item(t("manager.title"), "grid", actions.manager),
+      await item(t("tray.syncNow"), "sync", actions.syncNow),
+      await item(t("manager.settings"), "settings", actions.settings),
       await separator(),
-      await item(t("tray.quit"), actions.quit),
+      await item(t("tray.quit"), "logOut", actions.quit),
     ],
   });
 

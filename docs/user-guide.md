@@ -43,6 +43,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
     `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
   - **Color ▸**, **Font ▸**, **Size ▸**, **Paper ▸**: the note's look (the current one is ticked)
   - **Window ▸** (**Always on top** `Alt+T`, **Roll up**, **Fit height to text** `Alt+Shift+F`,
+    **Fit width to text** `Alt+Shift+W`, **Fit width and height to text** `Alt+Shift+Z`,
     **Minimize to a dot** `Alt+M`, **Hide other notes** `Alt+F3`, **Locate in Notes Manager**),
     **Duplicate** `Alt+D`, **Save as template** `Alt+Shift+S`, **Note info** `Alt+I`,
     **Export ▸** (**Markdown** `Alt+Shift+M`, **text** `Alt+Shift+T`, **Copy as Markdown**
@@ -50,12 +51,18 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
     app or WhatsApp with the note's text filled in; very long notes are cut)
   - **Archive** `Alt+Shift+A`, **Move to trash** `Alt+Shift+Delete`
 
-  The menu is a regular Windows menu, so it can reach outside a small note.
+  The menu is a regular Windows menu, so it can reach outside a small note. Each command has an
+  icon (the same goes for the right-click text menu and the tray menu); in Color, Font, Size and
+  Paper a tick marks the current choice instead.
+- **Rename** (`F2`) and **Note info** (`Alt+I`) open in the middle of the screen, not squeezed
+  into the note.
 - **Lock** a note (note menu, `Alt+L`) so nothing in it can be changed by accident: typing,
   formatting and the formatting bar are off, and a 🔒 shows in the title bar (click it to unlock).
   The lock syncs, so the note is locked on your other devices too.
 - **Fit height to text** (`Alt+Shift+F`) makes the note exactly as tall as its text, so nothing
-  scrolls and there's no empty space below. **Hide other notes** (`Alt+F3`) leaves only this note on
+  scrolls and there's no empty space below. **Fit width to text** (`Alt+Shift+W`) makes it as wide
+  as its longest line (at most 60% of the screen), and **Fit width and height to text**
+  (`Alt+Shift+Z`) does both. **Hide other notes** (`Alt+F3`) leaves only this note on
   the desktop; `Ctrl+Alt+S` or tray → **Show all notes** brings the others back.
 - **Minimize to a dot** (`Alt+M`) shrinks a note to a small round dot of its color, out of the way
   but still on the desktop. Drag the dot to move it; **double-click** it (or right-click it for the

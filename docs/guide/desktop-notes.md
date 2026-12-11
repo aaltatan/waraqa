@@ -31,7 +31,8 @@ Any of these makes a new note on the desktop:
 - While you drag, a note **snaps** to the screen edges and lines up beside, above or below other
   notes when it comes close. Keep dragging to pull it free.
 - **Fit height to text** (`Alt+Shift+F`, in **☰ → Window**) makes the note exactly as tall as its
-  text.
+  text. **Fit width to text** (`Alt+Shift+W`) makes it as wide as its longest line (at most 60%
+  of the screen), and **Fit width and height to text** (`Alt+Shift+Z`) does both.
 
 Where a note sits is remembered on each computer separately. Moving a note at the office doesn't
 move it at home.
@@ -73,13 +74,13 @@ works while the note is focused.
 |---|---|---|
 | Find / Replace | `Ctrl+F` / `Ctrl+H` | Search in this note, and replace. |
 | Insert date and time | `Alt+Shift+D` | Types today's date and time at the cursor. |
-| Rename | `F2` | Gives the note a title. |
+| Rename | `F2` | Gives the note a title, in a small window in the middle of the screen. |
 | Group, tags, reminder… | `Alt+O` | Opacity, group, tags, sync, reminder and version history. |
 | Pin to top of the list | `Alt+Shift+P` | Keeps the note first in the Notes Manager. |
 | Lock (read-only) | `Alt+L` | Stops accidental changes (see below). |
 | Checklist ▸ | `Alt+Shift+L` | Turns the note into a checklist and back; untick all; move ticked items down. |
 | Color ▸, Font ▸, Size ▸, Paper ▸ | | The note's look; Paper puts dots, lines or a grid behind the text. |
-| Window ▸ | `Alt+T`, `Alt+M` | Always on top, roll up, fit height to text, minimize to a dot, hide other notes, locate in the Notes Manager. |
+| Window ▸ | `Alt+T`, `Alt+M`, `Alt+Shift+F`, `Alt+Shift+W`, `Alt+Shift+Z` | Always on top, roll up, fit height, width or both to the text, minimize to a dot, hide other notes, locate in the Notes Manager. |
 | Duplicate | `Alt+D` | Makes a copy. |
 | Save as template | `Alt+Shift+S` | Use this note as a starting point for new ones. |
 | Note info | `Alt+I` | Created and edited dates, words and characters, group, last synced device. |

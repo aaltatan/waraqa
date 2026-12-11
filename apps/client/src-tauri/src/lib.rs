@@ -89,6 +89,10 @@ pub fn run() {
             #[cfg(desktop)]
             windows::share_to,
             #[cfg(desktop)]
+            windows::open_rename,
+            #[cfg(desktop)]
+            windows::show_info,
+            #[cfg(desktop)]
             windows::note_focused,
             #[cfg(desktop)]
             windows::bring_notes_to_front,

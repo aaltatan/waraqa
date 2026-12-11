@@ -78,6 +78,8 @@ export const ar: Record<keyof typeof en, string> = {
   "note.restoreHint": "انقر مرتين للفتح",
   "note.locate": "إظهارها في مدير الملاحظات",
   "note.fitContent": "ملاءمة الارتفاع للنص",
+  "note.fitWidth": "ملاءمة العرض للنص",
+  "note.fitSize": "ملاءمة العرض والارتفاع للنص",
   "edit.cut": "قص",
   "edit.copy": "نسخ",
   "edit.paste": "لصق",
