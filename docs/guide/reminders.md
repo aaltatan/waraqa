@@ -43,7 +43,8 @@ Waraqa has to be running to remind you, so leave it in the tray, or tick **Start
 ## On your phone too
 
 With [sync](sync.md) on, reminders also ring on your Android phone, as a notification, even when the
-app is closed. The first reminder asks you to allow notifications.
+app is closed. The app asks you to allow notifications after you sign in, or with the first
+reminder.
 
 Press **Done** or **Snooze** on one device and the reminder clears on your other devices as soon
 as they sync, so you aren't reminded twice.

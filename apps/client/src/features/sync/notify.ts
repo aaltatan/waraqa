@@ -2,8 +2,10 @@ import { isPermissionGranted, sendNotification } from "@tauri-apps/plugin-notifi
 import { z } from "zod";
 import { select } from "../../db";
 import { translate, type Key } from "../../i18n";
+import { notifyAndroid } from "../../lib/androidNotification";
 import { hlcNode, hlcNodeOf } from "../../lib/hlc";
 import { notificationId } from "../../lib/ids";
+import { isMobile } from "../../lib/platform";
 import { useSettings } from "../settings/settings";
 import { deviceId, deviceNames } from "./store";
 
@@ -78,7 +80,15 @@ export async function notifyRemote(ids: string[], created: string[], watching: (
       device: names[hlcNodeOf(r.hlc)] ?? translate(prefs.language, "conflict.anotherDevice"),
     }));
 
-  for (const n of describeChanges(changes, (key, vars) => translate(prefs.language, key, vars))) {
-    sendNotification({ id: n.id, title: n.title, body: n.body, ...(n.noteId && { extra: { noteId: n.noteId } }) });
+  const notices = describeChanges(changes, (key, vars) => translate(prefs.language, key, vars));
+
+  if (isMobile) {
+    await notifyAndroid(notices.map(({ noteId, ...n }) => ({ ...n, ...(noteId && { group: `note:${noteId}` }) })));
+
+    return;
+  }
+
+  for (const n of notices) {
+    sendNotification({ id: n.id, title: n.title, body: n.body });
   }
 }

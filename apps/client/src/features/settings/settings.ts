@@ -106,6 +106,8 @@ export const DeviceSettings = z.object({
   syncEvery: z.number().int().min(5).catch(10),
   /** A notification when another device adds or edits a note. */
   notifyRemote: z.boolean().catch(true),
+  /** Android: already asked to allow notifications because of sync (a reminder asks again). */
+  notifyAsked: z.boolean().catch(false),
 });
 
 export const FORMAT_BAR = DeviceSettings.shape.formatBar.unwrap().options;

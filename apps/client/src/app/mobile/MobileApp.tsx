@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { EditorContent } from "@tiptap/react";
-import { isPermissionGranted, onAction, requestPermission } from "@tauri-apps/plugin-notification";
+import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { z } from "zod";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
@@ -208,20 +208,8 @@ export default function MobileApp() {
 
   const [editing, setEditing] = useState<string | null>(null);
 
-  useEffect(() => {
-    const listener = onAction((event) => {
-      const extra = TapExtra.safeParse(event.notification?.extra);
-
-      if (extra.success) {
-        setEditing(extra.data.noteId);
-      }
-    });
-
-    return () => void listener.then((l) => l.unregister());
-  }, []);
-
-  // Links from outside: Share → Waraqa (text for a new note) and the home-screen widget (open a
-  // note, or + for a new one in the group open here). Taken on start too: a link that launched the
+  // Links from outside: Share → Waraqa (text for a new note), the home-screen widget (open a note,
+  // or + for a new one in the group open here) and tapped notifications (open their note). Taken on start too: a link that launched the
   // app arrived before this page was listening.
   useEffect(() => {
     const take = async () => {
@@ -560,8 +548,6 @@ export default function MobileApp() {
   );
 }
 
-const TapExtra = z.object({ noteId: z.string() });
-
 /** A request from a link into the app (src-tauri/src/share.rs). */
 const Incoming = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
@@ -572,15 +558,18 @@ const Incoming = z.discriminatedUnion("kind", [
 /** Answered (or put off) once per app start, so it doesn't come back on every change. */
 let promptDone = false;
 
-/** Explains why the app wants notifications, once there is a reminder that needs them. */
+/** Explains why the app wants notifications, once a reminder or sync needs them. */
 function NotificationPrompt() {
   const t = useT();
 
   const [state, setState] = useState<"hidden" | "ask" | "denied">("hidden");
 
+  // Signed in and wanting to hear about other devices' changes: asked once, not on every start.
+  const forSync = useSettings(({ device }) => device.account !== null && device.notifyRemote && !device.notifyAsked);
+
   useEffect(() => {
     const check = async () => {
-      if (promptDone || (await listPending()).length === 0 || (await isPermissionGranted())) {
+      if (promptDone || (!forSync && (await listPending()).length === 0) || (await isPermissionGranted())) {
         return;
       }
 
@@ -592,7 +581,7 @@ function NotificationPrompt() {
     const off = onChange((c) => c.type === "reminder" && void check());
 
     return () => void off.then((unlisten) => unlisten());
-  }, []);
+  }, [forSync]);
 
   if (state === "hidden") {
     return null;
@@ -602,6 +591,8 @@ function NotificationPrompt() {
     promptDone = true;
 
     setState("hidden");
+
+    void saveDevice({ notifyAsked: true });
   };
 
   return (

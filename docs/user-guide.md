@@ -303,7 +303,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   the sort order (a dot on it means a filter is on). **☰** → **Archive** shows archived
   notes; Settings has Tags and Backup (you choose where the file goes, e.g. Downloads or Drive).
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
-  note, then **Snooze…** (5, 10 or 30 minutes, 1 hour, or 9:00 tomorrow) or **Done**. The first reminder asks you to allow notifications.
+  note, then **Snooze…** (5, 10 or 30 minutes, 1 hour, or 9:00 tomorrow) or **Done**. The app asks you to allow notifications after you sign in, or with the first reminder.
   Done (or Snooze) on one device also clears the reminder on your other devices once they sync.
 - The phone's back button closes the note, the menu or the page you're on.
 - Get it from [Download and install](index.md#download-and-install), or build it yourself with [Build the Android app](install-android.md).

@@ -159,8 +159,9 @@ Pick one way.
   account as on your PC. The browser opens, then sends you back to the app; your notes sync in.
 - Using the app: tap a card to edit it, **+** makes a new note, **☰** shows groups, Trash and
   Settings. The phone's back button closes the note, the menu or the current page.
-- The first time a note has a reminder, the app explains why it wants to show notifications,
-  then Android asks. Say **Allow**, or reminders stay silent.
+- After you sign in, or the first time a note has a reminder, the app explains why it wants to show
+  notifications, then Android asks. Say **Allow**, or reminders and news from your other devices
+  stay silent.
 
 ## Updating
 

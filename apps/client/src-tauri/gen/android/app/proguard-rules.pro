@@ -22,6 +22,10 @@
 # RemoteCheck.check is implemented in Rust (src-tauri/src/background.rs): JNI finds it by name.
 -keep class com.waraqa.app.RemoteCheck { *; }
 
+# The notification plugin's list of scheduled notifications is turned into JSON by its getters. R8
+# drops them, and reading the list (to cancel finished reminders) then fails.
+-keep class app.tauri.notification.PendingNotification { *; }
+
 # WorkManager (SyncCheckWorker) creates its Room database and the worker by reflection. R8 here drops
 # those constructors, and the app then crashes at start ("WorkDatabase_Impl.<init>").
 -keep class * extends androidx.room.RoomDatabase { <init>(); }

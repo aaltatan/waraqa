@@ -63,7 +63,8 @@ and opens for editing.
 ## Reminders and notifications
 
 Reminders ring as a phone notification even when the app is closed. Tap it to open the note, then
-**Snooze…** or **Done**. The first reminder asks you to allow notifications.
+**Snooze…** or **Done**. The app asks you to allow notifications after you
+sign in, or with the first reminder.
 
 When another device changes a note, the phone tells you, even while the app is closed: it checks
 about every 15 minutes while it has a network (Android doesn't allow more often).

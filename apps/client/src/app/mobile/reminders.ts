@@ -1,8 +1,12 @@
-import { active, cancel, pending, removeActive, Schedule, sendNotification } from "@tauri-apps/plugin-notification";
+import { active, cancel, pending, removeActive, Schedule } from "@tauri-apps/plugin-notification";
 import { dueAt, listPending } from "../../features/reminders/reminders";
 import { useSettings } from "../../features/settings/settings";
 import { translate } from "../../i18n";
+import { notifyAndroid } from "../../lib/androidNotification";
 import { notificationId } from "../../lib/ids";
+
+/** Marks reminder notifications, so the ones about other devices' changes are left alone. */
+const GROUP = "reminder:";
 
 /**
  * Hands every future reminder to Android's alarm system, so it fires even when the app is closed.
@@ -16,9 +20,9 @@ export async function scheduleMobileReminders() {
 
   const now = Date.now();
 
-  const shown = new Set(reminders.filter((r) => dueAt(r) <= now).map((r) => `${r.id}@${dueAt(r)}`));
+  const shown = new Set(reminders.filter((r) => dueAt(r) <= now).map((r) => notificationId(r.id)));
 
-  const stale = (await active()).filter((n) => !shown.has(`${String(n.extra.reminderId)}@${String(n.extra.dueAt)}`));
+  const stale = (await active()).filter((n) => n.group?.startsWith(GROUP) && !shown.has(n.id));
 
   if (stale.length > 0) {
     await removeActive(stale.map((n) => ({ id: n.id, tag: n.tag })));
@@ -30,20 +34,20 @@ export async function scheduleMobileReminders() {
     await cancel(scheduled.map((n) => n.id));
   }
 
-  for (const r of reminders) {
-    const at = dueAt(r);
+  // Past ones already rang (or are shown in the app); Android can't schedule into the past.
+  const future = reminders.filter((r) => dueAt(r) > now);
 
-    // Past ones already rang (or are shown in the app); Android can't schedule into the past.
-    if (at <= now) {
-      continue;
-    }
+  if (future.length === 0) {
+    return;
+  }
 
-    sendNotification({
+  await notifyAndroid(
+    future.map((r) => ({
       id: notificationId(r.id),
       title: r.title || translate(lang, "note.untitled"),
       body: translate(lang, "reminder.due"),
-      schedule: Schedule.at(new Date(at), false, true),
-      extra: { noteId: r.note_id, reminderId: r.id, dueAt: at },
-    });
-  }
+      group: `${GROUP}${r.note_id}`,
+      schedule: Schedule.at(new Date(dueAt(r)), false, true),
+    })),
+  );
 }

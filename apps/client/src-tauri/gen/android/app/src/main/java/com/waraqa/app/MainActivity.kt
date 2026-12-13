@@ -7,13 +7,14 @@ import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Before super: the deep-link plugin reads the starting intent when it loads. An activity
     // restored after Android killed the app gets its task's old intent back, maybe a widget link
     // handled long ago: drop that, or reopening the app would open that note again.
-    intent = if (savedInstanceState != null) Intent(Intent.ACTION_MAIN) else shareAsDeepLink(intent)
+    intent = if (savedInstanceState != null) Intent(Intent.ACTION_MAIN) else asDeepLink(intent)
 
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -32,7 +33,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onNewIntent(intent: Intent) {
-    val link = shareAsDeepLink(intent)
+    val link = asDeepLink(intent)
 
     // Also the activity's intent: when Android restarts a killed app for a widget tap or a share,
     // the link arrives here before the deep-link plugin has loaded, and the plugin reads this when
@@ -56,10 +57,22 @@ class MainActivity : TauriActivity() {
   }
 
   /**
+   * A tapped notification arrives as a plain launch carrying the notification's JSON, whose group
+   * is "reminder:<noteId>" or "note:<noteId>" (src/lib/androidNotification.ts). Opened as the link
+   * the widget uses, so the note also opens when the tap starts the app.
+   *
    * "Share → Waraqa" from another app arrives as ACTION_SEND, but the deep-link plugin only passes
    * on VIEW links: turn it into com.waraqa.app://share?text=… (handled in share.rs).
    */
-  private fun shareAsDeepLink(intent: Intent): Intent {
+  private fun asDeepLink(intent: Intent): Intent {
+    // The key is spelled this way in the plugin (TauriNotificationManager.kt).
+    intent.getStringExtra("LocalNotficationObject")?.let { json ->
+      // Any app can start this activity, so the JSON may be anything.
+      val noteId = runCatching { JSONObject(json).optString("group").substringAfter(':', "") }.getOrDefault("")
+
+      return if (noteId.isEmpty()) intent else Intent(Intent.ACTION_VIEW, Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", noteId).build())
+    }
+
     if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) {
       return intent
     }

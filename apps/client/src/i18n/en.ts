@@ -219,9 +219,9 @@ export const en = {
   "manager.title": "Notes Manager",
   "mobile.back": "Back",
   "mobile.menu": "Groups and settings",
-  "notify.title": "Allow reminder notifications?",
+  "notify.title": "Allow notifications?",
   "notify.body":
-    "Waraqa shows a notification when a note's reminder is due, even while the app is closed. Android asks you once.",
+    "Waraqa shows a notification when a note's reminder is due and when another device changes a note, even while the app is closed. Android asks you once.",
   "notify.allow": "Allow",
   "notify.later": "Not now",
   "notify.denied": "Notifications are off. Turn them on in Android Settings → Apps → Waraqa → Notifications.",
