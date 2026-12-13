@@ -50,9 +50,10 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
   pastel, bright) plus 16 deeper shades, an accent color for the app's buttons, and a symbols menu.
 - Copy a note as Markdown or send it by email or WhatsApp on Windows; share its text to any app on Android.
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
-  filters for tag, color and reminders, and several sort orders.
-- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows (or your own .wav file). Done on one device clears it on the others.
-- Version history per note, note templates, duplicate, dark mode, print, export as Markdown or
+  filters for tag, color and reminders, and several sort orders or your own.
+- Links between notes: type `[[` to link to another note, and see which notes link to this one.
+- Reminders, one-time or repeating, with snooze (5 minutes to tomorrow morning) and a choice of sound on Windows (or your own .wav file). Done on one device clears it on the others. A list shows what's coming, by date.
+- Version history per note, showing what changed, note templates, duplicate, dark mode, print, export as Markdown or
   text, and full backups to a file.
 
 **Sync and privacy**

@@ -3,6 +3,34 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.19 — 2026-12-13
+
+### Added
+
+- **Your own order** for notes: choose **My order (drag)** as the sort order, then drag a card onto
+  another to put it in that place, or use **Move up** / **Move down** in a card's menu (also on
+  Android). The order syncs.
+- **Reminders** list, in the Notes Manager's sidebar and Android's **☰** menu: every reminder by
+  date, under Overdue, Today, Tomorrow and Later.
+- **What changed** in Version history compares an earlier version with the text now, line by line.
+  A note edited on two devices at once now marks the lines that differ, too.
+- **Links between notes:** type `[[` (or note menu → **Link to a note…**) and pick a note; click the
+  link to open it. A note's options list the notes that link to it, under **Linked from**.
+- The three **Fit … to text** commands are also in the menu when you right-click a note's text.
+
+### Changed
+
+- **Show / hide all** (`Ctrl+Alt+S`) now also brings back notes you closed with ✕, for the group
+  you're showing.
+- Android asks to allow notifications after you sign in, not only with the first reminder.
+
+### Fixed
+
+- A note made on another device opens on the Windows desktop without taking the keyboard from what
+  you're doing, also after a long time offline or when it's moved into the group you're showing.
+- Android: tapping a notification opens its note even when the app was closed, scheduled reminders
+  survive a restart of the phone, and reminders finished on another device are cleared.
+
 ## 0.1.18 — 2026-12-12
 
 ### Added
