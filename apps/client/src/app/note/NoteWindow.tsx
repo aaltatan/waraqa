@@ -448,6 +448,28 @@ function NoteView({ note }: { note: Note }) {
   const rewrite = (change: (doc: DocNode) => DocNode) =>
     editor?.commands.setContent(change(editor.getJSON() as DocNode) as JSONContent);
 
+  // In the note menu (Window) and in the text's right-click menu.
+  const fits = [
+    {
+      label: t("note.fitContent"),
+      icon: "fitHeight",
+      shortcut: "Alt+Shift+F",
+      onSelect: () => void fitToContent(false, true),
+    },
+    {
+      label: t("note.fitWidth"),
+      icon: "fitWidth",
+      shortcut: "Alt+Shift+W",
+      onSelect: () => void fitToContent(true, false),
+    },
+    {
+      label: t("note.fitSize"),
+      icon: "fitSize",
+      shortcut: "Alt+Shift+Z",
+      onSelect: () => void fitToContent(true, true),
+    },
+  ] satisfies MenuItem[];
+
   // The note menu, in groups (separators between them); a submenu holds rarer commands of one kind.
   const sections: MenuEntry[][] = [
     [
@@ -574,24 +596,7 @@ function NoteView({ note }: { note: Note }) {
             icon: isRolled ? "down" : "up",
             onSelect: () => void setRolled(!rolled.current),
           },
-          {
-            label: t("note.fitContent"),
-            icon: "fitHeight",
-            shortcut: "Alt+Shift+F",
-            onSelect: () => void fitToContent(false, true),
-          },
-          {
-            label: t("note.fitWidth"),
-            icon: "fitWidth",
-            shortcut: "Alt+Shift+W",
-            onSelect: () => void fitToContent(true, false),
-          },
-          {
-            label: t("note.fitSize"),
-            icon: "fitSize",
-            shortcut: "Alt+Shift+Z",
-            onSelect: () => void fitToContent(true, true),
-          },
+          ...fits,
           {
             label: isMinimized ? t("note.restore") : t("note.minimize"),
             icon: "minimize",
@@ -747,7 +752,7 @@ function NoteView({ note }: { note: Note }) {
     })();
   };
 
-  // Right-click in the text: clipboard, insert date, web search and formatting, like any Windows editor.
+  // Right-click in the text: clipboard, insert date, web search, formatting, and fitting the window.
   // Cut, copy and paste are Windows' own items (they send Ctrl+X/C/V), so formatting survives them.
   const openTextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -780,11 +785,15 @@ function NoteView({ note }: { note: Note }) {
           action: () => void searchWeb(selected),
         }));
 
+      const fitItems = await Promise.all(fits.map((f) => format(f.label, f.shortcut, f.icon, f.onSelect)));
+
       const entries = locked
         ? [
             await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
             await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
             ...(search ? [await separator(), search] : []),
+            await separator(),
+            ...fitItems,
           ]
         : [
             await format(t("fmt.undo"), "Ctrl+Z", "undo", () => chain().undo().run()),
@@ -861,6 +870,8 @@ function NoteView({ note }: { note: Note }) {
               ),
             }),
             await format(t("fmt.clear"), undefined, "eraser", () => chain().unsetAllMarks().run()),
+            await separator(),
+            ...fitItems,
           ];
 
       await (await Menu.new({ items: entries })).popup();

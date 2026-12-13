@@ -30,7 +30,7 @@ Any of these makes a new note on the desktop:
 - **Resize** it by dragging any edge or corner.
 - While you drag, a note **snaps** to the screen edges and lines up beside, above or below other
   notes when it comes close. Keep dragging to pull it free.
-- **Fit height to text** (`Alt+Shift+F`, in **☰ → Window**) makes the note exactly as tall as its
+- **Fit height to text** (`Alt+Shift+F`, also in **☰ → Window** and the text's right-click menu) makes the note exactly as tall as its
   text. **Fit width to text** (`Alt+Shift+W`) makes it as wide as its longest line (at most 60%
   of the screen), and **Fit width and height to text** (`Alt+Shift+Z`) does both.
 

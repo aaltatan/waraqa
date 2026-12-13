@@ -62,7 +62,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Fit height to text** (`Alt+Shift+F`) makes the note exactly as tall as its text, so nothing
   scrolls and there's no empty space below. **Fit width to text** (`Alt+Shift+W`) makes it as wide
   as its longest line (at most 60% of the screen), and **Fit width and height to text**
-  (`Alt+Shift+Z`) does both. **Hide other notes** (`Alt+F3`) leaves only this note on
+  (`Alt+Shift+Z`) does both. They're in the note menu's **Window ▸** and when you right-click in
+  the text. **Hide other notes** (`Alt+F3`) leaves only this note on
   the desktop; `Ctrl+Alt+S` or tray → **Show all notes** brings the others back.
 - **Minimize to a dot** (`Alt+M`) shrinks a note to a small round dot of its color, out of the way
   but still on the desktop. Drag the dot to move it; **double-click** it (or right-click it for the
@@ -81,8 +82,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **Search the web** for the selected words (opens your browser), **Insert symbol ▸** (✓ ✗ → ★ ♥ ⚠ ☐ ☑
   and common emoji; Windows' own emoji panel, `Win+.`, has the rest), and Bold, Italic, Underline,
   Strike, Highlight, **Change case ▸** (UPPERCASE, lowercase or Title Case, for the selected text;
-  formatting stays), **Alignment ▸**, **Line spacing ▸** and **Clear formatting**. In a locked note
-  it only has Copy, Select all and Search.
+  formatting stays), **Alignment ▸**, **Line spacing ▸** and **Clear formatting**, and the three
+  **Fit … to text** commands. In a locked note it only has Copy, Select all, Search and Fit.
 - **Alignment and line spacing** work per paragraph (or on every paragraph you select).
   Alignment is *start*, *center*, *end* or *justify*: start means the side the paragraph's
   language starts on, so an Arabic paragraph aligned to start sits on the right and an English one

@@ -25,7 +25,8 @@ numbered lists, checklist and link. On Android it also has line spacing.
 (`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
 **Insert symbol ▸** (✓ ✗ → ★ ☐ ☑ and common emoji; `Win+.` opens Windows' emoji panel for
 the rest), the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case),
-**Alignment ▸**, **Line spacing ▸** (1, 1.15, 1.5 or 2) and **Clear formatting**.
+**Alignment ▸**, **Line spacing ▸** (1, 1.15, 1.5 or 2), **Clear formatting**,
+and fitting the note's height, width or both to its text.
 
 {: .tip }
 Alignment follows the paragraph's language: "start" is the right side for Arabic and the left side
