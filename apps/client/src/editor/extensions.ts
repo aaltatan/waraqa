@@ -12,14 +12,22 @@ import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
 import { ListDirection } from "./listDirection";
 import { NestedChecks } from "./nestedChecks";
+import { NoteLink, noteIdOf, type NoteLinkHandlers } from "./noteLink";
 import { MultiCursor } from "./multiCursor";
 import { VscodeKeys } from "./vscodeKeys";
 
 /** Editor setup shared by every note. Paragraph direction comes from the editor's `textDirection: "auto"`. */
-export function noteExtensions(placeholder: () => string) {
+export function noteExtensions(placeholder: () => string, links?: NoteLinkHandlers) {
   return [
     // shortcut: links aren't opened on click (the webview would navigate away); opening them in the browser needs the opener plugin.
-    StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
+    StarterKit.configure({
+      link: {
+        openOnClick: false,
+        isAllowedUri: (url, { defaultValidate }) => defaultValidate(url) || noteIdOf(url) !== null,
+      },
+      codeBlock: false,
+    }),
+    NoteLink.configure(links),
     // ```js + Enter (or just ```) makes a code block; with no language the code is auto-detected.
     CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
     TaskList,

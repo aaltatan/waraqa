@@ -22,6 +22,8 @@ export const NoteRow = z.object({
   locked: z.number(),
   /** Dots, lines or grid behind the text (see PAPERS); null is plain. */
   paper: z.enum(["dots", "lines", "grid"]).nullable().catch(null),
+  /** Place in the manual sort, smallest first; null until the note is moved (see manualOrder). */
+  sort_order: z.number().nullable(),
   archived_at: z.number().nullable(),
   trashed_at: z.number().nullable(),
   created_at: z.number(),
@@ -46,6 +48,7 @@ const EDITABLE = [
   "pinned",
   "locked",
   "paper",
+  "sort_order",
   "archived_at",
   "trashed_at",
 ] as const;

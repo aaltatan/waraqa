@@ -74,6 +74,7 @@ works while the note is focused.
 |---|---|---|
 | Find / Replace | `Ctrl+F` / `Ctrl+H` | Search in this note, and replace. |
 | Insert date and time | `Alt+Shift+D` | Types today's date and time at the cursor. |
+| Link to a note… | type `[[` | Links to another note (see [Writing in a note](writing.md#links-between-notes)). |
 | Rename | `F2` | Gives the note a title, in a small window in the middle of the screen. |
 | Group, tags, reminder… | `Alt+O` | Opacity, group, tags, sync, reminder and version history. |
 | Pin to top of the list | `Alt+Shift+P` | Keeps the note first in the Notes Manager. |

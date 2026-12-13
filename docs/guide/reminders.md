@@ -24,8 +24,13 @@ Let a note remind you at a set time, once or again and again.
 
 ![The reminder section in the note options: When, Repeat, Save and Remove](../assets/screenshots/note-options.jpg)
 
-**Remove** deletes the reminder. To find all notes with a reminder, tick **With reminder** above
-the cards in the Notes Manager.
+**Remove** deletes the reminder.
+
+## See what's coming
+
+Click **Reminders** in the Notes Manager's sidebar (on Android: **☰ → Reminders**). It lists your
+reminders by date, under **Overdue**, **Today**, **Tomorrow** and **Later**. Click one to open its
+note. Notes in the Archive aren't listed.
 
 ## When it's due
 

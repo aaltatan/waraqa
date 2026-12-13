@@ -26,6 +26,20 @@ export function dueAt(reminder: Reminder): number {
   return reminder.snoozed_until ?? reminder.fire_at;
 }
 
+/** Headings of the reminders list, in order. */
+export const BUCKETS = ["overdue", "today", "tomorrow", "later"] as const;
+
+/** The heading a due time goes under, by calendar day in local time. */
+export function bucketOf(due: number, now: Date): (typeof BUCKETS)[number] {
+  const midnight = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days).getTime();
+
+  if (due <= now.getTime()) {
+    return "overdue";
+  }
+
+  return due < midnight(1) ? "today" : due < midnight(2) ? "tomorrow" : "later";
+}
+
 /** The note's open reminder (the UI keeps one per note). */
 export async function getActiveReminder(noteId: string): Promise<Reminder | null> {
   const [row] = await select(

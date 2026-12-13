@@ -51,7 +51,8 @@ Waraqa keeps earlier versions of each note's text: one when you start editing af
 most every 10 minutes), and one for each edit that arrives from another device.
 
 Open them with **☰ → Group, tags, reminder… → Version history**. **Restore** brings a version
-back; the text it replaces is kept too, so a restore can be undone. Each device keeps the last 30
+back; the text it replaces is kept too, so a restore can be undone. **What changed** shows how a
+version differs from the text now: **−** lines were in it, **+** lines were added since. Each device keeps the last 30
 versions of each note.
 
 ## Export, print and templates

@@ -1,6 +1,6 @@
 import type { Note } from "../notes/notes";
 
-export const SORTS = ["updated", "created", "title", "color"] as const;
+export const SORTS = ["updated", "created", "title", "color", "manual"] as const;
 
 export type SortBy = (typeof SORTS)[number];
 
@@ -33,12 +33,43 @@ export function sortNotes(notes: Note[], by: SortBy): Note[] {
       case "color":
         return a.color.localeCompare(b.color) || b.updated_at - a.updated_at;
 
+      case "manual":
+        return manualOrder(a) - manualOrder(b);
+
       default:
         return b.updated_at - a.updated_at;
     }
   };
 
   return [...notes].sort((a, b) => b.pinned - a.pinned || order(a, b));
+}
+
+/** A note that was never moved sits by its creation date, newest first. */
+const manualOrder = (n: Note) => n.sort_order ?? -n.created_at;
+
+/**
+ * The `sort_order` that puts `moved` in `target`'s place in the list as shown (`notes`, manual sort);
+ * the cards between them shift. Null when it can't go there: pinned notes stay above the others.
+ */
+export function orderAt(notes: Note[], moved: Note, target: Note): number | null {
+  const from = notes.findIndex((n) => n.id === moved.id);
+
+  const to = notes.findIndex((n) => n.id === target.id);
+
+  if (from === -1 || to === -1 || from === to || moved.pinned !== target.pinned) {
+    return null;
+  }
+
+  const beyond = notes[from < to ? to + 1 : to - 1];
+
+  const edge = manualOrder(target);
+
+  if (beyond?.pinned !== target.pinned) {
+    return from < to ? edge + 1 : edge - 1;
+  }
+
+  // shortcut: halving the gap runs out of digits after dozens of moves into one spot; renumber the list if that happens.
+  return (edge + manualOrder(beyond)) / 2;
 }
 
 /** `matches`: ids found by the text search, or null when there is no query. */

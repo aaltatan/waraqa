@@ -190,8 +190,13 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **New note:** `Ctrl+N` in the manager makes a note in the group that is open.
 - **Find notes:** `Ctrl+F` jumps to the box above the cards, which searches titles and text as you
   type (Arabic too: أحمد finds احمد, حليب finds والحليب). Next to it: filter by tag, color or
-  "with reminder", and the sort order (last edited, created, title, color). **Clear** removes the
-  search and filters. Pinned notes always come first.
+  "with reminder", and the sort order (last edited, created, title, color, or your own). **Clear**
+  removes the search and filters. Pinned notes always come first.
+- **Your own order:** choose **My order (drag)** as the sort order, then drag a card onto another
+  one to put it in that place (or right-click a card → **Move up** / **Move down**). It works while
+  no search or filter is on. New notes start at the top, and the order syncs to your other devices.
+- **Reminders** in the sidebar lists every note with a reminder by date, under **Overdue**,
+  **Today**, **Tomorrow** and **Later**. Click one to open its note. Archived notes aren't listed.
 - **Tags, pin, archive:** in the note menu. Type a tag name and press Enter to add it; click a tag
   to take it off. **Archive** takes a note off the desktop and out of the list; find it under
   **Archive** in the manager. Rename or delete tags in Settings → Tags.
@@ -212,7 +217,14 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Version history:** note menu → **Version history** lists earlier versions of the text (one
   is kept when you start editing after a pause, at most every 10 minutes, and for edits that
   arrive from your other devices). **Restore** brings one back; the text it replaces is kept
-  too, so a restore can be undone. Each device keeps the last 30 versions per note.
+  too, so a restore can be undone. **What changed** compares a version with the text now, line by
+  line: **−** lines were in that version, **+** lines were added since. Each device keeps the last
+  30 versions per note.
+- **Links between notes:** type `[[` in a note (or note menu → **Link to a note…**) and pick a
+  note: its title is inserted as a link. With some text selected, the menu command turns that text
+  into the link. Click the link to open the note. A note's options (`Alt+O`) list the notes that
+  link to it under **Linked from**. Renaming a note doesn't change links already made to it; they
+  still work.
 - **Reminders:** note menu → Reminder. When it's due the note pops up with a banner and Windows
   shows a notification with a sound (Settings → This computer → **Reminder sound**: Reminder,
   Windows default, Alarm, Ringing, Silent, or **Sound file (.wav)…** to play your own WAV file). In the banner, **Snooze…** waits 5, 10 or 30 minutes, 1 hour, or until 9:00
@@ -244,8 +256,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
   the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
-  time, it shows a banner saying on which device and when the other version was written: look
-  at it and pick one. Either choice clears the banner and drops the version you didn't keep
+  time, it shows a banner saying on which device and when the other version was written. **Show
+  other version** marks the lines that differ; then pick one. Either choice clears the banner and drops the version you didn't keep
   (the note's version history still has earlier versions).
 - **Keep a note on this device only:** in the note's **☰** menu, untick **Sync this note**. The
   note and its reminder then stay on this device and never go to Google Drive. If it had already
@@ -272,8 +284,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   **Merge into one note** (as on Windows), **Archive** and **Move to trash** (in the Archive: **Move out of archive**; in the Trash:
   **Restore** and **Delete forever**). **✕** or the back button ends the selection. **Undo** after
   trashing or archiving brings back the whole batch.
-- **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**, Trash
-  and Settings (sign in with Google there to sync).
+- **☰** opens the menu: all notes, notes without a group, your groups, **+ New group**,
+  **Reminders** (by date, as on Windows), Trash and Settings (sign in with Google there to sync).
 - **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.
   Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
@@ -297,6 +309,10 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   swiped sideways: the home screen uses that to change pages.) The small number at the bottom
   says which note you're on, such as 3 / 12, and the badge in the top corner names the group (or
   says **All notes**). **+** in the corner makes a new note in that group. The widget catches up with your changes when you leave the app.
+- **Links between notes** work as on Windows: type `[[`, or note **⋮** → **Link to a note…**, and
+  tap a link to open its note.
+- **Your own order:** with the sort order **My order (drag)**, use a card's **⋮** → **Move up** or
+  **Move down** (dragging is only on Windows).
 - The **search** button at the top finds a note, as `Ctrl+Alt+K` does on Windows.
 - Settings → Theme switches dark mode (or follows the phone's setting).
 - Search sits above the cards; the button next to it opens the tag, color and reminder filters and

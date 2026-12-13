@@ -36,6 +36,9 @@ Trash and Settings. The group you open there is also the group the widget shows.
 
 ## Cards
 
+- **☰ → Reminders** lists your reminders by date.
+- **Your own order:** choose **My order (drag)** as the sort order, then use **⋮** on a card →
+  **Move up** or **Move down**.
 - **⋮** on a card: **Open**, **Pin**, **Duplicate**, **Archive** and **Move to trash**.
 - **Select several:** touch and hold a card, then tap more cards. **⋮** in the top bar then acts on
   all of them, and **Merge into one note** joins them. **✕** or back ends the selection.

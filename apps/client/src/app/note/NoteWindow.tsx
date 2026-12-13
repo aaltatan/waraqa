@@ -26,6 +26,8 @@ import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../featu
 import { copyMarkdown, exportNote, sendNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
+import { LinkPicker } from "../../features/notes/LinkPicker";
+import { openPalette } from "../../features/search/Palette";
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { showNoteInfo } from "../../features/notes/info";
 import { saveAsTemplate } from "../../features/notes/templates";
@@ -169,7 +171,20 @@ function NoteView({ note }: { note: Note }) {
   // Set on load; the Rust scheduler's `reminder:due` event triggers the reload at the due time.
   const [isDue, setIsDue] = useState(false);
 
-  const { editor, save } = useNoteEditor(note);
+  /** Follows a link to another note. Archived notes can't go on the desktop. */
+  const openLinked = async (target: string) => {
+    const linked = await getNote(target);
+
+    if (!linked || linked.trashed_at !== null || linked.archived_at !== null) {
+      window.alert(t("link.gone"));
+
+      return;
+    }
+
+    await openNote(target);
+  };
+
+  const { editor, save } = useNoteEditor(note, { onPick: openPalette, onOpen: (target) => void openLinked(target) });
 
   useUndoKeys();
 
@@ -482,6 +497,17 @@ function NoteView({ note }: { note: Note }) {
               icon: "edit",
               shortcut: "Alt+Shift+D",
               onSelect: () => editor && insertDateTime(editor, lang),
+            },
+            {
+              label: t("link.add"),
+              icon: "link",
+              onSelect: () => {
+                void setRolled(false);
+
+                setMenuOpen(false);
+
+                openPalette();
+              },
             },
           ] satisfies MenuEntry[])
         : []),
@@ -1042,7 +1068,7 @@ function NoteView({ note }: { note: Note }) {
           <>
             {isDue && reminder && <ReminderBanner reminder={reminder} />}
 
-            {note.has_conflict === 1 && <ConflictBanner noteId={id} />}
+            {note.has_conflict === 1 && <ConflictBanner noteId={id} currentText={note.content_text} />}
 
             {editor && menuOpen && (
               <NoteMenu
@@ -1052,6 +1078,7 @@ function NoteView({ note }: { note: Note }) {
                 onOpacity={changeOpacity}
                 reminder={reminder}
                 onBack={() => setMenuOpen(false)}
+                onOpenNote={(target) => void openLinked(target)}
                 onTrash={() => {
                   save.flush();
 
@@ -1090,6 +1117,8 @@ function NoteView({ note }: { note: Note }) {
             {editor && showFormatBar && !menuOpen && !locked && (
               <Toolbar editor={editor} note={note} onPreview={setPreviewColor} />
             )}
+
+            {editor && <LinkPicker editor={editor} noteId={id} />}
           </>
         )}
       </div>

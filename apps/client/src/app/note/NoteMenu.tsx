@@ -7,6 +7,8 @@ import { exportNote, shareNote } from "../../features/notes/markdown";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
 import { saveAsTemplate } from "../../features/notes/templates";
 import { isMobile } from "../../lib/platform";
+import { Backlinks } from "../../features/notes/Backlinks";
+import { openPalette } from "../../features/search/Palette";
 import { HistoryList } from "../../features/history/HistoryList";
 import { RenameDialog } from "../../features/notes/RenameDialog";
 import { openRename } from "../../features/desktop/desktop";
@@ -32,6 +34,8 @@ type Props = {
   onTrash: () => void;
   /** Archives the note, or takes it out of the archive. */
   onArchive: () => void;
+  /** Opens another note (from Linked from). */
+  onOpenNote: (id: string) => void;
   /** Desktop: open the copy made by Duplicate. */
   onDuplicated?: (id: string) => void;
   /** False hides the action buttons (desktop has them in the note's context menu). */
@@ -269,6 +273,22 @@ export function NoteMenu(props: Props) {
             </button>
           )}
 
+          {!locked && (
+            <button
+              type="button"
+              onClick={() => {
+                onBack();
+
+                openPalette();
+              }}
+              className={action}
+            >
+              <Icon name="link" />
+
+              {t("link.add")}
+            </button>
+          )}
+
           <button type="button" onClick={() => void showNoteInfo(note, lang)} className={action}>
             <Icon name="info" />
 
@@ -371,7 +391,9 @@ export function NoteMenu(props: Props) {
 
       {error && <p role="alert">{error}</p>}
 
-      <HistoryList noteId={note.id} onRestored={onBack} />
+      <Backlinks noteId={note.id} onOpen={props.onOpenNote} />
+
+      <HistoryList noteId={note.id} currentText={note.content_text} onRestored={onBack} />
     </div>
   );
 }

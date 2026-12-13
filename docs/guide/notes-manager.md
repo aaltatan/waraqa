@@ -63,7 +63,14 @@ Start typing in **Search notes** (`Ctrl+F`) to search titles and text as you typ
 - **All tags**: only notes with a tag.
 - **All colors**: only notes of one color.
 - **With reminder**: only notes that have a reminder.
-- **Last edited**: the order (last edited, created, title or color).
+- **Last edited**: the order (last edited, created, title, color or your own).
+
+### Your own order
+
+Choose **My order (drag)** as the order, then drag a card onto another one: it takes that card's
+place. You can also right-click a card and choose **Move up** or **Move down**. New notes start at
+the top, pinned notes stay first, and the order syncs to your other devices. Clear any search or
+filter first; cards can't be moved while one is on.
 
 Search understands Arabic spelling: أحمد finds احمد, and حليب finds الحليب and والحليب.
 

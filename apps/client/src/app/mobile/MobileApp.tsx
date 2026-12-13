@@ -13,6 +13,7 @@ import {
   fromText,
   deleteNoteForever,
   emptyTrash,
+  getNote,
   previewLines,
   updateNote,
   type Note,
@@ -20,12 +21,14 @@ import {
 import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
-import { useBulkMenu, useCardMenu } from "../../features/notes/useCardMenu";
+import { useBulkMenu, useCardMenu, type CardActions } from "../../features/notes/useCardMenu";
+import { LinkPicker } from "../../features/notes/LinkPicker";
 import { changeNote, recordNew } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
 import { fromTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, listPending, type Reminder } from "../../features/reminders/reminders";
+import { RemindersList } from "../../features/reminders/RemindersList";
 import { isFiltered } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { closePalette, openPalette, Palette, usePalette } from "../../features/search/Palette";
@@ -45,7 +48,19 @@ import { RenameDialog } from "../../features/notes/RenameDialog";
 import { NoteMenu } from "../note/NoteMenu";
 
 /** undefined = all notes, null = notes without a group. */
-type Screen = { kind: "notes"; group?: string | null } | { kind: "archive" } | { kind: "trash" } | { kind: "settings" };
+type Screen =
+  | { kind: "notes"; group?: string | null }
+  | { kind: "reminders" }
+  | { kind: "archive" }
+  | { kind: "trash" }
+  | { kind: "settings" };
+
+/** What a card's menu does on a phone (there are no note windows to close). */
+const cardActions = (open: (id: string) => void): CardActions => ({
+  open,
+  archive: (id) => updateNote(id, { archived_at: Date.now() }),
+  trash: (id) => updateNote(id, { trashed_at: Date.now() }),
+});
 
 const iconButton = "flex size-12 shrink-0 items-center justify-center rounded-full active:bg-black/10";
 
@@ -293,6 +308,19 @@ export default function MobileApp() {
 
   const list = useNoteList();
 
+  const reorder = useSettings((s) => s.device.sortBy) === "manual" && !isFiltered(list.filters);
+
+  /** Follows a link to another note. Reads it fresh: the editor keeps the first version of this function. */
+  const openLinked = async (id: string) => {
+    const linked = await getNote(id);
+
+    if (linked && linked.trashed_at === null) {
+      setEditing(id);
+    } else {
+      window.alert(t("link.gone"));
+    }
+  };
+
   const active = notes.filter((n) => n.trashed_at === null && n.archived_at === null);
 
   const archived = notes.filter((n) => n.trashed_at === null && n.archived_at !== null);
@@ -364,7 +392,12 @@ export default function MobileApp() {
   if (editingNote) {
     return (
       <>
-        <MobileEditor key={editingNote.id} note={editingNote} onClose={() => setEditing(null)} />
+        <MobileEditor
+          key={editingNote.id}
+          note={editingNote}
+          onClose={() => setEditing(null)}
+          onOpenNote={(id) => void openLinked(id)}
+        />
 
         <NotificationPrompt />
       </>
@@ -378,11 +411,13 @@ export default function MobileApp() {
         ? t("manager.archive")
         : screen.kind === "settings"
           ? t("manager.settings")
-          : screen.group === undefined
-            ? t("manager.allNotes")
-            : screen.group === null
-              ? t("manager.ungrouped")
-              : (groups.find((g) => g.id === screen.group)?.name ?? "");
+          : screen.kind === "reminders"
+            ? t("reminders.title")
+            : screen.group === undefined
+              ? t("manager.allNotes")
+              : screen.group === null
+                ? t("manager.ungrouped")
+                : (groups.find((g) => g.id === screen.group)?.name ?? "");
 
   async function addNote(template?: Template) {
     const { prefs } = useSettings.getState();
@@ -486,6 +521,8 @@ export default function MobileApp() {
           <FilterBar filters={list.filters} onChange={list.setFilters} tags={list.tags} className="mb-3 text-base" />
         )}
 
+        {screen.kind === "reminders" && <RemindersList notes={notes} actions={cardActions(setEditing)} />}
+
         {screen.kind === "trash" && (
           <Cards
             notes={trashed}
@@ -505,7 +542,7 @@ export default function MobileApp() {
         )}
 
         {screen.kind === "notes" && (
-          <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"), "note")} {...cards} />
+          <Cards notes={list.apply(shown)} empty={empty(t("manager.empty"), "note")} {...cards} reorder={reorder} />
         )}
       </PullToSync>
 
@@ -756,6 +793,16 @@ function Drawer(props: {
         <div className="mt-auto space-y-0.5 pt-4">
           <button
             type="button"
+            className={item(screen.kind === "reminders")}
+            onClick={() => props.onPick({ kind: "reminders" })}
+          >
+            <Icon name="bell" className="size-4" />
+
+            <span className="flex-1">{t("reminders.title")}</span>
+          </button>
+
+          <button
+            type="button"
             className={item(screen.kind === "archive")}
             onClick={() => props.onPick({ kind: "archive" })}
           >
@@ -815,6 +862,7 @@ function Cards({
   loaded,
   mode = "notes",
   selected,
+  reorder = false,
   onOpen,
   onSelect,
 }: {
@@ -825,6 +873,8 @@ function Cards({
   loaded: boolean;
   mode?: "notes" | "archive" | "trash";
   selected?: ReadonlySet<string>;
+  /** Manual sort: the card menu gets Move up and Move down. */
+  reorder?: boolean;
   onOpen: (id: string) => void;
   onSelect: (id: string) => void;
 }) {
@@ -836,11 +886,7 @@ function Cards({
 
   const trash = mode === "trash";
 
-  const menu = useCardMenu(mode, {
-    open: onOpen,
-    archive: async (id) => void (await updateNote(id, { archived_at: Date.now() })),
-    trash: async (id) => void (await updateNote(id, { trashed_at: Date.now() })),
-  });
+  const menu = useCardMenu(mode, cardActions(onOpen), reorder ? notes : []);
 
   if (notes.length === 0) {
     return loaded ? empty : null;
@@ -957,14 +1003,16 @@ function Cards({
 }
 
 /** Full-screen editor for one note. */
-function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
+function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id: string) => void }) {
+  const { note, onClose, onOpenNote } = props;
+
   const t = useT();
 
   const dark = useSettings((s) => s.dark);
 
   const palette = useSettings((s) => s.prefs.palette);
 
-  const { editor, save } = useNoteEditor(note);
+  const { editor, save } = useNoteEditor(note, { onPick: openPalette, onOpen: onOpenNote });
 
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -1072,7 +1120,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
 
       {isDue && reminder && <ReminderBanner reminder={reminder} />}
 
-      {note.has_conflict === 1 && <ConflictBanner noteId={note.id} />}
+      {note.has_conflict === 1 && <ConflictBanner noteId={note.id} currentText={note.content_text} />}
 
       {editor && menuOpen && (
         <div className="flex min-h-0 flex-1 text-base">
@@ -1081,6 +1129,7 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
             editor={editor}
             reminder={reminder}
             onBack={() => setMenuOpen(false)}
+            onOpenNote={onOpenNote}
             onTrash={() => {
               save.flush();
 
@@ -1119,6 +1168,8 @@ function MobileEditor({ note, onClose }: { note: Note; onClose: () => void }) {
       )}
 
       {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
+
+      {editor && <LinkPicker editor={editor} noteId={note.id} />}
     </div>
   );
 }

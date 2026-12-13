@@ -77,7 +77,8 @@ tell them apart.
 ## When a note was edited in two places
 
 If you change the same note on two devices before they sync, Waraqa keeps both. The note shows a
-banner saying on which device and when the other version was written. Look at it and pick the one
+banner saying on which device and when the other version was written. **Show other version** marks
+the lines that differ (**−** only in the current text, **+** only in the other version); pick the one
 to keep. The note's version history still has earlier versions.
 
 ## Keep a note on one device

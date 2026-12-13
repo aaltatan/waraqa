@@ -223,5 +223,14 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE notes ADD COLUMN paper TEXT;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 11,
+        description: "manual note order",
+        sql: "
+            -- Synced: the note's place in the manual sort, smallest first; NULL until it's moved (newest first).
+            ALTER TABLE notes ADD COLUMN sort_order REAL;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

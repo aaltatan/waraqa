@@ -26,6 +26,7 @@ export const COLUMNS = {
       pinned: "pinned",
       locked: "locked",
       paper: "paper",
+      sortOrder: "sort_order",
       archivedAt: "archived_at",
       trashedAt: "trashed_at",
       createdAt: "created_at",
@@ -77,7 +78,7 @@ const BOOLEAN_FIELDS = new Set(["pinned", "locked"]);
  * Fields added after release are left out while they hold their default, so notes recorded before
  * stay unchanged (no re-upload of every note) and older app versions see what they always saw.
  */
-const OMIT_DEFAULT: Record<string, unknown> = { locked: false, paper: null };
+const OMIT_DEFAULT: Record<string, unknown> = { locked: false, paper: null, sortOrder: null };
 
 type TableType = keyof typeof COLUMNS;
 

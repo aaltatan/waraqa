@@ -81,6 +81,14 @@ Type a border line such as `+------+-------+` and press `Enter`: it becomes a ta
 for each `+---+` piece. `Tab` moves to the next cell and adds a row at the end; `Shift+Tab` goes
 back.
 
+## Links between notes
+
+Type `[[` in a note and pick another note: its title appears as a link. Click the link to open that
+note. You can also select some text and use **☰ → Link to a note…** to turn that text into the link.
+
+The note's options (`Alt+O`) list the notes that link to it, under **Linked from**. Renaming a note
+doesn't change the text of links already made to it; they still open it.
+
 ## Find and replace
 
 - `Ctrl+F` opens a find bar on the note. Every match is highlighted. `Enter` or `F3` goes to the

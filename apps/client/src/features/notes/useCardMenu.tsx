@@ -7,6 +7,7 @@ import type { Key } from "../../i18n";
 import { deleteNoteForever, duplicateNote, type Note, type NotePatch } from "./notes";
 import { changeNote, changeNotes, record, recordNew } from "./undo";
 import { mergeNotes } from "./merge";
+import { orderAt } from "../search/filter";
 
 /** How a platform opens, archives and trashes a note (the desktop also closes its window). */
 export type CardActions = {
@@ -17,9 +18,10 @@ export type CardActions = {
 
 /**
  * The menu of a note card (right-click on desktop, the ⋮ button on Android): what can be done to a
- * note without opening it. Render `element` once next to the cards.
+ * note without opening it. `ordered` is the list as shown while it's in the manual order: it adds Move
+ * up and Move down. Render `element` once next to the cards.
  */
-export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardActions) {
+export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardActions, ordered: Note[] = []) {
   const t = useT();
 
   const menu = useContextMenu();
@@ -50,6 +52,26 @@ export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardAc
       }),
   });
 
+  const moveItems = (note: Note): MenuItem[] => {
+    const at = ordered.findIndex((n) => n.id === note.id);
+
+    return ([-1, 1] as const).flatMap((step) => {
+      const target = at === -1 ? undefined : ordered[at + step];
+
+      const sort_order = target ? orderAt(ordered, note, target) : null;
+
+      return sort_order === null
+        ? []
+        : [
+            {
+              label: t(step === -1 ? "sort.moveUp" : "sort.moveDown"),
+              icon: step === -1 ? "up" : "down",
+              onSelect: () => void changeNote(note, { sort_order }),
+            } satisfies MenuItem,
+          ];
+    });
+  };
+
   const items = (note: Note): MenuItem[] =>
     mode === "trash"
       ? [
@@ -76,6 +98,7 @@ export function useCardMenu(mode: "notes" | "archive" | "trash", actions: CardAc
               icon: "pin",
               onSelect: () => void changeNote(note, { pinned: note.pinned === 1 ? 0 : 1 }),
             },
+            ...moveItems(note),
             { label: t("note.duplicate"), icon: "copy", onSelect: () => void duplicateNote(note).then(recordNew) },
             {
               label: t("note.archive"),

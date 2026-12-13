@@ -69,6 +69,8 @@ const PAYLOADS = {
     locked: z.boolean().optional(),
     // Left out while plain (see store.ts), and by older app versions.
     paper: z.string().optional(),
+    // Left out until the note is moved in the manual sort, and by older app versions.
+    sortOrder: z.number().optional(),
     archivedAt: nullableNumber,
     trashedAt: nullableNumber,
     createdAt: z.number(),

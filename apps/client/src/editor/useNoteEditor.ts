@@ -7,11 +7,12 @@ import { translate } from "../i18n";
 import { debounce } from "../lib/debounce";
 import { parseContent } from "./content";
 import { noteExtensions } from "./extensions";
+import type { NoteLinkHandlers } from "./noteLink";
 
 type Body = { content: string; text: string };
 
 /** The TipTap editor for one note: saves edits (debounced) and shows bodies that arrive from sync. */
-export function useNoteEditor(note: Note) {
+export function useNoteEditor(note: Note, links: NoteLinkHandlers) {
   const { id } = note;
 
   // The body this editor last loaded or saved; any other body in the row came from elsewhere (sync).
@@ -63,7 +64,7 @@ export function useNoteEditor(note: Note) {
   }
 
   const editor = useEditor({
-    extensions: noteExtensions(() => translate(useSettings.getState().prefs.language, "note.placeholder")),
+    extensions: noteExtensions(() => translate(useSettings.getState().prefs.language, "note.placeholder"), links),
     content: parseContent(note.content),
     editable: note.locked !== 1,
     textDirection: "auto",

@@ -20,6 +20,7 @@ const BackupNote = NoteRow.omit({ has_conflict: true }).extend({
   // Missing from backups made before notes could be locked.
   locked: z.number().default(0),
   paper: z.enum(["dots", "lines", "grid"]).nullable().catch(null),
+  sort_order: z.number().nullable().default(null),
 });
 
 const NoteTag = z.object({ note_id: z.string(), tag_id: z.string() });

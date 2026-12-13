@@ -3,6 +3,7 @@ import { z } from "zod";
 import { execute, select } from "../../db";
 import { notifyChange } from "../../lib/events";
 import { hlcNodeOf, hlcTime } from "../../lib/hlc";
+import { DiffView } from "../history/DiffView";
 import { keepVersion } from "../history/history";
 import { updateNote } from "../notes/notes";
 import { useSettings, useT } from "../settings/settings";
@@ -21,7 +22,7 @@ async function clearConflict(noteId: string) {
 }
 
 /** Shown on a note whose body was edited on two devices at once; the other body is in local_revisions. */
-export function ConflictBanner({ noteId }: { noteId: string }) {
+export function ConflictBanner({ noteId, currentText }: { noteId: string; currentText: string }) {
   const t = useT();
 
   const lang = useSettings((s) => s.prefs.language);
@@ -94,9 +95,7 @@ export function ConflictBanner({ noteId }: { noteId: string }) {
       </div>
 
       {other && open && (
-        <p dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap rounded bg-white/40 px-2 py-1">
-          {other.content_text}
-        </p>
+        <DiffView before={currentText} after={other.content_text} hint={t("conflict.changesHint")} />
       )}
     </div>
   );

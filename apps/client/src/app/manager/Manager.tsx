@@ -9,7 +9,8 @@ import { useBulkMenu, useCardMenu } from "../../features/notes/useCardMenu";
 import { changeNote, useUndoKeys } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
-import { isFiltered, NO_FILTERS } from "../../features/search/filter";
+import { RemindersList } from "../../features/reminders/RemindersList";
+import { isFiltered, NO_FILTERS, orderAt } from "../../features/search/filter";
 import { FilterBar } from "../../features/search/FilterBar";
 import { openPalette, Palette } from "../../features/search/Palette";
 import { useNoteList } from "../../features/search/useNoteList";
@@ -26,7 +27,7 @@ import { setView, useManagerView } from "./view";
 
 const button = "inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-gray-200";
 
-/** Drag-and-drop type for a note card being dragged onto a group. */
+/** Drag-and-drop type for a note card being dragged onto a group, or onto another card (manual sort). */
 const NOTE_DRAG = "application/x-waraqa-note";
 
 const primary = "inline-flex items-center gap-1.5 rounded bg-accent px-3 py-1.5 text-on-accent hover:bg-accent/85";
@@ -121,6 +122,9 @@ export default function Manager() {
   const trashed = notes.filter((n) => n.trashed_at !== null);
 
   const filtered = isFiltered(list.filters);
+
+  // Cards can be dragged into order only while the whole list shows, in that order.
+  const reorder = useSettings((s) => s.device.sortBy) === "manual" && !filtered;
 
   const cards = { tags: list.tags, noteTags: list.noteTags, groups, loaded };
 
@@ -313,6 +317,16 @@ export default function Manager() {
         <div className="mt-auto space-y-0.5 pt-4">
           <button
             type="button"
+            className={navItem(view.kind === "reminders")}
+            onClick={() => setView({ kind: "reminders" })}
+          >
+            <Icon name="bell" />
+
+            <span className="flex-1">{t("reminders.title")}</span>
+          </button>
+
+          <button
+            type="button"
             className={navItem(view.kind === "archive")}
             onClick={() => setView({ kind: "archive" })}
           >
@@ -351,6 +365,17 @@ export default function Manager() {
             <h1 className="mb-6 text-xl font-semibold">{t("manager.settings")}</h1>
 
             <SettingsView />
+          </>
+        )}
+
+        {view.kind === "reminders" && (
+          <>
+            <h1 className="mb-4 text-xl font-semibold">{t("reminders.title")}</h1>
+
+            <RemindersList
+              notes={notes}
+              actions={{ open: (id) => void openNote(id), archive: archiveNote, trash: trashNote }}
+            />
           </>
         )}
 
@@ -424,6 +449,7 @@ export default function Manager() {
             }
             filterBar={filterBar}
             cards={cards}
+            reorder={reorder}
           />
         )}
       </main>
@@ -446,6 +472,7 @@ function GroupNotes(props: {
   empty: ReactNode;
   filterBar: ReactNode;
   cards: CardContext;
+  reorder: boolean;
 }) {
   const t = useT();
 
@@ -474,7 +501,7 @@ function GroupNotes(props: {
 
       {props.filterBar}
 
-      <NoteGrid notes={props.notes} empty={props.empty} {...props.cards} />
+      <NoteGrid notes={props.notes} empty={props.empty} {...props.cards} reorder={props.reorder} />
     </>
   );
 }
@@ -488,10 +515,13 @@ function NoteGrid({
   noteTags,
   loaded,
   mode = "notes",
+  reorder = false,
 }: CardContext & {
   notes: Note[];
   empty: ReactNode;
   mode?: "notes" | "archive" | "trash";
+  /** Manual sort: dropping a card on another puts it in that card's place. */
+  reorder?: boolean;
 }) {
   const trash = mode === "trash";
 
@@ -531,7 +561,36 @@ function NoteGrid({
     return () => clearTimeout(timer);
   }, [flash]);
 
-  const menu = useCardMenu(mode, { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote });
+  const menu = useCardMenu(
+    mode,
+    { open: (id) => void openNote(id), archive: archiveNote, trash: trashNote },
+    reorder ? notes : [],
+  );
+
+  // The card another one is being dragged over.
+  const [dropCard, setDropCard] = useState<string | null>(null);
+
+  const dropOn = (target: Note) => ({
+    onDragOver: (e: DragEvent) => {
+      if (e.dataTransfer.types.includes(NOTE_DRAG)) {
+        e.preventDefault();
+
+        setDropCard(target.id);
+      }
+    },
+    onDragLeave: () => setDropCard(null),
+    onDrop: (e: DragEvent) => {
+      setDropCard(null);
+
+      const moved = notes.find((n) => n.id === e.dataTransfer.getData(NOTE_DRAG));
+
+      const sort_order = moved ? orderAt(notes, moved, target) : null;
+
+      if (moved && sort_order !== null) {
+        void changeNote(moved, { sort_order });
+      }
+    },
+  });
 
   // Ctrl+click selects cards, Shift+click a range from the last one clicked. Only cards shown count.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -662,8 +721,9 @@ function NoteGrid({
 
                 e.dataTransfer.effectAllowed = "move";
               }}
+              {...(reorder && dropOn(note))}
               // select-none: Shift+click would otherwise highlight the cards' text.
-              className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected ? "ring-3 ring-accent" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
+              className={`flex overflow-hidden rounded-md shadow-sm ${list ? "items-center" : "h-44 flex-col"} transition-shadow select-none hover:shadow-md ${isSelected || dropCard === note.id ? "ring-3 ring-accent" : flash === note.id ? "ring-3 ring-amber-500" : "ring-1 ring-black/10"}`}
               style={{
                 backgroundColor: background,
                 color: note.text_color ?? readableTextColor(background),
