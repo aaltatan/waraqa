@@ -63,8 +63,9 @@ So you can arrange your notes differently on each computer.
 The Notes Manager's sidebar shows when it last synced. "N changes waiting to upload" means the
 device couldn't reach Google Drive yet; they go up on their own once it can.
 
-A note made on another device opens on your desktop by itself if it belongs to the group you're
-showing. When another device changes a note while you aren't using Waraqa, a notification says
+A note made on another device opens on your desktop by itself, without taking the keyboard from what
+you're doing, if it belongs to the group you're showing. If it's in another group, it opens when you
+show that group or when the note is moved to the one you're showing. When another device changes a note while you aren't using Waraqa, a notification says
 which note and where. Turn that off with **Notify me when another device adds or edits a note**.
 
 ## Your devices

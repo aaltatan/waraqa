@@ -11,6 +11,8 @@ const { COLUMNS, sqliteStore } = await import("./store");
 
 const db = await import("../../db");
 
+const { notifyChange } = await import("../../lib/events");
+
 const note = (content: string) => ({
   title: content,
   content,
@@ -102,6 +104,28 @@ describe("reading the tables for sync", () => {
     expect(rows.get("shut")?.fields.paper).toBe("dots");
 
     expect(rows.get("shut")?.fields.locked).toBe(true);
+
+    vi.mocked(db.select).mockReset();
+  });
+});
+
+describe("a catch-up with many changes", () => {
+  it("still names the notes another device created", async () => {
+    vi.mocked(db.select).mockReset().mockResolvedValue([]);
+
+    vi.mocked(notifyChange).mockClear();
+
+    await sqliteStore.applyRemote(
+      Array.from({ length: 60 }, (_, i) => ({
+        id: `n${i}`,
+        type: "note" as const,
+        doc: { fields: note("text"), clocks: { content: "c1" } },
+        conflict: null,
+        isNew: i === 59,
+      })),
+    );
+
+    expect(notifyChange).toHaveBeenCalledWith({ type: "note", source: "sync", created: ["n59"] });
 
     vi.mocked(db.select).mockReset();
   });

@@ -133,7 +133,8 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
    an incoming body while it has focus; it shows it on blur, or keeps it as a conflict copy if
    the user's next save replaces it. The change event lists the notes another device *created*
    (no entry here before, and not in this device's first round). On Windows those open as note
-   windows if they're in the group shown. Both platforms notify about the notes in the event
+   windows if they're in the group shown; others wait until they're moved into it or their group is
+   shown. More than 50 created at once (an import) open nothing. Both platforms notify about the notes in the event
    unless the user is looking at the app (`features/sync/notify.ts`).
 5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
    older than an hour.

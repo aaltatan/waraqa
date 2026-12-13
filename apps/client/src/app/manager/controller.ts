@@ -170,10 +170,10 @@ export async function startDesktop() {
       reschedule();
     }
 
-    if (change.type === "note" && change.source === "sync" && change.ids) {
+    if (change.type === "note" && change.source === "sync") {
       void desktop.openCreated(change.created ?? []);
 
-      void notifyRemote(change.ids, change.created ?? [], usingApp);
+      void notifyRemote(change.ids ?? [], change.created ?? [], usingApp);
     }
   });
 

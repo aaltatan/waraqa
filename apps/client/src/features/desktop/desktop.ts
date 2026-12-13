@@ -16,7 +16,7 @@ export async function openNote(id: string) {
   await openWindow(id, await getWindow(id));
 }
 
-/** `focus: false` when many notes open at once (restoreVisible): new windows show without taking focus. */
+/** `focus: false` when the user didn't open this note itself: a new window shows without taking focus. */
 function openWindow(id: string, w: WindowRow | null, focus = true) {
   const geometry =
     w && w.x !== null && w.y !== null && w.width !== null && w.height !== null
@@ -30,11 +30,11 @@ function visibleGroup() {
   return useSettings.getState().device.visibleGroup;
 }
 
-/**
- * Opens every note marked visible on this device, limited to the group shown on the desktop.
- * Returns how many there were.
- */
-export async function restoreVisible(): Promise<number> {
+/** Notes another device created that haven't been on this desktop yet (see openCreated). */
+const waiting = new Set<string>();
+
+/** Opens every note marked visible on this device, limited to the group shown on the desktop. */
+export async function restoreVisible() {
   // One query for all windows (already marked visible), then request them all at once instead of one by one.
   const rows = await select(
     WindowRow,
@@ -44,27 +44,46 @@ export async function restoreVisible(): Promise<number> {
     [visibleGroup()],
   );
 
-  await Promise.all(rows.map((w) => openWindow(w.note_id, w, false)));
+  rows.forEach((w) => waiting.delete(w.note_id));
 
-  return rows.length;
+  await Promise.all(rows.map((w) => openWindow(w.note_id, w, false)));
 }
 
-/** Notes another device just created: shown on this desktop, if they belong to the group shown. */
-export async function openCreated(ids: string[]) {
-  if (ids.length === 0) {
+/**
+ * Shows notes another device just created, newest on top. One outside the group shown waits: a note is
+ * often put in its group after it first synced. So call this after every synced note change.
+ */
+export async function openCreated(created: string[]) {
+  for (const id of created) {
+    waiting.add(id);
+
+    // Marked visible (the column's default) even while it waits, so showing its group or a restart opens it.
+    await execute("INSERT OR IGNORE INTO note_windows (note_id, updated_at) VALUES ($1, $2)", [id, Date.now()]);
+  }
+
+  if (waiting.size === 0) {
     return;
   }
+
+  const ids = [...waiting];
 
   const placeholders = ids.map((_, i) => `$${i + 2}`).join(", ");
 
   const rows = await select(
-    z.object({ id: z.string() }),
-    `SELECT id FROM notes WHERE id IN (${placeholders})
-     AND trashed_at IS NULL AND archived_at IS NULL AND ($1 IS NULL OR group_id = $1)`,
+    WindowRow,
+    `SELECT w.* FROM notes n JOIN note_windows w ON w.note_id = n.id
+     WHERE n.id IN (${placeholders}) AND w.visible = 1
+     AND n.trashed_at IS NULL AND n.archived_at IS NULL AND ($1 IS NULL OR n.group_id = $1)
+     ORDER BY n.created_at`,
     [visibleGroup(), ...ids],
   );
 
-  await Promise.all(rows.map((r) => openNote(r.id)));
+  for (const w of rows) {
+    // False when another call (or restoreVisible) opened it meanwhile.
+    if (waiting.delete(w.note_id)) {
+      await openWindow(w.note_id, w, false);
+    }
+  }
 }
 
 /** Marks every note (in the shown group) visible and opens them all. */
@@ -104,8 +123,8 @@ export function searchWeb(text: string) {
 }
 
 /**
- * The show/hide-all hotkey: hides the notes when one of them has focus, otherwise brings them to the
- * front (covered or hidden). When no note was on the desktop, it shows every note (in the shown group).
+ * The show/hide-all hotkey: hides the notes when one of them has focus, otherwise puts every note (in
+ * the shown group) on the desktop, in front: covered, hidden and closed ones alike.
  */
 export async function toggleAll() {
   if (await invoke<boolean>("note_focused")) {
@@ -114,9 +133,7 @@ export async function toggleAll() {
     return;
   }
 
-  if ((await restoreVisible()) === 0) {
-    await showAll();
-  }
+  await showAll();
 }
 
 export function bringToFront() {

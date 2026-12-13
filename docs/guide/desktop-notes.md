@@ -48,8 +48,8 @@ unroll it. The **⌃** button does the same (hold the mouse over the note to see
 
 - **✕** takes a note off the desktop. It is **not** deleted: open it again from the Notes Manager
   (right-click its card → **Show on desktop**).
-- `Ctrl+Alt+S` hides every note while you're working in one, and otherwise brings them all back
-  to the front.
+- `Ctrl+Alt+S` hides every note while you're working in one. Otherwise it puts every note of the
+  group you're showing on the desktop, in front, including ones you closed with **✕**.
 - `Ctrl+Alt+F` brings all notes in front of other windows.
 - `Ctrl+Alt+G` moves to the next note on the desktop (press it again for the one after), so you can
   go through your notes without the mouse.

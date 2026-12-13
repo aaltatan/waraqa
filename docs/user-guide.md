@@ -150,8 +150,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   notes. To move a note to another group, drag its card onto that group (or onto **No group**)
   in the sidebar, or pick it in the note menu. A card shows its group as a small label at the top.
 - **Show / hide all:** `Ctrl+Alt+S` hides every note on the desktop while you're working
-  in one, and otherwise brings them all to the front (also when they're covered by another app). If no notes are on the desktop, it puts all the notes of the
-  group shown on the desktop there (every note, if that's **All notes**). With hundreds
+  in one. Otherwise it puts all the notes of the group shown on the desktop there, in front of
+  other apps (every note, if that's **All notes**), including ones you closed with ✕. With hundreds
   of notes that's hundreds of windows, so working one group at a time is lighter. Notes that open
   together like this (also when Waraqa starts) don't take the keyboard from the app you're in.
 - **Next note:** `Ctrl+Alt+G` puts the keyboard in the next note on the desktop (in the order the
@@ -234,7 +234,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   note after being away (tray → **Sync now** to do it at once), and every 10 seconds otherwise.
   Change that under **Check for changes every** (5 seconds to 5 minutes). A quiet check is one
   tiny request, so even 5 seconds costs little data or battery. A note created on another
-  device opens on your desktop by itself if it belongs to the group you're showing. When
+  device opens on your desktop by itself, without taking the keyboard, if it belongs to the group
+  you're showing (otherwise when you show its group, or when it's moved to the one shown). When
   another device adds or edits a note and you aren't using Waraqa, a notification says which
   note and on which device. Turn it off with **Notify me when another device adds or edits a
   note**. On Android it shows when the app is in the background, and even when it's closed: the

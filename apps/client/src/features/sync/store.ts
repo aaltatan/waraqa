@@ -387,7 +387,15 @@ export const sqliteStore: Store = {
       // The ids let open windows re-read only what changed; a big batch (first sync) just says "reload".
       const small = ids.length <= MAX_EVENT_IDS;
 
-      await notifyChange({ type, source: "sync", ...(small && { ids, created: created.get(type) ?? [] }) });
+      const fresh = created.get(type) ?? [];
+
+      // Counted on its own, so a long catch-up still opens its few new notes (but not a whole import).
+      await notifyChange({
+        type,
+        source: "sync",
+        ...(small && { ids }),
+        ...(fresh.length <= MAX_EVENT_IDS && { created: fresh }),
+      });
     }
   },
 

@@ -55,8 +55,8 @@ fn note_windows(app: &AppHandle) -> Vec<WebviewWindow> {
 }
 
 /// Opens (or shows and focuses) the note window, restoring saved physical geometry.
-/// `focus: false` (restoring many notes at once) shows a new window without activating it, so the
-/// notes don't pass focus around while they load.
+/// `focus: false` (many notes at once, or one that just synced) shows a new window without activating
+/// it, so notes don't pass focus around while they load or take the keyboard from another app.
 // async on purpose: building a webview window from a sync command deadlocks on Windows (wry#583).
 #[tauri::command]
 pub async fn open_note(
@@ -100,7 +100,7 @@ pub async fn open_note(
         let _ = window.run_on_main_thread(move || crate::snap::attach(hwnd));
     }
 
-    if let Some(g) = geometry {
+    if let Some(g) = &geometry {
         let scale = window.scale_factor().map_err(|e| e.to_string())?;
 
         let margin = (SHADOW * scale).round() as u32;
@@ -143,6 +143,14 @@ pub async fn open_note(
         window.set_focusable(false).map_err(|e| e.to_string())?;
 
         window.show().map_err(|e| e.to_string())?;
+
+        // Windows may put a background app's new window behind the active one: on top and back raises
+        // it without activating it.
+        if !geometry.is_some_and(|g| g.always_on_top) {
+            window.set_always_on_top(true).map_err(|e| e.to_string())?;
+
+            window.set_always_on_top(false).map_err(|e| e.to_string())?;
+        }
 
         return window.set_focusable(true).map_err(|e| e.to_string());
     }
