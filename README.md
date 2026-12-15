@@ -88,9 +88,8 @@ once to allow installing apps from your browser or file manager; allow it, then 
 **Sync:** on each device, open **Settings → Google Drive sync → Sign in with Google** with the
 same Google account.
 
-> **Sign-in is limited for now.** The app's Google registration is still in *Testing* mode, so
-> only Google accounts added as test users can sign in, and they must sign in again every 7 days.
-> Everything except sync works without an account. See [Google Drive setup](docs/google-drive-setup.md).
+> Any Google account can sign in. The first time, Google may warn that it hasn't verified the app:
+> choose **Advanced → Go to Waraqa**. Everything except sync works without an account. See [Google Drive setup](docs/google-drive-setup.md).
 
 ## Using it
 

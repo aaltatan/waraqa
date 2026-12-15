@@ -24,8 +24,8 @@ Each device keeps a full copy of your notes, so everything works offline. Change
 down by themselves whenever there's a connection.
 
 {: .note }
-> Sign-in is limited for now: only Google accounts added as test users can sign in, and they have
-> to sign in again every 7 days. Everything except sync works without signing in.
+> The first time, Google may warn that it hasn't verified the app: choose **Advanced → Go to
+> Waraqa**. Everything except sync works without signing in.
 
 ## Turn it on
 

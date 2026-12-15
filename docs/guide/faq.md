@@ -64,8 +64,9 @@ use a key. Pick a different combination in **Settings → Global hotkeys**.
 
 ## Sync asks me to sign in again
 
-For now the app's Google sign-in is in test mode, which signs everyone out after 7 days. Sign in
-again in **Settings → Google Drive sync**. Your notes are safe on the device meanwhile.
+Sign in again in **Settings → Google Drive sync**. Your notes are safe on the device meanwhile.
+This happens if you removed Waraqa's access in your Google account, or if you signed in before
+15 December 2026: those sign-ins expire after 7 days, and signing in again once fixes it for good.
 
 ## Is it safe to keep private things in Waraqa?
 

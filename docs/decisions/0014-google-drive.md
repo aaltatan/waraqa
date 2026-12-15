@@ -38,8 +38,8 @@ with Google, which is free and simple, and chose to replace OneDrive rather than
 
 - The app must be **published** on Google's side (status *In production*). While it's in
   *Testing*, refresh tokens expire after 7 days. Publishing needs a public home page and privacy
-  policy URL on the Branding page; until there is one, the app stays in Testing with the owner as
-  a test user and signs in again weekly.
+  policy URL on the Branding page. Published on 2026-12-15 with the GitHub Pages site as home page
+  and `docs/privacy.md` as the privacy policy.
 - Listing a "folder" lists the whole app folder and filters by prefix (a `shortcut:` in
   `gdrive.ts`). That's fine while clean-up keeps the folder to a few hundred files. (Since
   [ADR 0016](0016-sync-hardening.md): once per sync round, and files are then used by id.)

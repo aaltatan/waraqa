@@ -65,8 +65,8 @@ Step-by-step instructions are in [Getting started](guide/getting-started.md).
 | Android phone | `Waraqa_<version>.apk` | Android 7.0 or newer |
 
 {: .note }
-> Sign-in for sync is limited for now: only Google accounts added as test users can sign in, and
-> they have to sign in again every 7 days. Everything except sync works without signing in.
+> Sync needs only a Google account; everything else works without signing in. See the
+> [privacy policy](privacy.md) for what Waraqa does with it.
 
 ## Help
 

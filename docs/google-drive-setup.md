@@ -41,7 +41,9 @@ Takes about 15 minutes.
    *In production*). Google only allows that once the **Branding** page has an **Application home
    page** and an **Application privacy policy link**: two public web pages about the app. Waraqa
    uses `https://aaltatan.github.io/waraqa/` and `https://aaltatan.github.io/waraqa/privacy.html`
-   ([privacy.md](privacy.md)), with `aaltatan.github.io` under **Authorised domains**.
+   ([privacy.md](privacy.md)), with `aaltatan.github.io` under **Authorised domains**. With only
+   non-sensitive scopes and no logo, publishing needs no Google review. Sign-ins made while the
+   app was in *Testing* still expire after 7 days: sign out and in again once on each device.
 
 ## 3. The Windows client
 

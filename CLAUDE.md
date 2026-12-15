@@ -193,7 +193,7 @@ There is no server to decide who was first, so merging must give **the same resu
 - Merging happens on the client, so it still works after E2EE (storage never reads payloads).
 
 ### 6.5 Google Drive notes
-- Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
+- Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* since 2026-12-15 (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
 - Drive addresses files by id and allows duplicate names: `create` (and `put` without a known id) still checks the name first, since a lost reply's upload may land after the round's listing (safe because of one writer per file). Of two files with one name the newer counts; clean-up removes the other later.
 - Keep each log batch under 3 MB (multipart upload limit is 5 MB). Respect throttling (429/503, or 403 `rateLimitExceeded`, + `Retry-After`).
 - The folder is hidden from the user (Drive → Settings → Manage apps can delete it). If it's deleted, devices re-upload from their local copies.
