@@ -33,6 +33,8 @@ Any of these makes a new note on the desktop:
 - **Fit height to text** (`Alt+Shift+F`, also in **☰ → Window** and the text's right-click menu) makes the note exactly as tall as its
   text. **Fit width to text** (`Alt+Shift+W`) makes it as wide as its longest line (at most 60%
   of the screen), and **Fit width and height to text** (`Alt+Shift+Z`) does both.
+- Or **double-click a border**: the left or right one fits the width to the text, the top or bottom
+  one fits the height, and a corner fits both.
 
 Where a note sits is remembered on each computer separately. Moving a note at the office doesn't
 move it at home.

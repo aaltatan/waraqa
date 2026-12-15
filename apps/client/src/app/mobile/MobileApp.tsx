@@ -22,6 +22,7 @@ import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { useBulkMenu, useCardMenu, type CardActions } from "../../features/notes/useCardMenu";
+import { ImageDialog } from "../../features/notes/ImageDialog";
 import { LinkPicker } from "../../features/notes/LinkPicker";
 import { changeNote, recordNew } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
@@ -224,8 +225,9 @@ export default function MobileApp() {
   const [editing, setEditing] = useState<string | null>(null);
 
   // Links from outside: Share → Waraqa (text for a new note), the home-screen widget (open a note,
-  // or + for a new one in the group open here) and tapped notifications (open their note). Taken on start too: a link that launched the
-  // app arrived before this page was listening.
+  // or + for a new one in the group open here), the app icon's commands (new note, find, reminders)
+  // and tapped notifications (open their note). Taken on start too: a link that launched the app
+  // arrived before this page was listening.
   useEffect(() => {
     const take = async () => {
       // A link that started the app comes before the settings (default color, open group) load.
@@ -248,6 +250,23 @@ export default function MobileApp() {
       const { prefs, device } = useSettings.getState();
 
       for (const request of Incoming.array().parse(await invoke("take_incoming"))) {
+        // Whatever is open here gives way to what the link asks for.
+        closePalette();
+
+        setDrawer(false);
+
+        if (request.kind === "find" || request.kind === "reminders") {
+          setEditing(null);
+
+          if (request.kind === "find") {
+            openPalette();
+          } else {
+            setScreen({ kind: "reminders" });
+          }
+
+          continue;
+        }
+
         if (request.kind === "open") {
           setEditing(request.id);
 
@@ -589,6 +608,8 @@ export default function MobileApp() {
 const Incoming = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({ kind: z.literal("new") }),
+  z.object({ kind: z.literal("find") }),
+  z.object({ kind: z.literal("reminders") }),
   z.object({ kind: z.literal("open"), id: z.string() }),
 ]);
 
@@ -1170,6 +1191,8 @@ function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id:
       {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
 
       {editor && <LinkPicker editor={editor} noteId={note.id} />}
+
+      {editor && <ImageDialog editor={editor} />}
     </div>
   );
 }

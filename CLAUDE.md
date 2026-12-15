@@ -115,7 +115,7 @@ waraqa/
 - Duplicate note, note templates, export/import (JSON full backup, Markdown/TXT per note), print.
 - Dark mode (note colors get dark variants), snap notes to screen edges and to each other.
 - Markdown-style input rules in the editor (`- `, `[] `, `# `, `**bold**`).
-- Later backlog: images/attachments, word count. Done: Android home-screen widget (a swipeable stack (StackView) of the open group's notes with a group badge and a + button: `NotesWidget.kt` + `NotesWidgetService.kt` read `notes.db` read-only; taps are `com.waraqa.app://note?id=` and `://new` deep links, `share.rs`), Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`).
+- Later backlog: file attachments, word count. Done: images in notes (compressed on insert, stored in the body as data URLs, at most ~1.5 MB per note: `editor/image.ts`, `ImageDialog.tsx`, [ADR 0022](docs/decisions/0022-images-in-notes.md)), Android home-screen widget (a swipeable stack (StackView) of the open group's notes with a group badge and a + button: `NotesWidget.kt` + `NotesWidgetService.kt` read `notes.db` read-only; taps are `com.waraqa.app://note?id=` and `://new` deep links, `share.rs`), Android share target (text only: `MainActivity.kt` turns the share into a `com.waraqa.app://share` deep link, `src-tauri/src/share.rs`), app icon commands (New note, Find a note, Reminders: dynamic shortcuts set in `MainActivity.kt`, deep links `://new`, `://find`, `://reminders`).
 
 ### 4.3 Arabic / RTL rules
 - Every block node gets `dir="auto"`, so each paragraph takes its direction from its first strong character (use TipTap's text-direction support, or a small extension that adds the attribute).
@@ -142,7 +142,7 @@ type Envelope = {
 ```
 
 Payloads, each validated with Zod:
-- **note**: `title`, `content` (ProseMirror JSON), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `contentBases?` (that clock and the 9 before it, newest first; missing from older app versions), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `locked?` (read-only; left out while false, so older notes and app versions are unaffected), `paper?` (`dots`/`lines`/`grid` behind the text; left out while plain), `sortOrder?` (place in the manual sort, smallest first; left out until the note is moved), `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
+- **note**: `title`, `content` (ProseMirror JSON, images included as data URLs), `contentText` (plain text for search/preview), `contentBase` (the `clocks.content` of the body this edit started from, see §6.4), `contentBases?` (that clock and the 9 before it, newest first; missing from older app versions), `color`, `textColor?`, `fontFamily`, `fontSize`, `groupId?`, tags as `"tag:<tagId>": true` fields, `pinned`, `locked?` (read-only; left out while false, so older notes and app versions are unaffected), `paper?` (`dots`/`lines`/`grid` behind the text; left out while plain), `sortOrder?` (place in the manual sort, smallest first; left out until the note is moved), `archivedAt?`, `trashedAt?`, `createdAt`, `updatedAt`, `clocks` (map of field → HLC, used for field-level merge; set elements get their own entries).
 - **group**: `name`, `color`, `sortOrder`, `clocks`.
 - **tag**: `name`, `color?`, `clocks`.
 - **reminder**: `noteId`, `fireAt` (UTC ms), `tz`, `rrule?` (RFC 5545 subset: daily/weekly/monthly/yearly + interval), `snoozedUntil?`, `doneAt?`, `clocks`.
@@ -266,4 +266,4 @@ cd src-tauri && cargo clippy && cargo test
 - Final app name and icon.
 - Bring OneDrive back as a second provider (its transport is in Git history)?
 - When to add Google Drive as a second storage provider.
-- Whether to ship images/attachments (would need file storage plus encrypted blobs).
+- Whether to ship file attachments, or many/large images (would need file storage plus encrypted blobs).

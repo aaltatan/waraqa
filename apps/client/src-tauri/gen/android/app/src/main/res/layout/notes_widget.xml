@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- NotesWidget: the notes as a stack of cards. Flick the top card up or down for the next or
      previous note (StackView is the only widget view that can be swiped; widgets get no sideways
-     swipes, and the home screen uses those to change pages). Tapping a card opens that note. -->
+     swipes, and the home screen uses those to change pages). Tapping a card opens that note.
+     loopViews must stay off: once a looping StackView is swiped past its last card, Android blanks
+     the cards on the next data refresh (AdapterViewAnimator.refreshChildren). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -14,7 +16,7 @@
         android:layout_marginTop="14dp"
         android:layout_marginEnd="6dp"
         android:layout_marginBottom="6dp"
-        android:loopViews="true" />
+        android:loopViews="false" />
 
     <TextView
         android:id="@+id/widget_empty"

@@ -213,6 +213,12 @@ export const RENAME = "note:rename";
 
 export const Renamed = z.object({ id: z.string(), title: z.string() });
 
+/** The event a note window gets when one of its borders is double-clicked (src-tauri/src/snap.rs). */
+export const FIT = "note:fit";
+
+/** Whether to fit the width, and the height, to the text. */
+export const Fit = z.tuple([z.boolean(), z.boolean()]);
+
 /** Rename (F2) in a small window centered on the screen (windows.rs open_rename). */
 export function openRename(id: string, windowTitle: string) {
   return invoke("open_rename", { id, windowTitle });

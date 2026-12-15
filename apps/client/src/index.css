@@ -315,6 +315,26 @@ html.note body {
   padding: 0.1em 0.4em;
   vertical-align: top;
   min-width: 2em;
+  position: relative;
+}
+
+/* Column resizing: drag a column's edge. Wide tables scroll instead of spilling out of the note. */
+.ProseMirror .tableWrapper {
+  overflow-x: auto;
+}
+
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  inset-inline-end: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+  pointer-events: none;
+}
+
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
 }
 
 .ProseMirror th {
@@ -325,6 +345,70 @@ html.note body {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
+/* Pictures (editor/image.ts): never wider than the note, resized by the corner handle. */
+.note-image {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.3em 0;
+  /* Keeps it on its own start side, whatever the direction of the text around it. */
+  margin-inline-end: auto;
+}
+
+.note-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.note-image.ProseMirror-selectednode img {
+  outline: 2px solid currentColor;
+}
+
+/* Larger than it looks, so a finger can grab it. */
+.note-image-handle {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+}
+
+.note-image-handle:dir(rtl) {
+  cursor: nesw-resize;
+}
+
+.note-image-handle::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-end: 4px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.note-image:hover .note-image-handle,
+.note-image.ProseMirror-selectednode .note-image-handle {
+  opacity: 1;
+}
+
+.ProseMirror[contenteditable="false"] .note-image-handle {
+  display: none;
+}
+
+@media print {
+  .note-image-handle {
+    display: none;
+  }
+}
+
 .ProseMirror a {
   text-decoration: underline;
 }
@@ -332,6 +416,42 @@ html.note body {
 .ProseMirror mark {
   color: inherit;
   border-radius: 2px;
+}
+
+/* `Backtick` words: a faint box shows which text the Copy popup (editor/copyCode.ts) copies. */
+.ProseMirror code {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.copy-popup {
+  position: fixed;
+  z-index: 50;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  background: #1e1e1e;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+/* A finger needs a larger target. */
+@media (pointer: coarse) {
+  .copy-popup {
+    padding: 0.6rem 1rem;
+  }
+}
+
+@media print {
+  .copy-popup {
+    display: none;
+  }
 }
 
 /* Code blocks: one dark look on every note color (VS Code Dark+ colors), always left-to-right. */
@@ -351,6 +471,7 @@ html.note body {
 
 .ProseMirror pre code {
   background: none;
+  padding: 0;
   color: inherit;
 }
 

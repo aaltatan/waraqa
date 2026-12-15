@@ -34,6 +34,17 @@ if (isMobile) {
   void import("./app/manager/controller").then((m) => m.startDesktop());
 }
 
+// A file dropped outside a note's text would replace the whole page with that file.
+for (const type of ["dragover", "drop"] as const) {
+  window.addEventListener(type, (e) => {
+    if (!e.defaultPrevented && e.dataTransfer?.types.includes("Files")) {
+      e.preventDefault();
+
+      e.dataTransfer.dropEffect = "none";
+    }
+  });
+}
+
 function Root() {
   if (isMobile) {
     return <MobileApp />;

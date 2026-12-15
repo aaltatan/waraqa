@@ -8,6 +8,12 @@ const p = (...content: object[]) => ({ type: "paragraph", content });
 const doc = (...content: object[]) => JSON.stringify({ type: "doc", content });
 
 describe("toMarkdown", () => {
+  it("keeps a picture, inside the file", () => {
+    const src = "data:image/webp;base64,AAAA";
+
+    expect(toMarkdown(doc({ type: "image", attrs: { src, alt: "my [cat].jpg" } }))).toBe(`![my cat.jpg](${src})\n`);
+  });
+
   it("keeps a code block's language", () => {
     const code = (language: string | null) => ({ type: "codeBlock", attrs: { language }, content: [text("a = 1")] });
 

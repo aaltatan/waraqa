@@ -19,10 +19,10 @@ Formatting, checklists, Arabic and English, code and tables.
 Select some text and use the **formatting bar** at the bottom of the note, or the usual keys:
 `Ctrl+B` bold, `Ctrl+I` italic, `Ctrl+U` underline. The bar also has strike, heading, highlight,
 text color, alignment (each click moves to the next: start, center, end, justify), bullet and
-numbered lists, checklist and link. On Android it also has line spacing.
+numbered lists, checklist, link and picture. On Android it also has line spacing.
 
 **Right-click in the text** for Undo, Redo, Cut, Copy, Paste, **Paste as plain text**
-(`Ctrl+Shift+V`), Select all, Insert date and time, **Search the web** for the selected words,
+(`Ctrl+Shift+V`), Select all, Insert image, Insert date and time, **Search the web** for the selected words,
 **Insert symbol ▸** (✓ ✗ → ★ ☐ ☑ and common emoji; `Win+.` opens Windows' emoji panel for
 the rest), the common formatting, **Change case ▸** (UPPERCASE, lowercase, Title Case),
 **Alignment ▸**, **Line spacing ▸** (1, 1.15, 1.5 or 2), **Clear formatting**,
@@ -69,6 +69,15 @@ items.
 
 ![A pink note with Arabic and English lines and a mixed checklist](../assets/screenshots/desktop.jpg)
 
+## Copy a word in one click
+
+Put backticks around a word, password or command, such as `` `my text` ``. It gets a faint box. Rest
+the mouse on it (on Android, tap it) and press **Copy** in the small popup: exactly that text is
+copied, without the backticks. This also works in locked notes.
+
+The text stays on the clipboard like any other copy, so a copied password can show up in Windows'
+clipboard history (`Win+V`).
+
 ## Code blocks
 
 Type three backticks and a language, such as ` ```js ` or ` ```python `, and press `Enter` (or just
@@ -79,7 +88,29 @@ to normal text, press `Enter` three times at the end of the block, or the down a
 
 Type a border line such as `+------+-------+` and press `Enter`: it becomes a table with one column
 for each `+---+` piece. `Tab` moves to the next cell and adds a row at the end; `Shift+Tab` goes
-back.
+back. Drag the edge between two columns to make a column wider or narrower (with a mouse); the
+width is saved with the note.
+
+## Pictures
+
+Press the picture button in the formatting bar (on Windows also right-click in the text →
+**Insert image…**), or paste a picture or screenshot with `Ctrl+V`, or drop an image file on the
+note's text. Then choose:
+
+- **Size:** Small, Medium, Large or Original, by the longest side. A small picture is never enlarged.
+- **Quality:** Low, Medium or High. Lower takes less space.
+
+The line under the preview shows the size you'll get. Press **Insert** to add it.
+
+To resize a picture in the note, drag the small white square in its corner (on Android, tap the
+picture first to see it). Click a picture and press `Delete` to remove it.
+
+A note holds about 1.5 MB of pictures, because the whole note syncs again after each edit. Photos
+lose their hidden details, such as where they were taken, and animated pictures become still ones.
+
+{: .warning }
+Update Waraqa on **all** your devices before you add pictures. Version 0.1.19 and older show a note
+with a picture as blank, and typing in it there replaces the note.
 
 ## Links between notes
 

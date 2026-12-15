@@ -63,7 +63,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   scrolls and there's no empty space below. **Fit width to text** (`Alt+Shift+W`) makes it as wide
   as its longest line (at most 60% of the screen), and **Fit width and height to text**
   (`Alt+Shift+Z`) does both. They're in the note menu's **Window ▸** and when you right-click in
-  the text. **Hide other notes** (`Alt+F3`) leaves only this note on
+  the text. Or **double-click a border** of the note: left or right fits the width, top or bottom
+  the height, a corner both. **Hide other notes** (`Alt+F3`) leaves only this note on
   the desktop; `Ctrl+Alt+S` or tray → **Show all notes** brings the others back.
 - **Minimize to a dot** (`Alt+M`) shrinks a note to a small round dot of its color, out of the way
   but still on the desktop. Drag the dot to move it; **double-click** it (or right-click it for the
@@ -113,7 +114,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - Each note has a soft shadow, so it stands out from the desktop. Notes still line up edge to edge
   when you drag them together.
 - The formatting bar at the bottom of a focused note has bold, italic, underline, strike,
-  heading, highlight, text color, lists, checklist and link, then the note's own look: the color
+  heading, highlight, text color, lists, checklist, link and picture, then the note's own look: the color
   dot (note color, from 8 presets, 16 stronger and deeper shades or any custom color, and text
   color; rest the mouse on a color to preview it on the note), font
   and size. Settings → **Formatting bar under notes** chooses
@@ -130,13 +131,18 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Tab** indents: it adds a tab in text, indents a list item, and moves to the next cell in a
   table. **Shift+Tab** undoes it: it removes a tab (the one before the cursor, else the one at the
   start of the line), outdents a list item, or goes back a cell. Neither jumps out of the note.
+- **Copy a word:** put backticks around a word, password or command, such as `` `my text` ``. It
+  gets a faint box. Rest the mouse on it (on Android, tap it) and press **Copy** in the small popup
+  to copy exactly that text, without the backticks. It also works in locked notes. The text stays on
+  the clipboard, so a copied password can show up in Windows' clipboard history (`Win+V`).
 - **Code blocks:** type three backticks and a language, such as ` ```js ` or ` ```python `, then
   press Enter (or just ` ``` ` to let the app guess the language). The code is colored like in a
   code editor. Press Enter three times at the end of the block, or the down arrow, to get back to
   normal text. Exporting as Markdown keeps the language.
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
-  at the end.
+  at the end. Drag a column's edge (with a mouse) to resize it; the width is saved and syncs
+  with the note.
 - **Fonts:** besides the Windows fonts, the font list has **JetBrains Mono** and **MesloLGM Nerd
   Font**, which come with the app, so they look the same on Android. JetBrains Mono is the
   default for new notes; updating to this version also switched every existing note and
@@ -220,6 +226,12 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   too, so a restore can be undone. **What changed** compares a version with the text now, line by
   line: **−** lines were in that version, **+** lines were added since. Each device keeps the last
   30 versions per note.
+- **Pictures:** the picture button in the formatting bar, or right-click in the text →
+  **Insert image…**; pasting a picture or dropping an image file on the text works too. Choose a
+  **Size** and a **Quality** (the resulting size is shown), then **Insert**. Drag the white square
+  in the picture's corner to resize it. A note holds about 1.5 MB of pictures. Update Waraqa on all
+  your devices first: version 0.1.19 and older show a note with a picture as blank, and typing in
+  it there replaces the note.
 - **Links between notes:** type `[[` in a note (or note menu → **Link to a note…**) and pick a
   note: its title is inserted as a link. With some text selected, the menu command turns that text
   into the link. Click the link to open the note. A note's options (`Alt+O`) list the notes that
@@ -304,11 +316,16 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Home-screen widget** (the phone's version of the desktop's floating notes): touch and hold an
   empty spot on the home screen → **Widgets** → **Waraqa**, and drag it where you want it.
   It shows the notes of the group you last had open in the app (from **☰**; "all notes" and
-  "notes without a group" both show all of them), as a stack of cards. Swipe the top card up or
-  down to go through your notes, and tap a card to open that note for editing. (Widgets can't be
+  "notes without a group" both show all of them), as a stack of cards. Swipe the top card down for
+  the next note or up for the previous one, and tap a card to open it for editing. (Widgets can't be
   swiped sideways: the home screen uses that to change pages.) The small number at the bottom
   says which note you're on, such as 3 / 12, and the badge in the top corner names the group (or
   says **All notes**). **+** in the corner makes a new note in that group. The widget catches up with your changes when you leave the app.
+- **Commands on the app icon:** touch and hold the Waraqa icon for **New note** (in the group you
+  last had open), **Find a note** and **Reminders**. Drag one to the home screen to keep it as its
+  own icon. They show up after you've opened the app once, in the phone's language.
+- **Pictures** work as on Windows: use the picture button in the formatting bar. Tap a picture to
+  see the white square in its corner, and drag that to resize it.
 - **Links between notes** work as on Windows: type `[[`, or note **⋮** → **Link to a note…**, and
   tap a link to open its note.
 - **Your own order:** with the sort order **My order (drag)**, use a card's **⋮** → **Move up** or

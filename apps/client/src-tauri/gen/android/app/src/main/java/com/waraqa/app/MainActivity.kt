@@ -5,6 +5,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
@@ -21,6 +24,8 @@ class MainActivity : TauriActivity() {
 
     // Notifications about other devices' edits while the app is closed (SyncCheckWorker.kt).
     SyncCheckWorker.schedule(this)
+
+    setIconShortcuts()
 
     // Edge-to-edge apps aren't resized for the keyboard, so the note's formatting bar would sit under
     // it. Lift the page by the keyboard's full height: once lifted, the page no longer reaches the
@@ -54,6 +59,28 @@ class MainActivity : TauriActivity() {
     window.decorView.postDelayed({ NotesWidget.refresh(this) }, 2000)
 
     window.decorView.postDelayed({ NotesWidget.refresh(this) }, 8000)
+  }
+
+  /**
+   * The commands shown when the app's icon is touched and held, each a link handled in share.rs.
+   * Set here rather than in a shortcuts.xml, because Android closes and restarts a running app to
+   * open a shortcut listed there.
+   */
+  private fun setIconShortcuts() {
+    val shortcuts = listOf(
+      Triple("new", R.string.widget_new_note, R.drawable.shortcut_new),
+      Triple("find", R.string.shortcut_find, R.drawable.shortcut_find),
+      Triple("reminders", R.string.shortcut_reminders, R.drawable.shortcut_reminders),
+    ).mapIndexed { rank, (link, label, icon) ->
+      ShortcutInfoCompat.Builder(this, link)
+        .setShortLabel(getString(label))
+        .setIcon(IconCompat.createWithResource(this, icon))
+        .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse("com.waraqa.app://$link"), this, MainActivity::class.java))
+        .setRank(rank)
+        .build()
+    }
+
+    ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
   }
 
   /**

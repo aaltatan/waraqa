@@ -1,7 +1,7 @@
 //! Frameless note windows (label `note-<id>`) and the desktop-wide actions on them.
 
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
 
@@ -79,6 +79,8 @@ pub async fn open_note(
 
     let window = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Note")
+        // Tauri's own file drop handling would keep dropped pictures from the page.
+        .disable_drag_drop_handler()
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -97,7 +99,15 @@ pub async fn open_note(
     if let Ok(hwnd) = window.hwnd() {
         let hwnd = hwnd.0 as isize;
 
-        let _ = window.run_on_main_thread(move || crate::snap::attach(hwnd));
+        let app = app.clone();
+
+        let _ = window.run_on_main_thread(move || {
+            let on_fit = move |width: bool, height: bool| {
+                let _ = app.emit_to(&label, "note:fit", (width, height));
+            };
+
+            crate::snap::attach(hwnd, Box::new(on_fit));
+        });
     }
 
     if let Some(g) = &geometry {

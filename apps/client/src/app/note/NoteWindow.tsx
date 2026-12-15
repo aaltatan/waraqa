@@ -6,10 +6,13 @@ import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "../../editor/blockStyle";
 import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
+import { pickImage } from "../../editor/image";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import {
   archiveNote,
+  FIT,
+  Fit,
   hideOthers,
   locateNote,
   openNote,
@@ -26,6 +29,7 @@ import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../featu
 import { copyMarkdown, exportNote, sendNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
+import { ImageDialog } from "../../features/notes/ImageDialog";
 import { LinkPicker } from "../../features/notes/LinkPicker";
 import { openPalette } from "../../features/search/Palette";
 import { TaskBadge } from "../../features/notes/TaskBadge";
@@ -436,6 +440,21 @@ function NoteView({ note }: { note: Note }) {
     await win.setSize(new LogicalSize(width, Math.ceil(height)));
   }
 
+  // Double-click on a border: left/right fits the width, top/bottom the height, a corner both.
+  useEffect(() => {
+    // On this window only: a plain listen() also hears events sent to other notes.
+    const unlisten = win.listen(FIT, (e) => {
+      const fit = Fit.safeParse(e.payload);
+
+      if (fit.success) {
+        void fitToContent(...fit.data);
+      }
+    });
+
+    return () => void unlisten.then((stop) => stop());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fitToContent reads only refs, win and the editor
+  }, [editor]);
+
   async function close() {
     save.flush();
 
@@ -831,6 +850,7 @@ function NoteView({ note }: { note: Note }) {
             await format(t("edit.pastePlain"), "Ctrl+Shift+V", "paste", async () => pastePlain(editor, await readText())),
             await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
             await separator(),
+            await format(t("image.menu"), undefined, "image", pickImage),
             await format(t("note.insertDate"), "Alt+Shift+D", "calendar", () => insertDateTime(editor, lang)),
             await Submenu.new({
               text: t("edit.symbol"),
@@ -1119,6 +1139,8 @@ function NoteView({ note }: { note: Note }) {
             )}
 
             {editor && <LinkPicker editor={editor} noteId={id} />}
+
+            {editor && <ImageDialog editor={editor} />}
           </>
         )}
       </div>

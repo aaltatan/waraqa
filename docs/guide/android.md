@@ -54,9 +54,17 @@ The widget is the phone's version of notes on the desktop.
 1. Touch and hold an empty spot on the home screen, tap **Widgets**, find **Waraqa**, and drag it
    where you want it.
 2. It shows the notes of the group you last opened in the app as a stack of cards. Swipe the top
-   card up or down to go through them; tap a card to open that note.
+   card down for the next note or up for the previous one; tap a card to open that note.
 3. The badge in the corner names the group, the number at the bottom says which note you're on
    (such as 3 / 12), and **+** makes a new note in that group.
+
+## Commands on the app icon
+
+Touch and hold the Waraqa icon on the home screen or in the app list, then tap **New note**,
+**Find a note** or **Reminders**. A new note goes in the group you last opened in the app. To keep a
+command as its own icon, drag it from that menu to the home screen.
+
+The commands show up after you've opened Waraqa once, in the phone's language.
 
 ## Share to Waraqa
 

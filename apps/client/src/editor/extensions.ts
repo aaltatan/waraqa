@@ -8,16 +8,19 @@ import { Extension } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { BlockStyleAttrs } from "./blockStyle";
+import { CopyCode } from "./copyCode";
 import { FindHighlight } from "./find";
 import { GridTable } from "./gridTable";
+import { NoteImage } from "./image";
 import { ListDirection } from "./listDirection";
 import { NestedChecks } from "./nestedChecks";
 import { NoteLink, noteIdOf, type NoteLinkHandlers } from "./noteLink";
 import { MultiCursor } from "./multiCursor";
 import { VscodeKeys } from "./vscodeKeys";
+import type { Key } from "../i18n";
 
 /** Editor setup shared by every note. Paragraph direction comes from the editor's `textDirection: "auto"`. */
-export function noteExtensions(placeholder: () => string, links?: NoteLinkHandlers) {
+export function noteExtensions(placeholder: () => string, links?: NoteLinkHandlers, text?: (key: Key) => string) {
   return [
     // shortcut: links aren't opened on click (the webview would navigate away); opening them in the browser needs the opener plugin.
     StarterKit.configure({
@@ -36,8 +39,10 @@ export function noteExtensions(placeholder: () => string, links?: NoteLinkHandle
     Color,
     Highlight.configure({ multicolor: true }),
     Placeholder.configure({ placeholder }),
-    TableKit.configure({ table: { resizable: false } }),
+    TableKit.configure({ table: { resizable: true } }),
     GridTable,
+    NoteImage,
+    CopyCode.configure(text && { text }),
     TabIndent,
     VscodeKeys,
     MultiCursor,

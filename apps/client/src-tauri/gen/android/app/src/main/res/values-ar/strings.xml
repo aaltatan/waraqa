@@ -4,4 +4,6 @@
     <string name="widget_new_note">ملاحظة جديدة</string>
     <string name="widget_all_notes">كل الملاحظات</string>
     <string name="widget_position">%1$d / %2$d</string>
+    <string name="shortcut_find">ابحث عن ملاحظة</string>
+    <string name="shortcut_reminders">التذكيرات</string>
 </resources>

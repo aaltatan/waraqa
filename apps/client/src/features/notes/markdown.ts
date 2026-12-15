@@ -88,6 +88,9 @@ function block(node: Node): string[] {
     case "codeBlock":
       return ["```" + String(node.attrs?.language ?? ""), ...inline(node).split("\n"), "```"];
 
+    case "image":
+      return [`![${String(node.attrs?.alt ?? "").replace(/[[\]]/g, "")}](${String(node.attrs?.src ?? "")})`];
+
     case "horizontalRule":
       return ["---"];
 

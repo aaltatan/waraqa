@@ -1,8 +1,10 @@
 //! Links into the Android app from outside it: text shared from another app ("Share → Waraqa")
-//! becomes a new note, and the home-screen widget (NotesWidget.kt) opens a note or adds one.
+//! becomes a new note, the home-screen widget (NotesWidget.kt) opens a note or adds one, and the
+//! app icon's touch-and-hold commands add a note, find one or list the reminders.
 //!
 //! MainActivity turns the share intent into a `com.waraqa.app://share?text=…` deep link; the widget
-//! sends `com.waraqa.app://note?id=…` and `com.waraqa.app://new`. The deep-link plugin hands them to
+//! sends `com.waraqa.app://note?id=…` and `com.waraqa.app://new`, and the icon's commands
+//! `com.waraqa.app://new`, `://find` and `://reminders`. The deep-link plugin hands them to
 //! `lib.rs`. Each waits here until the page takes it, so a link that starts the app isn't lost
 //! before the page is ready to listen.
 
@@ -18,8 +20,12 @@ use tauri_plugin_http::reqwest::Url;
 pub enum Incoming {
     /// A new note with this text (a share).
     Text { text: String },
-    /// A new empty note in the group open in the app (the widget's +).
+    /// A new empty note in the group open in the app (the widget's +, the icon's New note).
     New,
+    /// Open the note search (the icon's Find a note).
+    Find,
+    /// Open the reminders list (the icon's Reminders).
+    Reminders,
     /// Open this note in the editor (a widget card).
     Open { id: String },
 }
@@ -44,6 +50,8 @@ pub fn incoming(url: &Url) -> Option<Incoming> {
     match url.host_str()? {
         "share" => param("text").map(|text| Incoming::Text { text }),
         "new" => Some(Incoming::New),
+        "find" => Some(Incoming::Find),
+        "reminders" => Some(Incoming::Reminders),
         "note" => param("id").map(|id| Incoming::Open { id }),
         _ => None,
     }
@@ -114,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_share_and_widget_links_only() {
+    fn reads_known_links_only() {
         assert_eq!(
             read("com.waraqa.app://share?text=milk%0Abread%20%D8%AE%D8%A8%D8%B2"),
             Some(Incoming::Text { text: "milk\nbread خبز".into() })
@@ -123,6 +131,10 @@ mod tests {
         assert_eq!(read("com.waraqa.app://share?text=%20"), None);
 
         assert_eq!(read("com.waraqa.app://new"), Some(Incoming::New));
+
+        assert_eq!(read("com.waraqa.app://find"), Some(Incoming::Find));
+
+        assert_eq!(read("com.waraqa.app://reminders"), Some(Incoming::Reminders));
 
         assert_eq!(read("com.waraqa.app://note?id=abc"), Some(Incoming::Open { id: "abc".into() }));
 

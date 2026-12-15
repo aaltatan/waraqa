@@ -1,6 +1,7 @@
 //! Magnetic note windows, like Simple Sticky Notes: while a note is dragged, Windows asks where to
 //! put it (WM_MOVING) and we pull it onto a nearby screen edge or another note's edge. Resizing
-//! (WM_SIZING) does the same for the border being dragged.
+//! (WM_SIZING) does the same for the border being dragged. Double-clicking a border fits the note to
+//! its text.
 
 /// How close (logical px) a note has to come to an edge to stick to it.
 const GAP: i32 = 12;
@@ -114,13 +115,24 @@ pub fn snap_edges(r: Rect, area: Rect, others: &[Rect], gap: i32, edges: Edges) 
     }
 }
 
+/// Which sizes (width, height) a double-click on a border fits to the text, from its HT* hit-test
+/// code: the left and right borders the width, the top and bottom ones the height, a corner both.
+pub fn fit_axes(hit: usize) -> Option<(bool, bool)> {
+    match hit {
+        10 | 11 => Some((true, false)),
+        12 | 15 => Some((false, true)),
+        13 | 14 | 16 | 17 => Some((true, true)),
+        _ => None,
+    }
+}
+
 #[cfg(windows)]
 pub use win::attach;
 
 /// The Win32 calls, declared by hand: the few functions needed don't justify a new crate.
 #[cfg(windows)]
 mod win {
-    use super::{grow, snap, snap_edges, Edges, Rect, GAP};
+    use super::{fit_axes, grow, snap, snap_edges, Edges, Rect, GAP};
     use std::sync::Mutex;
 
     type Hwnd = isize;
@@ -158,13 +170,29 @@ mod win {
         fn MonitorFromRect(rect: *const WinRect, flags: u32) -> isize;
         fn GetMonitorInfoW(monitor: isize, info: *mut MonitorInfo) -> i32;
         fn GetDpiForWindow(hwnd: Hwnd) -> u32;
+        fn GetParent(hwnd: Hwnd) -> Hwnd;
+        fn GetWindow(hwnd: Hwnd, cmd: u32) -> Hwnd;
+        fn PostMessageW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> i32;
     }
+
+    /// Called with (fit width, fit height) when a border is double-clicked.
+    type OnFit = Box<dyn Fn(bool, bool) + Send>;
 
     const WM_MOVING: u32 = 0x0216;
 
     const WM_SIZING: u32 = 0x0214;
 
     const WM_NCDESTROY: u32 = 0x0082;
+
+    const WM_CREATE: usize = 0x0001;
+
+    const WM_PARENTNOTIFY: u32 = 0x0210;
+
+    const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
+
+    const GW_HWNDNEXT: u32 = 2;
+
+    const GW_CHILD: u32 = 5;
 
     const MONITOR_DEFAULTTONEAREST: u32 = 2;
 
@@ -180,7 +208,9 @@ mod win {
         }
     }
 
-    unsafe extern "system" fn proc(
+    /// A frameless window's borders are a child window Tauri lays over the page. It ignores
+    /// double-clicks, so pass them on to the note window.
+    unsafe extern "system" fn border_proc(
         hwnd: Hwnd,
         msg: u32,
         wparam: usize,
@@ -188,10 +218,49 @@ mod win {
         _id: usize,
         _data: usize,
     ) -> isize {
-        if msg == WM_NCDESTROY
-            && let Ok(mut notes) = NOTES.lock()
+        if msg == WM_NCLBUTTONDBLCLK && fit_axes(wparam).is_some() {
+            // SAFETY: plain Win32 calls on a live window.
+            unsafe { PostMessageW(GetParent(hwnd), msg, wparam, 0) };
+
+            return 0;
+        }
+
+        // SAFETY: hands every other message to the window's own procedure.
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    }
+
+    unsafe extern "system" fn proc(
+        hwnd: Hwnd,
+        msg: u32,
+        wparam: usize,
+        lparam: isize,
+        _id: usize,
+        data: usize,
+    ) -> isize {
+        if msg == WM_NCDESTROY {
+            if let Ok(mut notes) = NOTES.lock() {
+                notes.retain(|&h| h != hwnd);
+            }
+
+            // SAFETY: `data` is the box `attach` leaked; this is the window's last message.
+            drop(unsafe { Box::from_raw(data as *mut OnFit) });
+        }
+
+        // Tauri makes the border window anew each time the note becomes resizable (after a roll-up).
+        if msg == WM_PARENTNOTIFY && wparam & 0xFFFF == WM_CREATE {
+            // SAFETY: for this notification, lparam is the new child window.
+            unsafe { SetWindowSubclass(lparam, border_proc, 1, 0) };
+        }
+
+        if msg == WM_NCLBUTTONDBLCLK
+            && let Some((width, height)) = fit_axes(wparam)
         {
-            notes.retain(|&h| h != hwnd);
+            // SAFETY: `data` is the box `attach` leaked, alive until WM_NCDESTROY.
+            let on_fit = unsafe { &*(data as *const OnFit) };
+
+            on_fit(width, height);
+
+            return 0;
         }
 
         if (msg == WM_MOVING || msg == WM_SIZING) && lparam != 0 {
@@ -261,13 +330,32 @@ mod win {
         unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
     }
 
-    /// Makes a note window magnetic. Must run on the thread that owns the window.
-    pub fn attach(hwnd: Hwnd) {
+    /// Makes a note window magnetic, and reports double-clicks on its borders to `on_fit`.
+    /// Must run on the thread that owns the window.
+    pub fn attach(hwnd: Hwnd, on_fit: OnFit) {
+        let data = Box::into_raw(Box::new(on_fit));
+
         // SAFETY: hwnd is a live window owned by this thread; `proc` matches SUBCLASSPROC.
-        if unsafe { SetWindowSubclass(hwnd, proc, 1, 0) } != 0
-            && let Ok(mut notes) = NOTES.lock()
-        {
+        if unsafe { SetWindowSubclass(hwnd, proc, 1, data as usize) } == 0 {
+            // SAFETY: nothing else took the box.
+            drop(unsafe { Box::from_raw(data) });
+
+            return;
+        }
+
+        if let Ok(mut notes) = NOTES.lock() {
             notes.push(hwnd);
+        }
+
+        // SAFETY: plain Win32 calls; subclassing a child of another thread just fails.
+        unsafe {
+            let mut child = GetWindow(hwnd, GW_CHILD);
+
+            while child != 0 {
+                SetWindowSubclass(child, border_proc, 1, 0);
+
+                child = GetWindow(child, GW_HWNDNEXT);
+            }
         }
     }
 }
@@ -330,6 +418,15 @@ mod tests {
         let (x, y) = snap(grow(window(509, 205), -8), SCREEN, &[grow(window(300, 200), -8)], 12);
 
         assert_eq!(grow(Rect { x, y, ..note(0, 0) }, 8), window(500, 200));
+    }
+
+    #[test]
+    fn borders_fit_their_own_axis_and_corners_fit_both() {
+        // HTLEFT, HTTOP, HTBOTTOMRIGHT, and HTCAPTION (not a border).
+        assert_eq!(
+            [10, 12, 17, 2].map(fit_axes),
+            [Some((true, false)), Some((false, true)), Some((true, true)), None]
+        );
     }
 
     #[test]

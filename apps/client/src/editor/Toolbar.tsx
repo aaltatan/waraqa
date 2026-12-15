@@ -8,6 +8,7 @@ import type { Key } from "../i18n";
 import { Icon, type IconName } from "../lib/Icon";
 import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "./blockStyle";
 import { isMobile } from "../lib/platform";
+import { pickImage } from "./image";
 
 const HIGHLIGHT = "#fcd34d";
 
@@ -280,6 +281,7 @@ export function Toolbar({
 
         setLinkOpen(true);
       })}
+      {button(<Icon name="image" className={iconSize} />, "image.title", false, pickImage)}
 
       <button
         type="button"

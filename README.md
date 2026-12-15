@@ -19,7 +19,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Calm notes: a soft shadow, window buttons that show when the mouse is over the note, a grouped
   note menu (with Color, Font and Size), and a formatting bar you can set to show while typing,
   always or never.
-- Fit a note's height, width or both to its text, show its title only under the mouse, minimize it to a dot, hide every note but one, and a
+- Fit a note's height, width or both to its text (or double-click its border), show its title only under the mouse, minimize it to a dot, hide every note but one, and a
   right-click menu in the text (paste as plain text, insert date and time, search the web, change
   case, formatting).
 - Notes Manager as cards or a compact list; select several notes to move, archive or merge them
@@ -35,10 +35,12 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
   both Windows and Android notify you about notes added or edited elsewhere.
 - A home-screen widget: the notes of the group you have open as a stack of cards. Swipe up or
   down to go through them, tap one to edit it, and **+** for a new one.
+- Touch and hold the app icon for New note, Find a note and Reminders.
 
 **Everywhere**
 - Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links,
   paragraph alignment and line spacing, tables (type `+---+---+` and Enter), and bundled JetBrains Mono and MesloLGM Nerd Font.
+- Pictures in notes: insert, paste or drop one, choose its size and quality, and drag its corner to resize it.
 - Checklists with nested items (ticking one ticks the items under it), and "turn this note into a
   checklist" and back.
 - Arabic and English side by side: each paragraph takes its own direction, and the whole app

@@ -3,7 +3,7 @@ import { useEditor, type Editor } from "@tiptap/react";
 import { updateNote, type Note } from "../features/notes/notes";
 import { useSettings } from "../features/settings/settings";
 import { saveConflict } from "../features/sync/store";
-import { translate } from "../i18n";
+import { translate, type Key } from "../i18n";
 import { debounce } from "../lib/debounce";
 import { parseContent } from "./content";
 import { noteExtensions } from "./extensions";
@@ -63,8 +63,10 @@ export function useNoteEditor(note: Note, links: NoteLinkHandlers) {
       .run();
   }
 
+  const text = (key: Key) => translate(useSettings.getState().prefs.language, key);
+
   const editor = useEditor({
-    extensions: noteExtensions(() => translate(useSettings.getState().prefs.language, "note.placeholder"), links),
+    extensions: noteExtensions(() => text("note.placeholder"), links, text),
     content: parseContent(note.content),
     editable: note.locked !== 1,
     textDirection: "auto",
