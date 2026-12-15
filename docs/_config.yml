@@ -25,7 +25,7 @@ callouts:
   warning:
     title: Warning
     color: red
-footer_content: "Waraqa (ورقة) · free and open source · <a href=\"https://github.com/aaltatan/waraqa\">GitHub</a> · <a href=\"https://aaltatan.github.io/waraqa/code-signing.html\">Code signing policy</a> · For developers: <a href=\"https://aaltatan.github.io/waraqa/stack-primer.html\">how it's built</a>, <a href=\"https://aaltatan.github.io/waraqa/developer-setup.html\">setup</a>, <a href=\"https://aaltatan.github.io/waraqa/decisions/\">decisions</a>"
+footer_content: "Waraqa (ورقة) · free and open source · <a href=\"https://github.com/aaltatan/waraqa\">GitHub</a> · <a href=\"https://aaltatan.github.io/waraqa/code-signing.html\">Code signing policy</a> · <a href=\"https://aaltatan.github.io/waraqa/privacy.html\">Privacy policy</a> · For developers: <a href=\"https://aaltatan.github.io/waraqa/stack-primer.html\">how it's built</a>, <a href=\"https://aaltatan.github.io/waraqa/developer-setup.html\">setup</a>, <a href=\"https://aaltatan.github.io/waraqa/decisions/\">decisions</a>"
 # The site's menu is for people using the app. Developer pages are still published (linked from
 # the footer and README) but kept out of the menu.
 defaults:
@@ -63,5 +63,9 @@ defaults:
       nav_exclude: true
   - scope:
       path: "code-signing.md"
+    values:
+      nav_exclude: true
+  - scope:
+      path: "privacy.md"
     values:
       nav_exclude: true

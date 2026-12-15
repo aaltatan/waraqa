@@ -39,7 +39,9 @@ Takes about 15 minutes.
    Waraqa says you were signed out and you sign in again.
 5. To end the weekly sign-in, the app has to be **published** (Audience → **Publish app**, status
    *In production*). Google only allows that once the **Branding** page has an **Application home
-   page** and an **Application privacy policy link**: two public web pages about the app.
+   page** and an **Application privacy policy link**: two public web pages about the app. Waraqa
+   uses `https://aaltatan.github.io/waraqa/` and `https://aaltatan.github.io/waraqa/privacy.html`
+   ([privacy.md](privacy.md)), with `aaltatan.github.io` under **Authorised domains**.
 
 ## 3. The Windows client
 
