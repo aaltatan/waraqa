@@ -3,6 +3,29 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.20 — 2026-12-15
+
+**Update Waraqa on all your devices before you add pictures.** Version 0.1.19 and older show a
+note with a picture as blank, and typing in it there replaces the note.
+
+### Added
+
+- **Pictures in notes:** the picture button in the formatting bar (on Windows also right-click in
+  the text → **Insert image…**), or paste or drop a picture. Choose its size and quality before
+  inserting, and drag its corner to resize it. A note holds about 1.5 MB of pictures. Exporting as
+  Markdown keeps them.
+- **Copy a word in one click:** put backticks around a word, password or command, such as
+  `` `my text` ``, then rest the mouse on it (on Android, tap it) and press **Copy**.
+- **Double-click a note's border** on Windows to fit it to its text: left or right fits the width,
+  top or bottom the height, a corner both.
+- **Resize table columns** by dragging the edge between two columns; the width syncs with the note.
+- Android: touch and hold the app icon for **New note**, **Find a note** and **Reminders**.
+
+### Fixed
+
+- Android widget: the cards no longer go blank after you swipe past the last note. Swipe down for
+  the next note and up for the previous one.
+
 ## 0.1.19 — 2026-12-13
 
 ### Added
