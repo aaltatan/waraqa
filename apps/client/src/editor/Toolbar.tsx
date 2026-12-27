@@ -9,6 +9,7 @@ import { Icon, type IconName } from "../lib/Icon";
 import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "./blockStyle";
 import { isMobile } from "../lib/platform";
 import { pickImage } from "./image";
+import { insertSum, sumAbove } from "./tableSum";
 
 const HIGHLIGHT = "#fcd34d";
 
@@ -64,6 +65,8 @@ export function Toolbar({
       orderedList: e.isActive("orderedList"),
       taskList: e.isActive("taskList"),
       link: e.isActive("link"),
+      table: e.isActive("table"),
+      canSum: sumAbove(e.state) !== null,
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? "#000000",
@@ -282,6 +285,8 @@ export function Toolbar({
         setLinkOpen(true);
       })}
       {button(<Icon name="image" className={iconSize} />, "image.title", false, pickImage)}
+      {active.table &&
+        button(<Icon name="sum" className={iconSize} />, "fmt.sum", false, () => insertSum(editor), "", !active.canSum)}
 
       <button
         type="button"

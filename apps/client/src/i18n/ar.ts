@@ -197,6 +197,7 @@ export const ar: Record<keyof typeof en, string> = {
   "fmt.bulletList": "قائمة نقطية",
   "fmt.orderedList": "قائمة مرقمة",
   "fmt.taskList": "قائمة مهام",
+  "fmt.sum": "جمع الأرقام أعلاه",
   "fmt.link": "رابط",
   "fmt.linkApply": "تطبيق",
   "image.title": "إدراج صورة",

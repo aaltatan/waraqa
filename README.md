@@ -39,7 +39,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 
 **Everywhere**
 - Rich text: bold, italic, underline, strike, highlight, text color, headings, lists, links,
-  paragraph alignment and line spacing, tables (type `+---+---+` and Enter), and bundled JetBrains Mono and MesloLGM Nerd Font.
+  paragraph alignment and line spacing, tables (type `+---+---+` and Enter) with column sums, and bundled JetBrains Mono and MesloLGM Nerd Font.
 - Pictures in notes: insert, paste or drop one, choose its size and quality, and drag its corner to resize it.
 - Checklists with nested items (ticking one ticks the items under it), and "turn this note into a
   checklist" and back.

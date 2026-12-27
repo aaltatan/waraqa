@@ -7,6 +7,7 @@ import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHT
 import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { pickImage } from "../../editor/image";
+import { insertSum, sumAbove } from "../../editor/tableSum";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import {
@@ -851,6 +852,7 @@ function NoteView({ note }: { note: Note }) {
             await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
             await separator(),
             await format(t("image.menu"), undefined, "image", pickImage),
+            ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), undefined, "sum", () => insertSum(editor))] : []),
             await format(t("note.insertDate"), "Alt+Shift+D", "calendar", () => insertDateTime(editor, lang)),
             await Submenu.new({
               text: t("edit.symbol"),

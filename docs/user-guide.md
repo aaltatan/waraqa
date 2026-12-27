@@ -142,7 +142,10 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
   at the end. Drag a column's edge (with a mouse) to resize it; the width is saved and syncs
-  with the note.
+  with the note. To add up a column, put the cursor in an empty cell under the numbers and press
+  **Σ** in the formatting bar (on Windows also right-click → **Sum the numbers above**). After
+  editing a number, press **Σ** in the total again. The heading row and cells that aren't just a
+  number are left out.
 - **Fonts:** besides the Windows fonts, the font list has **JetBrains Mono** and **MesloLGM Nerd
   Font**, which come with the app, so they look the same on Android. JetBrains Mono is the
   default for new notes; updating to this version also switched every existing note and

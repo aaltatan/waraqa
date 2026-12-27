@@ -96,6 +96,12 @@ width is saved with the note.
 Press the picture button in the formatting bar (on Windows also right-click in the text →
 **Insert image…**), or paste a picture or screenshot with `Ctrl+V`, or drop an image file on the
 note's text. Then choose:
+To add up a column, put the cursor in an empty cell under the numbers and press **Σ** in the
+formatting bar (on Windows also right-click → **Sum the numbers above**). As in Word, the total
+doesn't change by itself: after editing a number, click in the total and press **Σ** again.
+The heading row and cells that aren't just a number (such as `5 kg`) are left out.
+Thousands separators, currency signs such as `$` and Arabic digits are fine.
+
 
 - **Size:** Small, Medium, Large or Original, by the longest side. A small picture is never enlarged.
 - **Quality:** Low, Medium or High. Lower takes less space.

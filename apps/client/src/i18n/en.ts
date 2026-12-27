@@ -195,6 +195,7 @@ export const en = {
   "fmt.bulletList": "Bulleted list",
   "fmt.orderedList": "Numbered list",
   "fmt.taskList": "Checklist",
+  "fmt.sum": "Sum the numbers above",
   "fmt.link": "Link",
   "fmt.linkApply": "Apply",
   "image.title": "Insert image",
