@@ -83,6 +83,11 @@ function bodyConflict(local: Doc, remote: Doc): Conflict | null {
     return null;
   }
 
+  // The same text on both sides: nothing to choose (e.g. two devices joining a new account with the same notes).
+  if (local.fields.content === remote.fields.content) {
+    return null;
+  }
+
   const loser = l > r ? remote : local;
 
   return { content: loser.fields.content, contentText: loser.fields.contentText, clock: loser.clocks.content ?? "" };

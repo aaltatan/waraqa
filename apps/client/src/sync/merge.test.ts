@@ -180,6 +180,20 @@ describe("merge", () => {
     expect(onA.conflict?.content).toBe(loser);
   });
 
+  it("sees no conflict when both devices hold the same text without a shared history (a new account)", () => {
+    const a = recordLocal("note", null, note("same"), createClock(A, () => 1).now);
+
+    const b = recordLocal("note", null, note("same"), createClock(B, () => 2).now);
+
+    if (!a || !b) {
+      throw new Error("not recorded");
+    }
+
+    expect(merge("note", a, b).conflict).toBeNull();
+
+    expect(merge("note", b, a)).toEqual(merge("note", a, b));
+  });
+
   it("merges different fields edited on two devices", () => {
     const a = createClock(A, () => 1);
 
