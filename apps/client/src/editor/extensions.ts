@@ -17,10 +17,16 @@ import { NestedChecks } from "./nestedChecks";
 import { NoteLink, noteIdOf, type NoteLinkHandlers } from "./noteLink";
 import { MultiCursor } from "./multiCursor";
 import { VscodeKeys } from "./vscodeKeys";
+import { WrapSelection } from "./wrapSelection";
 import type { Key } from "../i18n";
 
 /** Editor setup shared by every note. Paragraph direction comes from the editor's `textDirection: "auto"`. */
-export function noteExtensions(placeholder: () => string, links?: NoteLinkHandlers, text?: (key: Key) => string) {
+export function noteExtensions(
+  placeholder: () => string,
+  links?: NoteLinkHandlers,
+  text?: (key: Key) => string,
+  wrapPairs?: () => string[],
+) {
   return [
     // shortcut: links aren't opened on click (the webview would navigate away); opening them in the browser needs the opener plugin.
     StarterKit.configure({
@@ -46,6 +52,7 @@ export function noteExtensions(placeholder: () => string, links?: NoteLinkHandle
     TabIndent,
     VscodeKeys,
     MultiCursor,
+    WrapSelection.configure(wrapPairs && { pairs: wrapPairs }),
     FindHighlight,
     ListDirection,
     NestedChecks,

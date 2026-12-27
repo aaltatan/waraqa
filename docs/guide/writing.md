@@ -42,6 +42,11 @@ You can also type a few characters and the note formats them for you:
 | `# `, `## ` | a heading |
 | `**word**` | **bold** |
 
+**Wrap a word:** select it and type `'`, `"`, `(`, `[`, `{` or `<`. The pair goes around the word
+instead of replacing it, and the word stays selected, so you can add another pair. A backtick
+(`` ` ``) turns the word into [one-click copy text](#copy-a-word-in-one-click). Add or remove
+characters, or turn this off, in **Settings → Writing**.
+
 {: .tip }
 Settings → **Formatting bar under notes** chooses when the bar shows: while you type (the
 default), always, or never.
@@ -91,17 +96,17 @@ for each `+---+` piece. `Tab` moves to the next cell and adds a row at the end; 
 back. Drag the edge between two columns to make a column wider or narrower (with a mouse); the
 width is saved with the note.
 
-## Pictures
-
-Press the picture button in the formatting bar (on Windows also right-click in the text →
-**Insert image…**), or paste a picture or screenshot with `Ctrl+V`, or drop an image file on the
-note's text. Then choose:
 To add up a column, put the cursor in an empty cell under the numbers and press **Σ** in the
 formatting bar (on Windows also right-click → **Sum the numbers above**). As in Word, the total
 doesn't change by itself: after editing a number, click in the total and press **Σ** again.
 The heading row and cells that aren't just a number (such as `5 kg`) are left out.
 Thousands separators, currency signs such as `$` and Arabic digits are fine.
 
+## Pictures
+
+Press the picture button in the formatting bar (on Windows also right-click in the text →
+**Insert image…**), or paste a picture or screenshot with `Ctrl+V`, or drop an image file on the
+note's text. Then choose:
 
 - **Size:** Small, Medium, Large or Original, by the longest side. A small picture is never enlarged.
 - **Quality:** Low, Medium or High. Lower takes less space.

@@ -285,6 +285,13 @@ export const en = {
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
   "settings.newNotes": "New notes",
+  "settings.writing": "Writing",
+  "settings.wrap": "Wrap selected text when I type a quote or bracket",
+  "settings.wrapHint":
+    "Select a word and type the first character of a pair: the pair goes around the word instead of replacing it. To add one, type its opening and closing characters, or one character for both sides.",
+  "settings.wrapNew": "New pair",
+  "settings.wrapAdd": "Add",
+  "settings.wrapRemove": "Remove {pair}",
   "settings.thisComputer": "This computer",
   "settings.autostart": "Start with Windows",
   "settings.fade": "Make notes more transparent when not focused",

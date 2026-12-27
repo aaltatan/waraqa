@@ -65,8 +65,15 @@ export function useNoteEditor(note: Note, links: NoteLinkHandlers) {
 
   const text = (key: Key) => translate(useSettings.getState().prefs.language, key);
 
+  // Read on each key, so a change in Settings works in notes that are already open.
+  const wrapPairs = () => {
+    const { prefs } = useSettings.getState();
+
+    return prefs.wrapSelection ? prefs.wrapPairs : [];
+  };
+
   const editor = useEditor({
-    extensions: noteExtensions(() => text("note.placeholder"), links, text),
+    extensions: noteExtensions(() => text("note.placeholder"), links, text, wrapPairs),
     content: parseContent(note.content),
     editable: note.locked !== 1,
     textDirection: "auto",

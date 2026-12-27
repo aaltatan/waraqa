@@ -49,6 +49,12 @@ export const Prefs = z.object({
   palette: z.enum(PALETTE_SET_NAMES).catch("standard"),
   /** The app's accent color: primary buttons and selection rings (index.css). */
   accent: z.enum(ACCENT_NAMES as [keyof typeof ACCENTS, ...(keyof typeof ACCENTS)[]]).catch("gray"),
+  /** Typing one of `wrapPairs` over selected text puts it around the text instead of replacing it. */
+  wrapSelection: z.boolean().catch(true),
+  /** Two characters each: the one typed (goes before the text) and the one that goes after it. */
+  wrapPairs: z
+    .array(z.string().refine((p) => [...p].length === 2))
+    .catch(["''", '""', "``", "()", "[]", "{}", "<>"]),
   // shortcut: one synced field for the whole list, so templates added on two devices at the same
   // time keep only one device's list; give templates their own entity if that starts to matter.
   templates: z.array(Template).catch([]),

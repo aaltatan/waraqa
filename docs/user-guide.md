@@ -135,6 +135,10 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   gets a faint box. Rest the mouse on it (on Android, tap it) and press **Copy** in the small popup
   to copy exactly that text, without the backticks. It also works in locked notes. The text stays on
   the clipboard, so a copied password can show up in Windows' clipboard history (`Win+V`).
+- **Wrap selected text:** select a word and type `'`, `"`, `(`, `[`, `{` or `<`: the pair goes around
+  the word instead of replacing it, and the word stays selected. A backtick makes it inline code, as
+  in **Copy a word** above. With several selections (`Ctrl+D`), each one is wrapped. Settings →
+  **Writing** adds or removes characters, or turns this off.
 - **Code blocks:** type three backticks and a language, such as ` ```js ` or ` ```python `, then
   press Enter (or just ` ``` ` to let the app guess the language). The code is colored like in a
   code editor. Press Enter three times at the end of the block, or the down arrow, to get back to
@@ -251,7 +255,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Settings** (manager or tray): language (English/العربية), theme (same as Windows, light or
   dark), **note colors** (Standard, Pastel for softer colors, or Bright for stronger ones; in light
   mode, for every note), **accent color** (main buttons and the ring around selected notes:
-  black and white, or a color), rounded or square note corners, defaults for new notes, start with
+  black and white, or a color), rounded or square note corners, defaults for new notes, which
+  characters wrap selected text, start with
   Windows, fade unfocused notes, **shadow under notes**, whether the pin and roll-up buttons show
   only when the mouse is over a note, whether the note title always shows (or only under the
   mouse), when the formatting bar shows, Google Drive sync and the

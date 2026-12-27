@@ -287,6 +287,13 @@ export const ar: Record<keyof typeof en, string> = {
   "settings.themeLight": "فاتح",
   "settings.themeDark": "داكن",
   "settings.newNotes": "الملاحظات الجديدة",
+  "settings.writing": "الكتابة",
+  "settings.wrap": "إحاطة النص المحدد عند كتابة علامة اقتباس أو قوس",
+  "settings.wrapHint":
+    "حدد كلمة واكتب الرمز الأول من أحد الأزواج: يحيط الزوج بالكلمة بدلاً من أن يحل محلها. لإضافة زوج، اكتب رمز البداية ورمز النهاية، أو رمزاً واحداً للجهتين.",
+  "settings.wrapNew": "زوج جديد",
+  "settings.wrapAdd": "إضافة",
+  "settings.wrapRemove": "إزالة {pair}",
   "settings.thisComputer": "هذا الجهاز",
   "settings.autostart": "التشغيل مع ويندوز",
   "settings.fade": "زيادة شفافية الملاحظات عند عدم التركيز عليها",

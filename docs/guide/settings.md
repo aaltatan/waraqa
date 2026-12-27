@@ -36,6 +36,14 @@ Open **Settings** at the bottom of the Notes Manager's sidebar, or from the tray
 
 The color, font and size that new notes start with. Each note can still be changed on its own.
 
+## Writing
+
+**Wrap selected text when I type a quote or bracket** (on by default): select a word and type `(`
+to get `(word)` instead of losing the word. The list starts with `' '`, `" "`, `` ` ` ``, `( )`,
+`[ ]`, `{ }` and `< >`. Press ✕ on a pair to remove it. To add one, type its opening and closing
+characters, such as `«»`, or one character for both sides, such as `*`, and press **Add**. Untick
+the box to turn it all off; typing then replaces the selected text. It syncs to your other devices.
+
 ## This computer
 
 These are kept on this computer only:
