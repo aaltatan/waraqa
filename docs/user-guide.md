@@ -85,6 +85,11 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   Strike, Highlight, **Change case ▸** (UPPERCASE, lowercase or Title Case, for the selected text;
   formatting stays), **Alignment ▸**, **Line spacing ▸** and **Clear formatting**, and the three
   **Fit … to text** commands. In a locked note it only has Copy, Select all, Search and Fit.
+- **Spelling (Windows):** right-click a misspelled word (red underline) for up to five corrections at the top of
+  the menu; click one to replace the word. **Ignore "…"** removes the underline from that word in every
+  note on this computer, and right-clicking it again offers **Stop ignoring "…"**. Corrections come from
+  Windows itself, for the languages in Windows Settings → Time & language → Language & region. If
+  Arabic words get none, add Arabic there with its basic typing feature.
 - **Alignment and line spacing** work per paragraph (or on every paragraph you select).
   Alignment is *start*, *center*, *end* or *justify*: start means the side the paragraph's
   language starts on, so an Arabic paragraph aligned to start sits on the right and an English one

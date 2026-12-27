@@ -8,6 +8,7 @@ import { debounce } from "../lib/debounce";
 import { parseContent } from "./content";
 import { noteExtensions } from "./extensions";
 import type { NoteLinkHandlers } from "./noteLink";
+import { setIgnoredWords } from "./spelling";
 
 type Body = { content: string; text: string };
 
@@ -97,6 +98,14 @@ export function useNoteEditor(note: Note, links: NoteLinkHandlers) {
   useEffect(() => {
     editor?.setEditable(note.locked !== 1, false);
   }, [editor, note.locked]);
+
+  const ignoredWords = useSettings((s) => s.device.ignoredWords);
+
+  useEffect(() => {
+    if (editor) {
+      setIgnoredWords(editor, ignoredWords);
+    }
+  }, [editor, ignoredWords]);
 
   useEffect(() => {
     if (!editor || note.content === shownContent.current) {

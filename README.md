@@ -20,7 +20,7 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
   note menu (with Color, Font and Size), and a formatting bar you can set to show while typing,
   always or never.
 - Fit a note's height, width or both to its text (or double-click its border), show its title only under the mouse, minimize it to a dot, hide every note but one, and a
-  right-click menu in the text (paste as plain text, insert date and time, search the web, change
+  right-click menu in the text (spelling corrections, paste as plain text, insert date and time, search the web, change
   case, formatting).
 - Notes Manager as cards or a compact list; select several notes to move, archive or merge them
   into one; "locate in manager" from any note.

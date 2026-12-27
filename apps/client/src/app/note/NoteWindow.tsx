@@ -8,6 +8,7 @@ import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { pickImage } from "../../editor/image";
 import { insertSum, sumAbove } from "../../editor/tableSum";
+import { ignoreKey, replaceWord, wordAt, type Word } from "../../editor/spelling";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import {
@@ -21,6 +22,7 @@ import {
   RENAME,
   Renamed,
   searchWeb,
+  spellSuggest,
   trashNote,
 } from "../../features/desktop/desktop";
 import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
@@ -38,7 +40,7 @@ import { showNoteInfo } from "../../features/notes/info";
 import { saveAsTemplate } from "../../features/notes/templates";
 import { ReminderBanner } from "../../features/reminders/ReminderEditor";
 import { dueAt, getActiveReminder, type Reminder } from "../../features/reminders/reminders";
-import { useSettings, useT } from "../../features/settings/settings";
+import { saveDevice, useSettings, useT } from "../../features/settings/settings";
 import { ConflictBanner } from "../../features/sync/ConflictBanner";
 import { CheckMenuItem, IconMenuItem, Menu, MenuItem as NativeMenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import type { MenuItem } from "../../lib/ContextMenu";
@@ -798,7 +800,48 @@ function NoteView({ note }: { note: Note }) {
     })();
   };
 
-  // Right-click in the text: clipboard, insert date, web search, formatting, and fitting the window.
+  /** The clicked word's part of the text menu: corrections and Ignore, or Stop ignoring. Empty if it's correct. */
+  const spellingItems = async (word: Word) => {
+    const ignored = useSettings.getState().device.ignoredWords;
+
+    const wordKey = ignoreKey(word.text);
+
+    if (ignored.includes(wordKey)) {
+      return [
+        await IconMenuItem.new({
+          text: t("edit.spellUnignore", { word: word.text }),
+          icon: await menuIcon("eye"),
+          action: () => void saveDevice({ ignoredWords: ignored.filter((w) => w !== wordKey) }),
+        }),
+      ];
+    }
+
+    // The rest of the menu still opens if Windows' spell checker fails.
+    const suggestions = await spellSuggest(word.text).catch(() => null);
+
+    if (!suggestions || !editor) {
+      return [];
+    }
+
+    return [
+      ...(await Promise.all(
+        suggestions.map(async (s) =>
+          IconMenuItem.new({
+            text: s,
+            icon: await menuIcon("check"),
+            action: () => replaceWord(editor, word, s),
+          }),
+        ),
+      )),
+      await IconMenuItem.new({
+        text: t("edit.spellIgnore", { word: word.text }),
+        icon: await menuIcon("eyeOff"),
+        action: () => void saveDevice({ ignoredWords: [...ignored, wordKey] }),
+      }),
+    ];
+  };
+
+  // Right-click in the text: spelling, clipboard, insert date, web search, formatting, and fitting the window.
   // Cut, copy and paste are Windows' own items (they send Ctrl+X/C/V), so formatting survives them.
   const openTextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -820,8 +863,14 @@ function NoteView({ note }: { note: Note }) {
 
     const chain = () => editor.chain().focus();
 
+    const at = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+
+    const word = at && !locked ? wordAt(editor.state.doc, at.pos) : null;
+
     void (async () => {
       const separator = () => PredefinedMenuItem.new({ item: "Separator" });
+
+      const spelling = word ? await spellingItems(word) : [];
 
       const search =
         selected &&
@@ -842,6 +891,7 @@ function NoteView({ note }: { note: Note }) {
             ...fitItems,
           ]
         : [
+            ...(spelling.length ? [...spelling, await separator()] : []),
             await format(t("fmt.undo"), "Ctrl+Z", "undo", () => chain().undo().run()),
             await format(t("fmt.redo"), "Ctrl+Y", "redo", () => chain().redo().run()),
             await separator(),

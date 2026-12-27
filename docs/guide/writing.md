@@ -137,6 +137,18 @@ doesn't change the text of links already made to it; they still open it.
   next one, `Shift+Enter` or `Shift+F3` to the previous one, `Esc` closes it.
 - `Ctrl+H` adds a Replace box with **Replace** (this match) and **All**.
 
+## Fix a misspelled word (Windows)
+
+Right-click a word with a red underline. The top of the menu shows up to five corrections: click one
+to replace the word.
+
+If the word is right (a name, for example), choose **Ignore "…"**. The underline goes away in every
+note on this computer; your other devices aren't affected. Changed your mind? Right-click the word
+again and choose **Stop ignoring "…"**.
+
+Corrections come from Windows, for the languages in Windows **Settings → Time & language →
+Language & region**. If Arabic words get none, add Arabic there with its basic typing feature.
+
 ## Undo and redo
 
 The ↶ ↷ buttons at the start of the formatting bar, or `Ctrl+Z` / `Ctrl+Y`, undo and redo changes

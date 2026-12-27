@@ -96,6 +96,8 @@ export const en = {
   "info.noGroup": "None",
   "info.device": "Last synced change from",
   "info.thisDevice": "this device",
+  "edit.spellIgnore": "Ignore “{word}”",
+  "edit.spellUnignore": "Stop ignoring “{word}”",
   "edit.changeCase": "Change case",
   "edit.symbol": "Insert symbol",
   "edit.emojiPanel": "More: press Win + . (period)",

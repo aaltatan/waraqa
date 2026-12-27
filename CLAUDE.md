@@ -37,7 +37,7 @@
 | Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
 | Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage (debug builds use their own "… (dev)" entries, so dev runs never sync to the real account). Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
-| Windows APIs | `windows` crate (Windows only, the version Tauri uses): the taskbar jump list (`jumplist.rs`) |
+| Windows APIs | `windows` crate (Windows only, the version Tauri uses): the taskbar jump list (`jumplist.rs`) and spelling suggestions (`spelling.rs`) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
 ## 3. Repository layout

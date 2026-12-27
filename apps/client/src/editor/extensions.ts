@@ -16,6 +16,7 @@ import { ListDirection } from "./listDirection";
 import { NestedChecks } from "./nestedChecks";
 import { NoteLink, noteIdOf, type NoteLinkHandlers } from "./noteLink";
 import { MultiCursor } from "./multiCursor";
+import { IgnoredWords } from "./spelling";
 import { VscodeKeys } from "./vscodeKeys";
 import { WrapSelection } from "./wrapSelection";
 import type { Key } from "../i18n";
@@ -54,6 +55,7 @@ export function noteExtensions(
     MultiCursor,
     WrapSelection.configure(wrapPairs && { pairs: wrapPairs }),
     FindHighlight,
+    IgnoredWords,
     ListDirection,
     NestedChecks,
     BlockStyleAttrs,

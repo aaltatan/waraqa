@@ -10,6 +10,8 @@ mod share;
 #[cfg(desktop)]
 mod snap;
 #[cfg(desktop)]
+mod spelling;
+#[cfg(desktop)]
 mod windows;
 
 /// Passed by the autostart entry, so a login start stays in the tray instead of opening the manager.
@@ -88,6 +90,8 @@ pub fn run() {
             windows::search_web,
             #[cfg(desktop)]
             windows::share_to,
+            #[cfg(desktop)]
+            spelling::spell_suggest,
             #[cfg(desktop)]
             windows::open_rename,
             #[cfg(desktop)]

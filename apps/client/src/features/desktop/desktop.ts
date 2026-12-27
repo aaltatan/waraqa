@@ -122,6 +122,11 @@ export function searchWeb(text: string) {
   return invoke("search_web", { text });
 }
 
+/** Windows' spelling suggestions for a word; null if it's correct. */
+export async function spellSuggest(word: string) {
+  return z.array(z.string()).nullable().parse(await invoke("spell_suggest", { word }));
+}
+
 /**
  * The show/hide-all hotkey: hides the notes when one of them has focus, otherwise puts every note (in
  * the shown group) on the desktop, in front: covered, hidden and closed ones alike.

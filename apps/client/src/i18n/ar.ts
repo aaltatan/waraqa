@@ -99,6 +99,8 @@ export const ar: Record<keyof typeof en, string> = {
   "info.noGroup": "بلا مجموعة",
   "info.device": "آخر تغيير متزامن من",
   "info.thisDevice": "هذا الجهاز",
+  "edit.spellIgnore": "تجاهل «{word}»",
+  "edit.spellUnignore": "إلغاء تجاهل «{word}»",
   "edit.changeCase": "تغيير حالة الأحرف",
   "edit.symbol": "إدراج رمز",
   "edit.emojiPanel": "المزيد: اضغط Win + . (نقطة)",

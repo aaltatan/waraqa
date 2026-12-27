@@ -114,6 +114,8 @@ export const DeviceSettings = z.object({
   notifyRemote: z.boolean().catch(true),
   /** Android: already asked to allow notifications because of sync (a reminder asks again). */
   notifyAsked: z.boolean().catch(false),
+  /** Words the spell check skips, in lower case (right-click a word → Ignore). */
+  ignoredWords: z.array(z.string()).catch([]),
 });
 
 export const FORMAT_BAR = DeviceSettings.shape.formatBar.unwrap().options;
