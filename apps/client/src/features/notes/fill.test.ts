@@ -86,8 +86,7 @@ const row = (...cells: JSONContent[][]): JSONContent => ({
 });
 
 /** The note with the cursor at its start. */
-const note = (...content: JSONContent[]) =>
-  EditorState.create({ doc: schema.nodeFromJSON({ type: "doc", content }) });
+const note = (...content: JSONContent[]) => EditorState.create({ doc: schema.nodeFromJSON({ type: "doc", content }) });
 
 describe("textToFill", () => {
   it("takes the whole note when nothing is selected, one line per paragraph", () => {
