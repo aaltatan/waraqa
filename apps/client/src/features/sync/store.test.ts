@@ -80,8 +80,8 @@ describe("applying a remote version over a body saved meanwhile", () => {
 });
 
 describe("reading the tables for sync", () => {
-  it("leaves `locked`, `paper` and `sortOrder` out while they hold their default, so notes recorded before it existed stay unchanged", async () => {
-    const row = { id: "", title: "", content: "", content_text: "", pinned: 0, locked: 0, paper: null, sort_order: null };
+  it("leaves `locked`, `fillIn`, `paper` and `sortOrder` out while they hold their default, so notes recorded before it existed stay unchanged", async () => {
+    const row = { id: "", title: "", content: "", content_text: "", pinned: 0, locked: 0, fill_in: 0, paper: null, sort_order: null };
 
     vi.mocked(db.select).mockImplementation(
       (_schema, query) =>
@@ -89,7 +89,7 @@ describe("reading the tables for sync", () => {
           query.startsWith("SELECT * FROM notes")
             ? [
                 { ...row, id: "open" },
-                { ...row, id: "shut", locked: 1, paper: "dots", sort_order: -2.5 },
+                { ...row, id: "shut", locked: 1, fill_in: 1, paper: "dots", sort_order: -2.5 },
               ]
             : [],
         ) as never,
@@ -98,6 +98,8 @@ describe("reading the tables for sync", () => {
     const rows = await sqliteStore.rows();
 
     expect(rows.get("open")?.fields).not.toHaveProperty("locked");
+
+    expect(rows.get("open")?.fields).not.toHaveProperty("fillIn");
 
     expect(rows.get("open")?.fields).not.toHaveProperty("paper");
 
@@ -108,6 +110,8 @@ describe("reading the tables for sync", () => {
     expect(rows.get("shut")?.fields.sortOrder).toBe(-2.5);
 
     expect(rows.get("shut")?.fields.locked).toBe(true);
+
+    expect(rows.get("shut")?.fields.fillIn).toBe(true);
 
     vi.mocked(db.select).mockReset();
   });

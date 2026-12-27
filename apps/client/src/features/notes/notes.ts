@@ -20,6 +20,8 @@ export const NoteRow = z.object({
   pinned: z.number(),
   /** 1: read-only, so it can't be changed by accident. */
   locked: z.number(),
+  /** 1: {{name}} in the text is a placeholder for "Fill in and copy" (ADR 0024). */
+  fill_in: z.number(),
   /** Dots, lines or grid behind the text (see PAPERS); null is plain. */
   paper: z.enum(["dots", "lines", "grid"]).nullable().catch(null),
   /** Place in the manual sort, smallest first; null until the note is moved (see manualOrder). */
@@ -47,6 +49,7 @@ const EDITABLE = [
   "group_id",
   "pinned",
   "locked",
+  "fill_in",
   "paper",
   "sort_order",
   "archived_at",
@@ -68,7 +71,7 @@ export async function getNote(id: string): Promise<Note | null> {
 }
 
 type NewNote = Pick<Note, "color" | "font_family" | "font_size" | "group_id"> &
-  Partial<Pick<Note, "title" | "content" | "content_text" | "paper">>;
+  Partial<Pick<Note, "title" | "content" | "content_text" | "paper" | "fill_in">>;
 
 /** Creates the note and marks it visible on this device's desktop. */
 export async function createNote(init: NewNote) {
@@ -77,8 +80,8 @@ export async function createNote(init: NewNote) {
   const now = Date.now();
 
   await execute(
-    `INSERT INTO notes (id, title, content, content_text, color, font_family, font_size, group_id, paper, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, $9, $9)`,
+    `INSERT INTO notes (id, title, content, content_text, color, font_family, font_size, group_id, paper, fill_in, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $9, $9)`,
     [
       id,
       init.title ?? "",
@@ -90,6 +93,7 @@ export async function createNote(init: NewNote) {
       init.group_id,
       now,
       init.paper ?? null,
+      init.fill_in ?? 0,
     ],
   );
 

@@ -25,6 +25,7 @@ export const COLUMNS = {
       groupId: "group_id",
       pinned: "pinned",
       locked: "locked",
+      fillIn: "fill_in",
       paper: "paper",
       sortOrder: "sort_order",
       archivedAt: "archived_at",
@@ -72,13 +73,13 @@ export async function saveKeyring(keyring: string) {
   await writeKey("sync_state", "keyring", keyring);
 }
 
-const BOOLEAN_FIELDS = new Set(["pinned", "locked"]);
+const BOOLEAN_FIELDS = new Set(["pinned", "locked", "fillIn"]);
 
 /**
  * Fields added after release are left out while they hold their default, so notes recorded before
  * stay unchanged (no re-upload of every note) and older app versions see what they always saw.
  */
-const OMIT_DEFAULT: Record<string, unknown> = { locked: false, paper: null, sortOrder: null };
+const OMIT_DEFAULT: Record<string, unknown> = { locked: false, fillIn: false, paper: null, sortOrder: null };
 
 type TableType = keyof typeof COLUMNS;
 
