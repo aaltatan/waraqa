@@ -1,6 +1,8 @@
 # 0024 — Fill in and copy
 
-Status: **proposed** · 2026-12-27
+Status: **accepted** · 2026-12-27
+
+<!-- {% raw %} -->
 
 ## Context
 
@@ -26,7 +28,7 @@ Chosen by the owner:
 - Only notes **marked** for it have placeholders, because other notes can hold double braces of
   their own.
 
-Everything below is proposed.
+The rest:
 
 ### The mark
 
@@ -44,7 +46,7 @@ Everything below is proposed.
 |---|---|
 | `{{client}}` | Asks for "client" |
 | `{{city=Damascus}}` | Asks for "city", with Damascus already filled in |
-| `{{today}}` | Asks for "today", with today's date already filled in |
+| `{{today}}` | Asks for "today", with today's date already filled in (without the invisible direction marks Arabic dates carry) |
 
 - A name is letters of any language, digits, spaces, `_` and `-`. Spaces around it don't count.
 - Upper and lower case are different names (`{{Name}}`, `{{name}}`), because they are in code.
@@ -75,7 +77,8 @@ Everything below is proposed.
 
 ### What is copied
 
-- Line breaks and spaces inside a line stay as they are.
+- Line breaks and spaces inside a line stay as they are. Empty lines at the very end are dropped, and
+  pictures are left out.
 - A table row becomes one line with a tab between cells, so Excel puts them in separate columns.
 - List bullets, numbers and checkboxes are left out, as in **Export ▸ text** today.
 
@@ -96,7 +99,7 @@ For the mark:
 
 | Approach | Trade-off |
 |---|---|
-| **An on/off choice on the note** (proposed) | Clear, and gives room for a one-click icon; needs a database migration and a synced field |
+| **An on/off choice on the note** (picked) | Clear, and gives room for a one-click icon; needs a database migration and a synced field |
 | A tag with a special name | No migration; renaming or deleting the tag would silently turn it off |
 | Another syntax, such as `[[client]]` | No mark needed; other notes and code can hold those too |
 
@@ -125,3 +128,5 @@ For copying:
   phone; selection and whole note; a locked note.
 - Strings in Arabic and English; `docs/user-guide.md`, `docs/guide/writing.md`,
   `docs/guide/desktop-notes.md` and `docs/guide/android.md` updated.
+
+<!-- {% endraw %} -->

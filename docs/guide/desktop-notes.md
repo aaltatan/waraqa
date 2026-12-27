@@ -81,6 +81,8 @@ works while the note is focused.
 | Group, tags, reminder… | `Alt+O` | Opacity, group, tags, sync, reminder and version history. |
 | Pin to top of the list | `Alt+Shift+P` | Keeps the note first in the Notes Manager. |
 | Lock (read-only) | `Alt+L` | Stops accidental changes (see below). |
+| Has placeholders | | Marks a note whose text has details to fill in (see [Fill in and copy](writing.md#fill-in-and-copy)). |
+| Fill in and copy… | `Alt+C` | In a marked note: asks for each detail, then copies the finished text. |
 | Checklist ▸ | `Alt+Shift+L` | Turns the note into a checklist and back; untick all; move ticked items down. |
 | Color ▸, Font ▸, Size ▸, Paper ▸ | | The note's look; Paper puts dots, lines or a grid behind the text. |
 | Window ▸ | `Alt+T`, `Alt+M`, `Alt+Shift+F`, `Alt+Shift+W`, `Alt+Shift+Z` | Always on top, roll up, fit height, width or both to the text, minimize to a dot, hide other notes, locate in the Notes Manager. |
