@@ -31,7 +31,8 @@ them. So two devices can never overwrite each other, and no locking or server is
   or Git.
 - Signing out deletes the stored tokens; notes stay on the device, and the device remembers the
   account, so signing in again with it carries on where sync stopped. Signing in with a different
-  account resets this device's sync state, so its notes upload to that account as new.
+  account resets this device's sync state, so its notes upload to that account as new. Its
+  settings and templates don't: the ones that account already has replace them (§6, First sync).
 
 ## 3. Files in the app folder
 
@@ -67,6 +68,8 @@ The `keyring` entity (id `keyring`) carries the master key wrapped with the pass
 (Argon2id). Pull applies keyring envelopes first, then decrypts the rest. A device without the
 key is **locked**: it stops before pushing and asks for the passphrase. Turning encryption on or
 unlocking re-queues every entity and writes a new snapshot, so the cloud copy becomes encrypted.
+That waits for a round that is already running: two jobs at once would overwrite each other's
+saved state, and the plain-text snapshot would stay for up to a day.
 What stays visible to Google is listed in ADR 0012.
 
 ## 4. One listing per round
@@ -101,7 +104,11 @@ counts, and clean-up deletes the other in a later round.
    names; the lookup is safe because only this device writes these names).
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
    changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
-   gives up after 60 s (30 s for the token endpoint), so a stalled connection can't stall sync.
+   gives up after 60 s without an answer (30 s for the token endpoint), so a stalled connection
+   can't stall sync. A download gets another 60 s each time data arrives, and an upload gets extra
+   time for its size (enough at 200 kbit/s), so a snapshot of many megabytes also gets through on
+   slow internet. No network at all, for Drive or the token endpoint, shows as "Can't reach Google
+   Drive", with the details in the log only.
    If an upload landed but its reply was lost, the next push finds that `seq` taken and sends
    its batch under the next number instead. The batch there may hold fewer changes than the
    outbox does now, so it never counts as sent; changes it repeats merge harmlessly.
@@ -123,8 +130,10 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
    was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
    Batches are applied **per device in `seq` order**. A batch, snapshot or envelope that doesn't
    parse (damaged, or an entity type from a newer app version) is skipped and logged, never
-   retried, so one bad file can't stop every later pull. A payload that can't be decrypted still
-   stops the round: that is a key problem, and skipping it would hide lost notes.
+   retried, so one bad file can't stop every later pull. The same goes for a
+   payload this device's key can't open. That happens when two devices turned encryption on
+   separately, each with its own key: one key wins, and the device whose key lost sends all its
+   notes again once it is unlocked, so nothing stays missing.
 4. Apply the downloaded changes, then save the new `read` vector. Applying is idempotent, so a
    crash halfway only means some work is redone. Right before merging, local edits saved since
    the round started are recorded, so the merge sees them. A note body saved in the moment
@@ -142,7 +151,14 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
 ### First sync of a new device
 
 Download the newest `snapshots/*.json`, merge all its entities, set `read` to its read vector,
-then pull logs as usual. With no snapshot yet, read every log from `seq` 1. If the device's own
+then pull logs as usual. With no snapshot yet, read every log from `seq` 1. A snapshot with
+payloads this device's key can't open doesn't count: the next newest one is tried, then the logs.
+
+The new device's own **settings** wait until that first pull is done. They hold every default, and
+stamped as new they would replace the account's settings and templates on every device. So the
+account's settings win; only if it has none do this device's become the account's. For the same
+reason a changed setting is saved alone, not together with all the others (`savePrefs`), which also
+keeps settings a newer app version added. If the device's own
 `log/<device_id>/` folder or snapshot already exists (its sync state was reset), its next batch
 number goes past them, so it never reuses a number other devices have already read.
 
@@ -165,6 +181,8 @@ in any order** changes arrive, applied once or many times.
     a few edits later): take R.
   - the reverse → L is already newer: keep L.
   - same clock → nothing to do.
+  - the same text on both sides → no conflict, just the higher clock (two devices joining a new
+    account with the same notes have no shared history).
   The list matters when a device edits a body twice while another device, still on the first
   body, changes only the color: one step of history would call that a conflict.
   `contentBases` is missing from older app versions; they compare `contentBase` only.
@@ -175,7 +193,8 @@ in any order** changes arrive, applied once or many times.
     files; the syncing window saves that name map locally so note windows can show it. Settling
     the conflict either way deletes the copies kept aside.
 - **Tombstones**: `deleted` is a scalar with its own clock, so a later restore beats an earlier
-  delete and vice versa. A tombstone keeps the note's last values.
+  delete and vice versa. A tombstone keeps the note's last values. A note with the device-local
+  `local_only` flag, and its reminders, are never deleted by an incoming tombstone.
 - **An edit after a permanent delete wins**: if a merged note is deleted but any of its other
   clocks is newer than `clocks.deleted` (another device edited it after the delete, not having
   seen it yet), the device brings it back as a new local change (`deleted: false` with a fresh

@@ -37,6 +37,9 @@ On **each** device:
 
 ![The Google Drive sync section of Settings with the Sign in with Google button](../assets/screenshots/sync-sign-in.jpg)
 
+Settings and note templates your account already has replace the ones on a device that joins it. To
+keep a device's own templates, first export a backup there (**Settings → Backup**).
+
 Use the same Google account on every device. To add a new device later, just install Waraqa there
 and sign in.
 
@@ -85,7 +88,7 @@ to keep. The note's version history still has earlier versions.
 
 In the note's options (`Alt+O`), untick **Sync this note**. The note and its reminder then stay on
 this device and never go to Google Drive. If it had already synced, your other devices remove
-their copy at their next sync. Tick it again to share it again.
+their copy at their next sync, and nothing they do deletes yours. Tick it again to share it again.
 
 ## End-to-end encryption
 

@@ -111,7 +111,7 @@ function world() {
       async decrypt(items) {
         return items.map((i) => {
           if (!i.text.startsWith(`enc:${i.ad}:`)) {
-            throw new Error("cannot_decrypt");
+            return null;
           }
 
           return [...i.text.slice(`enc:${i.ad}:`.length)].reverse().join("");
@@ -883,6 +883,9 @@ describe("sync engine", () => {
 
     const b = w.device(B);
 
+    // The first round always scans once more, after pulling the account's settings.
+    await a.engine.sync();
+
     let scans = 0;
 
     const rows = a.store.rows;
@@ -927,5 +930,154 @@ describe("sync engine", () => {
     expect(scans).toBe(1);
 
     expect(b.rows.get("n1")).toEqual(a.rows.get("n1"));
+  });
+
+  it("takes the account's settings over a new device's own, and keeps later edits", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    const settings = (fields: Record<string, unknown>) => ({ type: "settings" as const, fields });
+
+    a.rows.set("settings", settings({ language: "en", templates: ["mine"] }));
+
+    await a.engine.sync();
+
+    // B was set up before signing in, so it holds a full row of defaults, stamped later than A's.
+    w.tick(5_000);
+
+    b.rows.set("settings", settings({ language: "ar", templates: [] }));
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    expect(a.rows.get("settings")?.fields).toEqual({ language: "en", templates: ["mine"] });
+
+    expect(b.rows.get("settings")?.fields).toEqual({ language: "en", templates: ["mine"] });
+
+    b.rows.set("settings", settings({ language: "ar", templates: ["mine"] }));
+
+    await b.engine.sync();
+
+    await a.engine.sync();
+
+    expect(a.rows.get("settings")?.fields).toEqual({ language: "ar", templates: ["mine"] });
+  });
+
+  it("replaces the plain-text snapshot when encryption is turned on while a round runs", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    // Past the first day, so the daily snapshot is due.
+    w.tick(2 * 86_400_000);
+
+    a.rows.set("n1", note("secret text"));
+
+    await a.engine.sync();
+
+    const snapshot = () => w.cloud.files.get(`snapshots/${A}.json`) ?? "";
+
+    expect(snapshot()).toContain("secret text");
+
+    const { create } = w.cloud;
+
+    let encrypting: Promise<void> | undefined;
+
+    w.cloud.create = async (path, body) => {
+      if (!encrypting) {
+        a.keys.held = "k";
+
+        a.rows.set("keyring", { type: "keyring", fields: { keyring: "k" } });
+
+        encrypting = a.engine.encryptAll();
+
+        // A slow upload: time for encryptAll to run in the middle of this round, if nothing stops it.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+
+      return create(path, body);
+    };
+
+    a.rows.set("n2", note("other"));
+
+    await a.engine.sync();
+
+    await encrypting;
+
+    await a.engine.sync();
+
+    expect(snapshot()).toContain('"encrypted":true');
+
+    expect(snapshot()).not.toContain("secret text");
+  });
+
+  it("skips a payload it can't decrypt instead of stopping every later pull", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    for (const d of [a, b]) {
+      d.keys.held = "k";
+
+      d.rows.set("keyring", { type: "keyring", fields: { keyring: "k" } });
+    }
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    w.tick(1_000);
+
+    a.rows.set("n1", note("sealed with another key"));
+
+    a.rows.set("n2", note("fine"));
+
+    await a.engine.sync();
+
+    const path = [...w.cloud.files.keys()].filter((p) => p.startsWith(`log/${A}`)).at(-1) ?? "";
+
+    w.cloud.files.set(path, (w.cloud.files.get(path) ?? "").replace("enc:n1", "enc:other-key"));
+
+    expect((await b.engine.sync()).skipped).toBe(1);
+
+    expect(b.rows.has("n1")).toBe(false);
+
+    expect(b.rows.has("n2")).toBe(true);
+  });
+
+  it("reads the logs when it can't decrypt the newest snapshot", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    w.tick(2 * 86_400_000);
+
+    a.keys.held = "k";
+
+    a.rows.set("keyring", { type: "keyring", fields: { keyring: "k" } });
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    const path = `snapshots/${A}.json`;
+
+    w.cloud.files.set(path, (w.cloud.files.get(path) ?? "").replace("enc:n1", "enc:other-key"));
+
+    const b = w.device(B);
+
+    b.keys.held = "k";
+
+    b.rows.set("keyring", { type: "keyring", fields: { keyring: "k" } });
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(true);
   });
 });

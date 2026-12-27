@@ -40,6 +40,9 @@ New dependencies: Rust `jni` 0.21 (already in the tree through the keyring store
 
 - Each batch is downloaded twice: once by the worker, once by the app.
   `shortcut: no hand-off of downloaded batches to the app; add one if data use matters.`
+- Reminders are scheduled on the phone only when the app syncs: one set on another device while the
+  phone app is closed doesn't ring there until the app has been opened, and one marked done
+  elsewhere can still ring.
 - The home-screen widget still shows changes only after the app syncs (opening it, or leaving it).
 - Notification strings are duplicated in Kotlin (`TEXTS` in `SyncCheckWorker.kt`): keep them in
   step with `sync.notify*` in `src/i18n`.

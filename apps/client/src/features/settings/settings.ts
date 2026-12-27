@@ -187,9 +187,9 @@ async function readJson(table: "settings" | "device_settings"): Promise<unknown>
   }
 }
 
-async function writeJson(table: "settings" | "device_settings", value: unknown) {
+async function writeDevice(value: DeviceSettings) {
   await execute(
-    `INSERT INTO ${table} (key, value) VALUES ('all', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    `INSERT INTO device_settings (key, value) VALUES ('all', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [JSON.stringify(value)],
   );
 }
@@ -211,7 +211,13 @@ export async function loadSettings() {
 export async function savePrefs(patch: Partial<Prefs>) {
   const prefs = { ...useSettings.getState().prefs, ...patch };
 
-  await writeJson("settings", prefs);
+  // Only the patch is written: a full row would record every default as this user's choice, and drop
+  // settings a newer app version added. Both would then sync to the other devices.
+  await execute(
+    `INSERT INTO settings (key, value) VALUES ('all', $1) ON CONFLICT(key) DO UPDATE
+     SET value = CASE WHEN json_valid(value) THEN json_patch(value, excluded.value) ELSE excluded.value END`,
+    [JSON.stringify(patch)],
+  );
 
   useSettings.setState({ prefs });
 
@@ -227,7 +233,7 @@ export async function savePrefs(patch: Partial<Prefs>) {
 export async function saveDevice(patch: Partial<DeviceSettings>) {
   const device = { ...useSettings.getState().device, ...patch };
 
-  await writeJson("device_settings", device);
+  await writeDevice(device);
 
   useSettings.setState({ device });
 

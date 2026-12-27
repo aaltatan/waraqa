@@ -51,5 +51,8 @@ With [sync](sync.md) on, reminders also ring on your Android phone, as a notific
 app is closed. The app asks you to allow notifications after you sign in, or with the first
 reminder.
 
+The phone learns about reminders when the app syncs, so after you add, change or finish one on
+another device, open the phone app once: until then a new reminder doesn't ring there, and a finished one still can.
+
 Press **Done** or **Snooze** on one device and the reminder clears on your other devices as soon
 as they sync, so you aren't reminded twice.

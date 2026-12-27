@@ -287,8 +287,11 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Keep a note on this device only:** in the note's **☰** menu, untick **Sync this note**. The
   note and its reminder then stay on this device and never go to Google Drive. If it had already
   synced, your other devices remove their copy at their next sync (the copies kept in Google
-  Drive's hidden folder are cleared as its usual clean-up runs, within about 90 days). Tick it
+  Drive's hidden folder are cleared as its usual clean-up runs, within about 90 days). Nothing the
+  other devices do deletes your copy. Tick it
   again to send it to your other devices again. The switch is per device, and backups keep it.
+- **Settings and templates** your account already has replace the ones on a device that joins it. To
+  keep a device's own templates, first export a backup there (Settings → Backup).
 - **Devices:** the same section lists every device that syncs with your account and when each
   last synced (greyed out after 90 days away). Give this device a name there, such as "Office
   PC", so you can tell your devices apart. "N changes waiting to upload" means this device
@@ -351,6 +354,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
   note, then **Snooze…** (5, 10 or 30 minutes, 1 hour, or 9:00 tomorrow) or **Done**. The app asks you to allow notifications after you sign in, or with the first reminder.
   Done (or Snooze) on one device also clears the reminder on your other devices once they sync.
+  The phone learns about reminders when the app syncs: open it once after adding, changing or finishing
+  one on another device, or a new one won't ring there and a finished one still can.
 - The phone's back button closes the note, the menu or the page you're on.
 - Get it from [Download and install](index.md#download-and-install), or build it yourself with [Build the Android app](install-android.md).
 

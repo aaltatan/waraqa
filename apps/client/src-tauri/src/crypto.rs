@@ -152,7 +152,7 @@ pub fn stored_key() -> Result<Option<[u8; 32]>, String> {
 /// Android background check: one payload, decrypted like `crypto_decrypt` does.
 #[cfg(target_os = "android")]
 pub fn open_payload(key: &[u8; 32], text: &str, ad: &str) -> Result<String, String> {
-    String::from_utf8(open(key, &unhex(text)?, ad.as_bytes())?).map_err(|_| "cannot_decrypt".to_string())
+    open_text(key, text, ad)
 }
 
 fn remember(keys: &Keys, key: [u8; 32]) -> Result<(), String> {
@@ -261,17 +261,19 @@ pub fn crypto_encrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<Str
 }
 
 #[tauri::command]
-pub fn crypto_decrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<String>, String> {
+pub fn crypto_decrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<Option<String>>, String> {
     let key = master(&keys)?.ok_or("locked")?;
 
-    items
-        .iter()
-        .map(|i| {
-            let plain = open(&key, &unhex(&i.text)?, i.ad.as_bytes())?;
+    Ok(open_all(&key, &items))
+}
 
-            String::from_utf8(plain).map_err(|_| "cannot_decrypt".to_string())
-        })
-        .collect()
+/// None for an item this key can't open (sealed with another key, or damaged), so the rest still arrive.
+fn open_all(key: &[u8; 32], items: &[Item]) -> Vec<Option<String>> {
+    items.iter().map(|i| open_text(key, &i.text, &i.ad).ok()).collect()
+}
+
+fn open_text(key: &[u8; 32], text: &str, ad: &str) -> Result<String, String> {
+    String::from_utf8(open(key, &unhex(text)?, ad.as_bytes())?).map_err(|_| "cannot_decrypt".to_string())
 }
 
 /// Sign-out: this device forgets the master key (the notes on it stay).
@@ -341,6 +343,20 @@ mod tests {
         assert!(matches(&key, &keyring));
 
         assert!(!matches(&random::<32>(), &keyring));
+    }
+
+    #[test]
+    fn opens_what_it_can_when_one_item_has_another_key() {
+        let key = random::<32>();
+
+        let item = |key: &[u8; 32], text: &str| Item {
+            text: hex(&seal(key, text.as_bytes(), b"ad").unwrap()),
+            ad: "ad".into(),
+        };
+
+        let items = [item(&key, "one"), item(&random::<32>(), "two"), item(&key, "three")];
+
+        assert_eq!(open_all(&key, &items), vec![Some("one".into()), None, Some("three".into())]);
     }
 
     #[test]

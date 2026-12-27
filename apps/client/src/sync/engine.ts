@@ -45,7 +45,8 @@ export interface Cipher {
   /** "off": no keyring yet; "locked": encryption is on but this device doesn't hold the key. */
   status(): Promise<"off" | "ready" | "locked">;
   encrypt(items: Sealable[]): Promise<string[]>;
-  decrypt(items: Sealable[]): Promise<string[]>;
+  /** Null for an item the key can't open (sealed with another key, or damaged). */
+  decrypt(items: Sealable[]): Promise<(string | null)[]>;
 }
 
 /** Encryption is on and this device needs the passphrase. Nothing is uploaded until then. */
@@ -94,7 +95,7 @@ export function createEngine({
 }: EngineOptions) {
   /** Turns local edits (anything the expanded tables hold that the entity copies don't) into new versions. */
   async function recordLocalChanges() {
-    const [rows, entries] = await Promise.all([store.rows(), store.entries()]);
+    const [rows, entries, { started }] = await Promise.all([store.rows(), store.entries(), store.state()]);
 
     const changes: { id: string; envelope: Envelope; doc: Doc }[] = [];
 
@@ -113,6 +114,12 @@ export function createEngine({
       const { contentBase, contentBases, ...last } = entry?.doc.fields ?? {};
 
       const current = row ? { ...row.fields, deleted: false } : { ...last, deleted: true };
+
+      // A device joining an account holds its own settings, defaults included. Stamped now, they would
+      // replace the account's (templates too), so they wait until the account's have been pulled.
+      if (type === "settings" && !entry && (firstRound || !started)) {
+        continue;
+      }
 
       const doc = recordLocal(type, entry?.doc ?? null, current, clock.now);
 
@@ -156,7 +163,11 @@ export function createEngine({
     return envelopes.map((e) => byId.get(e) ?? e);
   }
 
-  /** Decrypts what arrives. Throws Locked if something is encrypted and this device has no key. */
+  /**
+   * Decrypts what arrives. Throws Locked if something is encrypted and this device has no key. What the
+   * key can't open is left out: trying again would fail the same way and block every later change. (Two
+   * devices turned encryption on separately: the one whose key lost sends everything again on unlocking.)
+   */
   async function unseal(envelopes: Envelope[]): Promise<Envelope[]> {
     const todo = envelopes.filter((e) => e.encrypted);
 
@@ -170,9 +181,21 @@ export function createEngine({
 
     const plain = await cipher.decrypt(todo.map((e) => ({ text: e.payload, ad: sealedFor(e) })));
 
-    const byId = new Map(todo.map((e, i) => [e, { ...e, encrypted: false, payload: plain[i] }]));
+    const byId = new Map(todo.map((e, i) => [e, plain[i]]));
 
-    return envelopes.map((e) => byId.get(e) ?? e);
+    return envelopes.flatMap((e) => {
+      const payload = byId.get(e);
+
+      if (payload === null) {
+        skipped++;
+
+        unreadable++;
+
+        return [];
+      }
+
+      return payload === undefined ? [e] : [{ ...e, encrypted: false, payload }];
+    });
   }
 
   async function push(state: SyncState) {
@@ -265,6 +288,9 @@ export function createEngine({
 
   /** Files and envelopes this round could not read (damaged, or from a newer app version). */
   let skipped = 0;
+
+  /** Of those, envelopes this device's key can't open. */
+  let unreadable = 0;
 
   /** This round is the device's first: everything it pulls is the existing notes, not new ones. */
   let firstRound = false;
@@ -389,27 +415,31 @@ export function createEngine({
 
     state.nextSeq = Math.max(state.nextSeq, ownSeq + 1);
 
-    // Only the newest snapshot is downloaded (they can be megabytes); an older one if it doesn't read.
+    // Only the newest snapshot is downloaded (they can be megabytes); an older one if it can't be read.
     const snapshots = [...folder.values()]
       .filter((f) => f.path.startsWith("snapshots/"))
       .sort((x, y) => y.modifiedAt - x.modifiedAt);
 
-    let newest: Snapshot | null = null;
-
     for (const file of snapshots) {
-      newest = file.path === `snapshots/${deviceId}.json` ? own : parsed(Snapshot, await transport.read(file.id));
+      const snapshot =
+        file.path === `snapshots/${deviceId}.json` ? own : parsed(Snapshot, await transport.read(file.id));
 
-      if (newest) {
+      if (!snapshot) {
+        continue;
+      }
+
+      const before = unreadable;
+
+      await apply(snapshot.entities);
+
+      // Its read vector only counts if all of it could be read, or the logs with the rest would be skipped.
+      if (unreadable === before) {
+        state.read = { ...snapshot.read, [snapshot.device_id]: snapshot.seq };
+
+        delete state.read[deviceId];
+
         break;
       }
-    }
-
-    if (newest) {
-      await apply(newest.entities);
-
-      state.read = { ...newest.read, [newest.device_id]: newest.seq };
-
-      delete state.read[deviceId];
     }
 
     state.started = true;
@@ -607,6 +637,89 @@ export function createEngine({
     await store.saveLocal([...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })));
   }
 
+  async function round(options: {
+    localChanged?: () => boolean;
+  }): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
+    skipped = 0;
+
+    unreadable = 0;
+
+    localChanged = options.localChanged ?? (() => true);
+
+    const state = await store.state();
+
+    firstRound = !state.started;
+
+    await recordIfChanged();
+
+    folder = byPath(await transport.list());
+
+    // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
+    if (!state.started) {
+      await start(state);
+    } else if (state.lastStatusAt > 0 && !folder.has(`devices/${deviceId}.json`)) {
+      // This device wrote its status file before and it's gone: the app's Drive folder was deleted
+      // (Drive → Settings → Manage apps). Upload everything again from here, under new batch numbers
+      // (the old ones may still be in other devices' read vectors), and write a new snapshot.
+      await requeueAll();
+
+      state.lastStatusAt = 0;
+
+      state.lastSnapshotAt = 0;
+    }
+
+    // Encryption is on but this device can't encrypt: upload nothing rather than plain text.
+    if ((await status()) === "locked") {
+      throw new Locked();
+    }
+
+    await push(state);
+
+    const before = JSON.stringify(state.read);
+
+    const pulled = await pull(state);
+
+    // The account had no settings: this device's become the account's.
+    if (firstRound) {
+      firstRound = false;
+
+      await recordLocalChanges();
+
+      await push(state);
+    }
+
+    if (
+      pulled > 0 ||
+      now() - state.lastStatusAt > HOUR ||
+      JSON.stringify(state.read) !== before ||
+      deviceName() !== written?.name
+    ) {
+      await writeStatus(state);
+    }
+
+    if (now() - state.lastSnapshotAt > DAY && (await store.outbox()).length === 0) {
+      await snapshotAndCleanUp(state);
+    }
+
+    await store.saveState(state);
+
+    // Usually no request: status files are read again only when they changed.
+    const devices = await devicesIn(folder);
+
+    return { pulled, skipped, devices };
+  }
+
+  let last: Promise<unknown> = Promise.resolve();
+
+  /** Runs one job at a time: two at once would overwrite each other's saved state. */
+  function alone<T>(job: () => Promise<T>): Promise<T> {
+    const run = last.then(job);
+
+    last = run.catch(() => undefined);
+
+    return run;
+  }
+
   return {
     recordLocalChanges,
 
@@ -617,76 +730,18 @@ export function createEngine({
      * After encryption is turned on or unlocked here: queue every entity again (it goes up
      * encrypted) and rewrite this device's snapshot soon, replacing its plain-text copy.
      */
-    async encryptAll() {
-      await requeueAll();
-
-      const state = await store.state();
-
-      state.lastSnapshotAt = 0;
-
-      await store.saveState(state);
-    },
-
-    /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
-    async sync(
-      options: { localChanged?: () => boolean } = {},
-    ): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
-      skipped = 0;
-
-      localChanged = options.localChanged ?? (() => true);
-
-      await recordIfChanged();
-
-      folder = byPath(await transport.list());
-
-      const state = await store.state();
-
-      firstRound = !state.started;
-
-      // Before the first push, so this device's own edits are merged onto the snapshot, not under it.
-      if (!state.started) {
-        await start(state);
-      } else if (state.lastStatusAt > 0 && !folder.has(`devices/${deviceId}.json`)) {
-        // This device wrote its status file before and it's gone: the app's Drive folder was deleted
-        // (Drive → Settings → Manage apps). Upload everything again from here, under new batch numbers
-        // (the old ones may still be in other devices' read vectors), and write a new snapshot.
+    encryptAll: () =>
+      alone(async () => {
         await requeueAll();
 
-        state.lastStatusAt = 0;
+        const state = await store.state();
 
         state.lastSnapshotAt = 0;
-      }
 
-      // Encryption is on but this device can't encrypt: upload nothing rather than plain text.
-      if ((await status()) === "locked") {
-        throw new Locked();
-      }
+        await store.saveState(state);
+      }),
 
-      await push(state);
-
-      const before = JSON.stringify(state.read);
-
-      const pulled = await pull(state);
-
-      if (
-        pulled > 0 ||
-        now() - state.lastStatusAt > HOUR ||
-        JSON.stringify(state.read) !== before ||
-        deviceName() !== written?.name
-      ) {
-        await writeStatus(state);
-      }
-
-      if (now() - state.lastSnapshotAt > DAY && (await store.outbox()).length === 0) {
-        await snapshotAndCleanUp(state);
-      }
-
-      await store.saveState(state);
-
-      // Usually no request: status files are read again only when they changed.
-      const devices = await devicesIn(folder);
-
-      return { pulled, skipped, devices };
-    },
+    /** One full round: record local edits, upload them, read other devices' changes, housekeeping. */
+    sync: (options: { localChanged?: () => boolean } = {}) => alone(() => round(options)),
   };
 }
