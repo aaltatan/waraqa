@@ -361,6 +361,7 @@ export const ar: Record<keyof typeof en, string> = {
   "sync.syncing": "جارٍ المزامنة…",
   "sync.synced": "تمت المزامنة {time}",
   "sync.error": "مشكلة في المزامنة: {error}",
+  "sync.signInOffline": "تعذّر الوصول إلى Google. تحقّق من اتصالك ثم سجّل الدخول مجددًا.",
   "sync.offline": "تعذّر الوصول إلى Google Drive. ستُعاد المحاولة قريبًا.",
   "sync.notConfigured": "نسخة ورقة هذه غير مسجّلة لدى Google بعد (راجع docs/google-drive-setup.md).",
   "sync.signedOut": "تم تسجيل خروجك. سجّل الدخول مجددًا لمتابعة المزامنة.",

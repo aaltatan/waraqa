@@ -67,6 +67,9 @@ const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 /// Error text the UI checks for: the user has to sign in (again).
 const SIGNED_OUT: &str = "signed_out";
 
+/// Error text the UI checks for: Google couldn't be reached (the details go to the log).
+const OFFLINE: &str = "offline";
+
 #[derive(Default)]
 pub struct Auth {
     /// Also serializes refreshes, so two callers never redeem the same refresh token at once.
@@ -176,6 +179,30 @@ fn configured() -> Result<(), String> {
     Ok(())
 }
 
+/// Posts a form; returns whether it succeeded and the reply's text.
+async fn post(url: &str, form: &[(&str, &str)]) -> Result<(bool, String), String> {
+    let offline = |e: tauri_plugin_http::reqwest::Error| {
+        log::warn!("Google sign-in unreachable: {e}");
+
+        OFFLINE.to_string()
+    };
+
+    // Without a timeout a stalled connection would hold the token lock, and every sync, forever.
+    let res = Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?
+        .post(url)
+        .form(form)
+        .send()
+        .await
+        .map_err(offline)?;
+
+    let ok = res.status().is_success();
+
+    Ok((ok, res.text().await.map_err(offline)?))
+}
+
 /// Posts to Google's token endpoint with this platform's client credentials added.
 async fn redeem(form: &[(&str, &str)]) -> Result<TokenReply, String> {
     let mut form = form.to_vec();
@@ -185,20 +212,7 @@ async fn redeem(form: &[(&str, &str)]) -> Result<TokenReply, String> {
     #[cfg(desktop)]
     form.push(("client_secret", CLIENT_SECRET));
 
-    // Without a timeout a stalled connection would hold the token lock, and every sync, forever.
-    let res = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?
-        .post(TOKEN)
-        .form(&form)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let ok = res.status().is_success();
-
-    let body = res.text().await.map_err(|e| e.to_string())?;
+    let (ok, body) = post(TOKEN, &form).await?;
 
     if ok {
         return serde_json::from_str(&body).map_err(|e| e.to_string());
@@ -446,4 +460,17 @@ pub async fn auth_sign_out(auth: State<'_, Auth>) -> Result<(), String> {
 #[tauri::command]
 pub fn auth_signed_in() -> Result<bool, String> {
     Ok(load_refresh()?.is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_offline_when_google_cannot_be_reached() {
+        // Nothing listens on port 1, so the connection is refused at once.
+        let reply = tauri::async_runtime::block_on(post("http://127.0.0.1:1/token", &[]));
+
+        assert_eq!(reply, Err(OFFLINE.to_string()));
+    }
 }

@@ -120,7 +120,13 @@ export function SyncSection() {
     } catch (e) {
       const message = String(e);
 
-      setError(message === "not_configured" ? t("sync.notConfigured") : message);
+      setError(
+        message === "not_configured"
+          ? t("sync.notConfigured")
+          : message === "offline"
+            ? t("sync.signInOffline")
+            : message,
+      );
     } finally {
       setBusy(false);
     }

@@ -359,6 +359,7 @@ export const en = {
   "sync.syncing": "Syncing…",
   "sync.synced": "Synced {time}",
   "sync.error": "Sync problem: {error}",
+  "sync.signInOffline": "Can't reach Google. Check your connection and sign in again.",
   "sync.offline": "Can't reach Google Drive. Will try again soon.",
   "sync.notConfigured": "This copy of Waraqa isn't registered with Google yet (see docs/google-drive-setup.md).",
   "sync.signedOut": "You were signed out. Sign in again to keep syncing.",
