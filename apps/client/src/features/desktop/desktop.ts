@@ -228,3 +228,8 @@ export const Fit = z.tuple([z.boolean(), z.boolean()]);
 export function openRename(id: string, windowTitle: string) {
   return invoke("open_rename", { id, windowTitle });
 }
+
+/** Fill in and copy: a window that asks for the placeholders in `text` (windows.rs open_fill). */
+export function openFill(id: string, windowTitle: string, text: string) {
+  return invoke("open_fill", { id, windowTitle, text });
+}

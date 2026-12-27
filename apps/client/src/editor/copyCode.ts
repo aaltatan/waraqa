@@ -34,7 +34,7 @@ export function popupPlace(word: Box, size: { width: number; height: number }, a
 }
 
 /** The clipboard plugin is only loaded on Windows, so both platforms use the web view's own copy. */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
 

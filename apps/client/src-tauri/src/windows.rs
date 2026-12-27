@@ -293,6 +293,42 @@ pub async fn open_rename(app: AppHandle, id: String, window_title: String) -> Re
     .map_err(|e| e.to_string())
 }
 
+/// Fill in and copy (ADR 0024) in a window of its own, since a note can be too small for the form.
+/// The text goes straight to the page (src/app/note/FillWindow.tsx) and is stored nowhere.
+#[tauri::command]
+pub async fn open_fill(
+    app: AppHandle,
+    id: String,
+    window_title: String,
+    text: String,
+) -> Result<(), String> {
+    let label = format!("fill-{id}");
+
+    if let Some(window) = app.get_webview_window(&label) {
+        app.emit_to(&label, "fill:text", text)
+            .map_err(|e| e.to_string())?;
+
+        return window.set_focus().map_err(|e| e.to_string());
+    }
+
+    let json = serde_json::to_string(&text).map_err(|e| e.to_string())?;
+
+    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .initialization_script(format!("window.__FILL_TEXT__ = {json};"))
+        .title(window_title)
+        .inner_size(420.0, 480.0)
+        .min_inner_size(320.0, 300.0)
+        .center()
+        .maximizable(false)
+        .minimizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focused(true)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Note info: a message box with no owner window, so Windows centers it on the screen, not on the note.
 #[tauri::command]
 pub fn show_info(app: AppHandle, title: String, text: String) {

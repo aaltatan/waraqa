@@ -17,6 +17,7 @@ import {
   Fit,
   hideOthers,
   locateNote,
+  openFill,
   openNote,
   openRename,
   RENAME,
@@ -29,6 +30,7 @@ import { acceleratorFromEvent } from "../../features/desktop/hotkeys";
 import { getWindow, setWindow } from "../../features/desktop/noteWindows";
 import { colorHex, FONT_SIZES, FONTS, PALETTE_NAMES, PAPERS, paperStyle, readableTextColor } from "../../features/notes/colors";
 import { sinkChecked, taskProgress, uncheckAll, type DocNode } from "../../features/notes/checklist";
+import { textToFill } from "../../features/notes/fill";
 import { copyMarkdown, exportNote, sendNote } from "../../features/notes/markdown";
 import { duplicateNote, getNote, type Note } from "../../features/notes/notes";
 import { changeNote, recordNew, useUndoKeys } from "../../features/notes/undo";
@@ -50,9 +52,9 @@ import { menuIcon } from "../../lib/menuIcon";
 import { NoteMenu } from "./NoteMenu";
 
 /** A menu command, or a submenu of them. */
-type MenuEntry = MenuItem | { label: string; icon: IconName; items: Command[] };
+type MenuEntry = Command | { label: string; icon: IconName; items: Command[] };
 
-/** A submenu command; `checked` shows a tick (the note's current color, font or size). */
+/** A command that `checked` gives a tick (the note's current color, font or size, or a setting that is on). */
 type Command = MenuItem & { checked?: boolean };
 
 /** Title bar height in logical px; must match TITLE_H in src-tauri/src/windows.rs. */
@@ -479,6 +481,10 @@ function NoteView({ note }: { note: Note }) {
 
   const toggleLock = () => void changeNote(note, { locked: locked ? 0 : 1 });
 
+  const hasFields = note.fill_in === 1;
+
+  const fillIn = () => editor && void openFill(id, t("fill.title"), textToFill(editor.state));
+
   const editing = !locked;
 
   // Rewritten through the editor, so they save (and undo) like typing.
@@ -567,6 +573,15 @@ function NoteView({ note }: { note: Note }) {
         shortcut: "Alt+L",
         onSelect: toggleLock,
       },
+      {
+        label: t("fill.mark"),
+        icon: "template",
+        checked: hasFields,
+        onSelect: () => void changeNote(note, { fill_in: hasFields ? 0 : 1 }),
+      },
+      ...(hasFields
+        ? ([{ label: t("fill.open"), icon: "template", shortcut: "Alt+C", onSelect: fillIn }] satisfies MenuEntry[])
+        : []),
       ...(editing
         ? ([
             {
@@ -880,12 +895,15 @@ function NoteView({ note }: { note: Note }) {
           action: () => void searchWeb(selected),
         }));
 
+      const fillItems = hasFields ? [await format(t("fill.open"), "Alt+C", "template", fillIn)] : [];
+
       const fitItems = await Promise.all(fits.map((f) => format(f.label, f.shortcut, f.icon, f.onSelect)));
 
       const entries = locked
         ? [
             await PredefinedMenuItem.new({ item: "Copy", text: t("edit.copy") }),
             await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
+            ...fillItems,
             ...(search ? [await separator(), search] : []),
             await separator(),
             ...fitItems,
@@ -900,6 +918,7 @@ function NoteView({ note }: { note: Note }) {
             await PredefinedMenuItem.new({ item: "Paste", text: t("edit.paste") }),
             await format(t("edit.pastePlain"), "Ctrl+Shift+V", "paste", async () => pastePlain(editor, await readText())),
             await format(t("edit.selectAll"), "Ctrl+A", "selectAll", () => chain().selectAll().run()),
+            ...fillItems,
             await separator(),
             await format(t("image.menu"), undefined, "image", pickImage),
             ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), undefined, "sum", () => insertSum(editor))] : []),
@@ -1101,6 +1120,18 @@ function NoteView({ note }: { note: Note }) {
               onClick={toggleLock}
             >
               <Icon name="lock" />
+            </button>
+          )}
+
+          {hasFields && (
+            <button
+              type="button"
+              className={iconButton}
+              title={t("fill.open")}
+              aria-label={t("fill.open")}
+              onClick={fillIn}
+            >
+              <Icon name="template" />
             </button>
           )}
 

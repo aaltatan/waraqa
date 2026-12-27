@@ -13,6 +13,9 @@ const isNote = label.startsWith("note-");
 /** A note's Rename window (windows.rs open_rename). */
 const isRename = label.startsWith("rename-");
 
+/** A note's Fill in and copy window (windows.rs open_fill). */
+const isFill = label.startsWith("fill-");
+
 // Each kind of window loads only its own code: a desktop full of notes then doesn't parse the
 // manager, settings and sync engine once per note.
 const Manager = lazy(() => import("./app/manager/Manager"));
@@ -23,10 +26,12 @@ const NoteWindow = lazy(() => import("./app/note/NoteWindow"));
 
 const RenameWindow = lazy(() => import("./app/note/RenameWindow"));
 
+const FillWindow = lazy(() => import("./app/note/FillWindow"));
+
 // Module scope, not an effect: runs once per page even under StrictMode.
 if (isMobile) {
   void import("./app/mobile/controller").then((m) => m.startMobile());
-} else if (isNote || isRename) {
+} else if (isNote || isRename || isFill) {
   void loadSettings();
 
   void onChange((c) => (c.type === "settings" || c.type === "device") && void loadSettings());
@@ -56,6 +61,10 @@ function Root() {
 
   if (isRename) {
     return <RenameWindow id={label.slice("rename-".length)} />;
+  }
+
+  if (isFill) {
+    return <FillWindow />;
   }
 
   return <Manager />;

@@ -95,6 +95,8 @@ pub fn run() {
             #[cfg(desktop)]
             windows::open_rename,
             #[cfg(desktop)]
+            windows::open_fill,
+            #[cfg(desktop)]
             windows::show_info,
             #[cfg(desktop)]
             windows::note_focused,
