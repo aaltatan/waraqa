@@ -36,6 +36,8 @@ type Props = {
   onArchive: () => void;
   /** Opens another note (from Linked from). */
   onOpenNote: (id: string) => void;
+  /** Opens Fill in and copy, offered while the note is marked as having placeholders. */
+  onFill?: () => void;
   /** Desktop: open the copy made by Duplicate. */
   onDuplicated?: (id: string) => void;
   /** False hides the action buttons (desktop has them in the note's context menu). */
@@ -58,7 +60,7 @@ function Row({ label, icon, children }: { label: string; icon: IconName; childre
 
 /** Per-note options, shown in place of the editor. */
 export function NoteMenu(props: Props) {
-  const { note, editor, opacity, onOpacity, reminder, onBack, onTrash, onArchive, onDuplicated } = props;
+  const { note, editor, opacity, onOpacity, reminder, onBack, onTrash, onArchive, onFill, onDuplicated } = props;
 
   const t = useT();
 
@@ -256,6 +258,25 @@ export function NoteMenu(props: Props) {
 
             {locked ? t("note.unlock") : t("note.lock")}
           </button>
+
+          <button
+            type="button"
+            aria-pressed={note.fill_in === 1}
+            onClick={() => set({ fill_in: note.fill_in === 1 ? 0 : 1 })}
+            className={`${action} aria-pressed:bg-black/25`}
+          >
+            <Icon name={note.fill_in === 1 ? "check" : "template"} />
+
+            {t("fill.mark")}
+          </button>
+
+          {note.fill_in === 1 && onFill && (
+            <button type="button" onClick={onFill} className={action}>
+              <Icon name="template" />
+
+              {t("fill.open")}
+            </button>
+          )}
 
           {!locked && (
             <button

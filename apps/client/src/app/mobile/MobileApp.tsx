@@ -45,6 +45,8 @@ import { ConfirmButton } from "../../lib/ConfirmButton";
 import { onChange } from "../../lib/events";
 import { Empty } from "../../lib/Empty";
 import { Icon, type IconName } from "../../lib/Icon";
+import { textToFill } from "../../features/notes/fill";
+import { FillDialog } from "../../features/notes/FillForm";
 import { RenameDialog } from "../../features/notes/RenameDialog";
 import { NoteMenu } from "../note/NoteMenu";
 
@@ -100,6 +102,17 @@ function useBackButton(depth: number, closeTop: () => void) {
     const onPop = () => {
       if (skipNext.current) {
         skipNext.current = false;
+
+        return;
+      }
+
+      // A dialog (Fill in and copy, Rename) closes on its own first, leaving the note open.
+      const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+
+      if (dialog) {
+        dialog.close();
+
+        history.pushState(null, "");
 
         return;
       }
@@ -1039,6 +1052,11 @@ function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id:
 
   const [renaming, setRenaming] = useState(false);
 
+  /** The text being filled in; null while the form is closed. */
+  const [filling, setFilling] = useState<string | null>(null);
+
+  const fillIn = () => editor && setFilling(textToFill(editor.state));
+
   const [reminder, setReminder] = useState<Reminder | null>(null);
 
   const [isDue, setIsDue] = useState(false);
@@ -1128,6 +1146,18 @@ function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id:
           </button>
         )}
 
+        {note.fill_in === 1 && (
+          <button
+            type="button"
+            className={iconButton}
+            title={t("fill.open")}
+            aria-label={t("fill.open")}
+            onClick={fillIn}
+          >
+            <Icon name="template" className="size-5" />
+          </button>
+        )}
+
         <button
           type="button"
           className={iconButton}
@@ -1151,6 +1181,7 @@ function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id:
             reminder={reminder}
             onBack={() => setMenuOpen(false)}
             onOpenNote={onOpenNote}
+            onFill={fillIn}
             onTrash={() => {
               save.flush();
 
@@ -1187,6 +1218,8 @@ function MobileEditor(props: { note: Note; onClose: () => void; onOpenNote: (id:
           <Toolbar editor={editor} note={note} />
         </div>
       )}
+
+      {filling !== null && <FillDialog text={filling} onClose={() => setFilling(null)} />}
 
       {renaming && <RenameDialog note={note} onClose={() => setRenaming(false)} />}
 

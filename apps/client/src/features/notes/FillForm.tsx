@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { copyText } from "../../editor/copyCode";
 import { Icon } from "../../lib/Icon";
 import { isMobile } from "../../lib/platform";
@@ -140,5 +140,27 @@ export function FillForm({ text, onClose }: { text: string; onClose: () => void 
         </div>
       </div>
     </form>
+  );
+}
+
+/** The form in a modal, for Android (Windows opens it in a window of its own). */
+export function FillDialog({ text, onClose }: { text: string; onClose: () => void }) {
+  const t = useT();
+
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={t("fill.title")}
+      className="m-auto max-h-[calc(100dvh-1rem)] w-[min(28rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg bg-white p-0 text-start text-gray-900 shadow-xl backdrop:bg-black/40 open:flex"
+      onClose={onClose}
+    >
+      <FillForm text={text} onClose={() => dialog.current?.close()} />
+    </dialog>
   );
 }
