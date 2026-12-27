@@ -1,4 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+// @ts-expect-error -- built into Node, but this project has no @types/node
+import { DatabaseSync as NodeSqlite } from "node:sqlite";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/** The little of node:sqlite used here. */
+const DatabaseSync = NodeSqlite as new (path: string) => {
+  exec(sql: string): void;
+  prepare(sql: string): { all(params: Record<string, unknown>): unknown[] };
+};
 
 // store.ts opens the database on import; this test only reads its column map.
 vi.mock("../../db", () => ({ execute: vi.fn(), select: vi.fn() }));
@@ -76,6 +84,67 @@ describe("applying a remote version over a body saved meanwhile", () => {
     expect(written).toContain("from B");
 
     expect(keptAside).toBeUndefined();
+  });
+});
+
+/** Points the mocked db at a real in-memory SQLite database made with `schema`. */
+function realDb(schema: string) {
+  const sqlite = new DatabaseSync(":memory:");
+
+  sqlite.exec(schema);
+
+  const run = (sql: string, params: unknown[] = []) =>
+    sqlite.prepare(sql).all(Object.fromEntries(params.map((v, i) => [`${i + 1}`, v])));
+
+  vi.mocked(db.execute).mockImplementation((sql, params) => Promise.resolve(void run(sql, params)));
+
+  vi.mocked(db.select).mockImplementation((_schema, sql, params) => Promise.resolve(run(sql, params)) as never);
+
+  return run;
+}
+
+afterEach(() => {
+  vi.mocked(db.execute).mockReset();
+
+  vi.mocked(db.select).mockReset();
+});
+
+describe("a delete from another device", () => {
+  it("leaves a note kept on this device only alone, with its tags, versions and reminder", async () => {
+    const run = realDb(`
+      CREATE TABLE notes (id TEXT, local_only INTEGER);
+      CREATE TABLE note_tags (note_id TEXT, tag_id TEXT);
+      CREATE TABLE local_revisions (note_id TEXT);
+      CREATE TABLE reminders (id TEXT, note_id TEXT);
+      CREATE TABLE sync_entities (id TEXT PRIMARY KEY, type TEXT, hlc TEXT, deleted INTEGER, doc TEXT);
+      CREATE TABLE outbox (entity_id TEXT, hlc TEXT, envelope TEXT);
+      INSERT INTO notes VALUES ('private', 1), ('shared', 0);
+      INSERT INTO note_tags VALUES ('private', 't'), ('shared', 't');
+      INSERT INTO local_revisions VALUES ('private'), ('shared');
+      INSERT INTO reminders VALUES ('r-private', 'private'), ('r-shared', 'shared');
+    `);
+
+    const gone = (id: string, type: "note" | "reminder") => ({
+      id,
+      type,
+      doc: { fields: { deleted: true }, clocks: { deleted: "c1" } },
+      conflict: null,
+    });
+
+    await sqliteStore.applyRemote([
+      gone("private", "note"),
+      gone("shared", "note"),
+      gone("r-private", "reminder"),
+      gone("r-shared", "reminder"),
+    ]);
+
+    expect(run("SELECT id FROM notes")).toEqual([{ id: "private" }]);
+
+    expect(run("SELECT note_id FROM note_tags")).toEqual([{ note_id: "private" }]);
+
+    expect(run("SELECT note_id FROM local_revisions")).toEqual([{ note_id: "private" }]);
+
+    expect(run("SELECT id FROM reminders")).toEqual([{ id: "r-private" }]);
   });
 });
 

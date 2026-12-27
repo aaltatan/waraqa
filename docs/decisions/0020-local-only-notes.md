@@ -25,6 +25,8 @@ default.
 - The tombstone, like any delete, carries the note's last synced values, and earlier log batches
   and snapshots still hold it until the usual clean-up (ADR 0016) drops them, within about 90 days.
   `shortcut: no immediate wipe of a note's past copies in Drive; add content-free tombstones if that matters.`
-- If another device deletes the note forever before this device's tombstone reaches it, the
-  local copy is deleted too (the normal delete rule).
+- Nothing that arrives from sync deletes the local copy, its tags, versions or reminders
+  (`applyRemote` in `features/sync/store.ts`, changed 2026-12-27). Before, any change another
+  device had made earlier came back merged with this device's own tombstone and deleted the
+  private note here.
 - Nothing on the note cards shows that a note is local; the menu does.

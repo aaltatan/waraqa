@@ -88,9 +88,11 @@ const TABLE_TYPES = Object.keys(COLUMNS) as TableType[];
  * Notes kept on this device, and their reminders, never reach rows(): the engine sees them as absent,
  * so a note that had synced goes to the other devices as deleted, and one that never synced stays put.
  */
-const SYNCED_ONLY: Partial<Record<TableType, string>> = {
-  note: "WHERE local_only = 0",
-  reminder: "WHERE note_id NOT IN (SELECT id FROM notes WHERE local_only = 1)",
+const SYNCED_ONLY: Record<TableType, string> = {
+  note: "local_only = 0",
+  group: "1",
+  tag: "1",
+  reminder: "note_id NOT IN (SELECT id FROM notes WHERE local_only = 1)",
 };
 
 const AnyRow = z.looseObject({ id: z.string() });
@@ -252,7 +254,7 @@ export const sqliteStore: Store = {
     for (const type of TABLE_TYPES) {
       const { table, map } = COLUMNS[type];
 
-      for (const row of await select(AnyRow, `SELECT * FROM ${table} ${SYNCED_ONLY[type] ?? ""}`)) {
+      for (const row of await select(AnyRow, `SELECT * FROM ${table} WHERE ${SYNCED_ONLY[type]}`)) {
         const fields: Record<string, unknown> = {};
 
         for (const [field, column] of Object.entries(map)) {
@@ -339,12 +341,13 @@ export const sqliteStore: Store = {
           await saveKeyring(fields.keyring);
         }
       } else if (deleted) {
-        await execute(`DELETE FROM ${COLUMNS[type].table} WHERE id = $1`, [id]);
+        // A note kept on this device only stays, whatever arrives about the copy others had (ADR 0020).
+        await execute(`DELETE FROM ${COLUMNS[type].table} WHERE id = $1 AND ${SYNCED_ONLY[type]}`, [id]);
 
         if (type === "note") {
-          await execute("DELETE FROM note_tags WHERE note_id = $1", [id]);
-
-          await execute("DELETE FROM local_revisions WHERE note_id = $1", [id]);
+          for (const table of ["note_tags", "local_revisions"]) {
+            await execute(`DELETE FROM ${table} WHERE note_id = $1 AND note_id NOT IN (SELECT id FROM notes)`, [id]);
+          }
         }
       } else {
         if (type === "note") {
