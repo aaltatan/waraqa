@@ -232,6 +232,97 @@ const setup = () => {
   return { drive, transport };
 };
 
+/** A connection that takes `ms` to send the request, unless it's aborted first. */
+const wait = (ms: number, signal?: AbortSignal | null) =>
+  new Promise<void>((resolve, reject) => {
+    setTimeout(resolve, ms);
+
+    signal?.addEventListener("abort", () => reject(signal.reason as Error));
+  });
+
+describe("slow connections", () => {
+  it("gives a big upload the time it needs", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const body = "x".repeat(8_000_000);
+
+      const drive = googleDriveTransport({
+        token: () => Promise.resolve("t"),
+        // 1 Mbit/s: 64 s for the body.
+        fetch: async (_url, init) => {
+          await wait(typeof init?.body === "string" ? init.body.length / 125 : 0, init?.signal);
+
+          return new Response('{"id":"f1"}', { headers: { Location: "https://www.googleapis.com/session" } });
+        },
+      });
+
+      const sent = drive.put("snapshots/a.json", body, "f1");
+
+      await vi.advanceTimersByTimeAsync(70_000);
+
+      expect((await sent).id).toBe("f1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** A download sending one chunk every `every` ms, `chunks` times, then nothing more or the end. */
+  const download = (every: number, chunks: number, ends: boolean) =>
+    googleDriveTransport({
+      token: () => Promise.resolve("t"),
+      fetch: (_url, init) => {
+        let sent = 0;
+
+        const body = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === chunks && ends) {
+              controller.close();
+
+              return;
+            }
+
+            await wait(sent === chunks ? 1e9 : every, init?.signal);
+
+            sent++;
+
+            controller.enqueue(new TextEncoder().encode("x"));
+          },
+        });
+
+        return Promise.resolve(new Response(body));
+      },
+    });
+
+  it("keeps a slow download going while data still arrives", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const text = download(30_000, 5, true).read("f1");
+
+      await vi.advanceTimersByTimeAsync(200_000);
+
+      expect(await text).toBe("xxxxx");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives up on a download that stalls halfway", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const failed = expect(download(1_000, 2, false).read("f1")).rejects.toThrow("did not answer in time");
+
+      await vi.advanceTimersByTimeAsync(100_000);
+
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("googleDriveTransport", () => {
   it("sends bodies over Drive's 5 MB multipart limit as a resumable upload", async () => {
     const { drive, transport } = setup();

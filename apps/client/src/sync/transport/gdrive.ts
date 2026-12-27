@@ -35,7 +35,11 @@ const SIMPLE_MAX_BYTES = 4_000_000;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
+/** How long a request may go without an answer, and a download without new data. */
 const TIMEOUT_MS = 60_000;
+
+/** An upload gives no progress, so it gets this much more time per byte: enough at 200 kbit/s. */
+const UPLOAD_MS_PER_BYTE = 1 / 25;
 
 const RETRY_MS = 1_000;
 
@@ -61,10 +65,15 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
     // Gives up on a stalled connection, or the sync loop would wait forever. The timer is left to run
     // so it also covers reading the body; aborting a finished request does nothing.
-    // shortcut: one limit for every call; give big snapshot uploads their own if slow links hit it.
+    // shortcut: a big upload that fails starts over; send it in chunks if connections often drop midway.
     const timeout = new AbortController();
 
-    setTimeout(() => timeout.abort(new Error("Google Drive did not answer in time")), TIMEOUT_MS);
+    const giveUpIn = (ms: number) =>
+      setTimeout(() => timeout.abort(new Error("Google Drive did not answer in time")), ms);
+
+    const size = typeof init.body === "string" ? bytes(init.body) : 0;
+
+    let timer = giveUpIn(TIMEOUT_MS + size * UPLOAD_MS_PER_BYTE);
 
     const send = () =>
       fetch(url, { ...init, signal: timeout.signal, headers: { ...init.headers, Authorization: authorization } });
@@ -106,7 +115,24 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
       throw new RetryLater(Number(res.headers.get("Retry-After")) || 30);
     }
 
-    return res;
+    if (!res.body) {
+      return res;
+    }
+
+    // A big download may take minutes on a slow link: start the wait over whenever data arrives.
+    const body = res.body.pipeThrough(
+      new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        transform(chunk, controller) {
+          clearTimeout(timer);
+
+          timer = giveUpIn(TIMEOUT_MS);
+
+          controller.enqueue(chunk);
+        },
+      }),
+    );
+
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
   }
 
   async function ok(res: Response, what: string) {
