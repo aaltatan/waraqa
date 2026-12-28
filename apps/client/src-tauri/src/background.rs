@@ -4,8 +4,16 @@
 //! database. The app applies the batches as usual when it next syncs (docs/decisions/0019).
 
 use std::collections::{BTreeMap, HashMap};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tauri_plugin_http::reqwest::{self, Client};
+
+/// Gives up once the network is quiet for `idle`. No limit on the whole download: on slow
+/// internet a big batch would never finish, and be downloaded again at every check.
+fn client(idle: Duration) -> reqwest::Result<Client> {
+    Client::builder().connect_timeout(idle).read_timeout(idle).build()
+}
 
 /// At most this many batches per device per check (the newest ones), so a long-quiet phone doesn't
 /// download a backlog the app will read anyway.
@@ -70,6 +78,7 @@ struct Envelope {
     id: String,
     #[serde(rename = "type")]
     kind: String,
+    hlc: String,
     deleted: bool,
     encrypted: bool,
     payload: String,
@@ -97,7 +106,13 @@ struct Changed {
     device: String,
 }
 
-/// The live notes a batch touches (deleted and trashed ones are skipped). `open` decrypts a payload.
+/// Whether `device` made the change stamped `hlc` (its last part is the end of the device id, lib/hlc.ts).
+/// A device also uploads notes it didn't change: all of them, when encryption is turned on.
+fn made_by(hlc: &str, device: &str) -> bool {
+    hlc.rsplit('-').next().is_some_and(|node| device.replace('-', "").ends_with(node))
+}
+
+/// The live notes `device` changed in a batch (deleted and trashed ones are skipped). `open` decrypts a payload.
 fn notes_in(body: &str, device: &str, open: &dyn Fn(&str, &str) -> Option<String>) -> Vec<Changed> {
     let Ok(batch) = serde_json::from_str::<Batch>(body) else {
         return Vec::new();
@@ -106,7 +121,7 @@ fn notes_in(body: &str, device: &str, open: &dyn Fn(&str, &str) -> Option<String
     batch
         .changes
         .into_iter()
-        .filter(|e| e.kind == "note" && !e.deleted)
+        .filter(|e| e.kind == "note" && !e.deleted && made_by(&e.hlc, device))
         .filter_map(|e| {
             let plain = if e.encrypted {
                 // The same associated data the engine seals with (sealedFor in sync/engine.ts).
@@ -141,7 +156,7 @@ mod android {
     use serde::{Deserialize, Serialize};
     use tauri_plugin_http::reqwest::Client;
 
-    use super::{Changed, notes_in, wanted};
+    use super::{Changed, client, notes_in, wanted};
 
     /// What the worker gets back: the notes, the newest batch seen per device, and device names.
     #[derive(Serialize, Default)]
@@ -184,10 +199,7 @@ mod android {
     async fn check(own: &str, seen: HashMap<String, u64>) -> Result<Report, String> {
         let token = crate::auth::fresh_token().await?;
 
-        let client = Client::builder()
-            .timeout(Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = client(Duration::from_secs(60)).map_err(|e| e.to_string())?;
 
         let mut files = Vec::new();
 
@@ -330,11 +342,11 @@ mod tests {
         let plain = r#"{"title":"Shopping","trashedAt":null}"#;
 
         let body = serde_json::json!({ "changes": [
-            { "id": "n1", "type": "note", "deleted": false, "encrypted": false, "payload": plain },
-            { "id": "n2", "type": "note", "deleted": false, "encrypted": false, "payload": r#"{"title":"Old","trashedAt":5}"# },
-            { "id": "n3", "type": "note", "deleted": true, "encrypted": false, "payload": "{}" },
-            { "id": "g1", "type": "group", "deleted": false, "encrypted": false, "payload": "{}" },
-            { "id": "n4", "type": "note", "deleted": false, "encrypted": true, "payload": "sealed" },
+            { "id": "n1", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": plain },
+            { "id": "n2", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": r#"{"title":"Old","trashedAt":5}"# },
+            { "id": "n3", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": true, "encrypted": false, "payload": "{}" },
+            { "id": "g1", "type": "group", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": "{}" },
+            { "id": "n4", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": true, "payload": "sealed" },
         ]})
         .to_string();
 
@@ -349,10 +361,62 @@ mod tests {
 
     #[test]
     fn keeps_a_note_without_title_when_it_cannot_decrypt() {
-        let body = r#"{"changes":[{"id":"n1","type":"note","deleted":false,"encrypted":true,"payload":"x"}]}"#;
+        let body = r#"{"changes":[{"id":"n1","type":"note","hlc":"0000000000001-0000-laptop","deleted":false,"encrypted":true,"payload":"x"}]}"#;
 
         let got = notes_in(body, "laptop", &|_, _| None);
 
         assert_eq!(got, vec![Changed { id: "n1".into(), title: None, device: "laptop".into() }]);
+    }
+
+    #[test]
+    fn leaves_out_notes_a_device_only_uploaded_again() {
+        let laptop = "019a0000-0000-7000-8000-00000000000b";
+
+        let note = |id: &str, node: &str| {
+            serde_json::json!({ "id": id, "type": "note", "hlc": format!("0000000000001-0000-{node}"), "deleted": false, "encrypted": false, "payload": "{}" })
+        };
+
+        let body = serde_json::json!({ "changes": [note("from-phone", "0000000a"), note("from-laptop", "0000000b")] });
+
+        let got = notes_in(&body.to_string(), laptop, &|_, _| None);
+
+        let ids: Vec<&str> = got.iter().map(|c| c.id.as_str()).collect();
+
+        assert_eq!(ids, vec!["from-laptop"]);
+    }
+
+    /// Answers one request with ten bytes, one every `every`, and reads them with a client that waits `idle`.
+    fn download(every: Duration, idle: Duration) -> reqwest::Result<String> {
+        use std::io::{Read, Write};
+
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+
+        let url = format!("http://{}/", server.local_addr().unwrap());
+
+        std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+
+            let _ = stream.read(&mut [0u8; 2048]);
+
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n");
+
+            for _ in 0..10 {
+                std::thread::sleep(every);
+
+                let _ = stream.write_all(b"x");
+            }
+        });
+
+        tauri::async_runtime::block_on(async { client(idle)?.get(url).send().await?.text().await })
+    }
+
+    #[test]
+    fn keeps_a_slow_download_going_but_gives_up_on_a_stalled_one() {
+        let ms = Duration::from_millis;
+
+        // Takes twice as long as the limit in all, but never goes quiet that long.
+        assert_eq!(download(ms(200), ms(1000)).unwrap(), "xxxxxxxxxx");
+
+        assert!(download(ms(3000), ms(300)).is_err());
     }
 }

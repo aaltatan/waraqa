@@ -21,7 +21,9 @@ there is a network, and only while the app is not open. It **only reads**:
    token from the stored refresh token, lists the app folder, and downloads only the other
    devices' log batches after that vector. That's at most 20 per device, or 3 for a device not read
    yet. If the master key is stored it decrypts payloads for the titles; without it the
-   notification has no title. It returns the notes those batches touch, the device names and the
+   notification has no title. It returns the notes that device changed (a batch can also hold notes it
+   only uploaded again, such as all of them when encryption is turned on; the note's clock says who
+   changed it), the device names and the
    new vector.
 3. Kotlin posts the notifications (the same wording and ids as `features/sync/notify.ts`, so the
    app's and the worker's notification for a note replace each other). Tapping one opens the note
@@ -38,6 +40,8 @@ New dependencies: Rust `jni` 0.21 (already in the tree through the keyring store
 
 ## Consequences
 
+- A download has no time limit while data keeps arriving, so a big batch gets through on slow
+  internet; it gives up after 60 s of silence and the next check tries again.
 - Each batch is downloaded twice: once by the worker, once by the app.
   `shortcut: no hand-off of downloaded batches to the app; add one if data use matters.`
 - Reminders are scheduled on the phone only when the app syncs: one set on another device while the
