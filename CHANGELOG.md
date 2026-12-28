@@ -3,6 +3,43 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.21 — 2026-12-28
+
+**Update Waraqa on all your devices before you mark notes with Has placeholders.** If a device you
+update later doesn't show the mark, turn it off and on again.
+
+### Added
+
+- **Fill in and copy** (`Alt+C`), for messages, formulas and code you reuse: write the details that
+  change as `{{client}}` or `{{city=Damascus}}`, and turn on **Has placeholders** in the note's menu.
+  Waraqa then asks for each detail once and copies the finished text, or sends it to WhatsApp (on
+  Android, to any app). The note itself doesn't change.
+- **Spelling corrections** on Windows: right-click a word with a red underline to pick a correction,
+  or **Ignore** it in every note on that computer.
+- **Wrap selected text:** select a word and type a quote or bracket to put the pair around it instead
+  of replacing it. Choose the characters, or turn it off, in **Settings → Writing**.
+- **Add up a table column** with the **Σ** button in the formatting bar.
+
+### Changed
+
+- **Any Google account can sign in** to sync now, and sign-ins no longer expire after 7 days. If you
+  signed in before 15 December 2026, sign in once more.
+- A device that joins an account takes that account's settings and note templates. To keep the
+  device's own templates, export a backup there first.
+
+### Fixed
+
+- A note kept on one device only (**Sync this note** off) is no longer deleted by a change that comes
+  from another device.
+- Two devices that join an account with the same notes no longer mark every note as edited on both.
+- Big uploads and downloads finish on slow internet, also in Android's check while the app is closed.
+- Encryption: a change that this device's key can't open no longer stops all later changes from
+  arriving, and turning encryption on always replaces the unencrypted snapshot in Google Drive.
+- Without internet, signing in says so instead of showing a technical error.
+- Android: no more notifications for notes that another device only uploaded again, such as all of
+  them when encryption is turned on.
+- Android: the back button closes an open dialog first, not the note behind it.
+
 ## 0.1.20 — 2026-12-15
 
 **Update Waraqa on all your devices before you add pictures.** Version 0.1.19 and older show a
