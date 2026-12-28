@@ -114,7 +114,8 @@ For copying:
 ## Consequences
 
 - Placeholders are ordinary text, so they sync, export and open in older app versions as before.
-  Older versions don't show the mark.
+  Older versions don't show the mark. A device that received the mark before it was updated doesn't
+  show it afterwards either (the same as for a lock), until the mark is turned off and on again.
 - In a marked note, code that itself uses `{{name}}` (Jinja, Vue) still shows those names as fields.
   Leaving them empty keeps them, and selecting only part of the note avoids them.
 - Copied text can show up in Windows' clipboard history, like any other copy.
