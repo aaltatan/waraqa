@@ -39,8 +39,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   is focused, submenu or not:
   - **Find** `Ctrl+F`, **Replace** `Ctrl+H`, **Insert date and time** `Alt+Shift+D`
   - **Rename** `F2`, **Group, tags, reminder…** `Alt+O` (also opacity and version history),
-    **Pin** `Alt+Shift+P`, **Lock** `Alt+L`, **Checklist ▸** (**Checklist ⇄ text**
-    `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
+    **Pin** `Alt+Shift+P`, **Lock** `Alt+L`, **Has placeholders**, **Fill in and copy…** `Alt+C` (in
+    notes marked that way), **Checklist ▸** (**Checklist ⇄ text** `Alt+Shift+L`, **Uncheck all**, **Checked to bottom**)
   - **Color ▸**, **Font ▸**, **Size ▸**, **Paper ▸**: the note's look (the current one is ticked)
   - **Window ▸** (**Always on top** `Alt+T`, **Roll up**, **Fit height to text** `Alt+Shift+F`,
     **Fit width to text** `Alt+Shift+W`, **Fit width and height to text** `Alt+Shift+Z`,
@@ -59,6 +59,13 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Lock** a note (note menu, `Alt+L`) so nothing in it can be changed by accident: typing,
   formatting and the formatting bar are off, and a 🔒 shows in the title bar (click it to unlock).
   The lock syncs, so the note is locked on your other devices too.
+<!-- {% raw %} -->
+- **Fill in and copy** (`Alt+C`): write details that change as `{{client}}` or `{{city=Damascus}}`,
+  and turn on **Has placeholders** in the note menu. The command then asks for each one once and
+  copies the selected text, or the whole note, with your answers filled in, as plain text. The note
+  doesn't change. `{{today}}` starts with today's date. The mark syncs, and shows as a page icon in
+  the title bar (click it to start). See [Fill in and copy](guide/writing.md#fill-in-and-copy).
+<!-- {% endraw %} -->
 - **Fit height to text** (`Alt+Shift+F`) makes the note exactly as tall as its text, so nothing
   scrolls and there's no empty space below. **Fit width to text** (`Alt+Shift+W`) makes it as wide
   as its longest line (at most 60% of the screen), and **Fit width and height to text**
@@ -317,7 +324,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Sync now:** pull the note list down from the top; a spinner turns until the sync is done.
   Without internet the menu says it can't reach Google Drive and tries again by itself.
 - In a note, tap the title to rename it. **⋮** at the top has group, tags, reminder, pin,
-  **lock** (the note can't be changed until you unlock it, also with the 🔒 at the top), **insert
+  **lock** (the note can't be changed until you unlock it, also with the 🔒 at the top), **has
+  placeholders** and **fill in and copy** (as on Windows, with **Share…** next to Copy), **insert
   date and time**, **note info** (dates, word count, group), **paper** (dots, lines or grid),
   **Share…** (sends the note's text to any app through Android's share menu: messages, email,
   another notes app), archive, checklist, duplicate, save as template, export as Markdown or

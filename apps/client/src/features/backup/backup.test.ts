@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/plugin-log", () => ({}));
 
 vi.mock("@tauri-apps/api/path", () => ({}));
 
-const { mergePrefs, staleBackups } = await import("./backup");
+const { Backup, mergePrefs, staleBackups } = await import("./backup");
 
 const { Prefs } = await import("../settings/settings");
 
@@ -23,6 +23,31 @@ const template = (id: string) => ({
   color: "yellow",
   fontFamily: "JetBrains Mono",
   fontSize: 14,
+});
+
+describe("Backup", () => {
+  it("reads notes from backups made before placeholders as unmarked", () => {
+    const old = {
+      id: "n",
+      title: "",
+      content: "{}",
+      content_text: "",
+      color: "yellow",
+      text_color: null,
+      font_family: "x",
+      font_size: 14,
+      group_id: null,
+      pinned: 0,
+      archived_at: null,
+      trashed_at: null,
+      created_at: 1,
+      updated_at: 1,
+    };
+
+    expect(Backup.shape.notes.element.parse(old).fill_in).toBe(0);
+
+    expect(Backup.shape.notes.element.parse({ ...old, fill_in: 1 }).fill_in).toBe(1);
+  });
 });
 
 describe("staleBackups", () => {

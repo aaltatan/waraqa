@@ -232,5 +232,14 @@ pub fn all() -> Vec<Migration> {
             ALTER TABLE notes ADD COLUMN sort_order REAL;
         ",
         kind: MigrationKind::Up,
+    },
+    Migration {
+        version: 12,
+        description: "notes with placeholders",
+        sql: "
+            -- Synced: {{name}} in the note's text is a placeholder (ADR 0024).
+            ALTER TABLE notes ADD COLUMN fill_in INTEGER NOT NULL DEFAULT 0;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

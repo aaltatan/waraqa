@@ -49,7 +49,7 @@ and sign in.
 |---|---|
 | Note text, title, color, font and size | Where the note sits on the screen, and its size |
 | Groups, tags, pins, archive and trash | Whether it's shown or hidden on the desktop |
-| Reminders, templates and the lock | Rolled up, always on top, opacity |
+| Reminders, templates, the lock and the "has placeholders" mark | Rolled up, always on top, opacity |
 | Settings like defaults for new notes | Hotkeys, start with Windows |
 
 So you can arrange your notes differently on each computer.

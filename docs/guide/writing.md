@@ -83,6 +83,44 @@ copied, without the backticks. This also works in locked notes.
 The text stays on the clipboard like any other copy, so a copied password can show up in Windows'
 clipboard history (`Win+V`).
 
+## Fill in and copy
+
+<!-- {% raw %} -->
+
+For text you reuse with different details, such as a message to clients, an Excel formula or a piece
+of code. Write each detail that changes as a **placeholder**, a name in double braces:
+
+| You write | Good for |
+|---|---|
+| `Hello {{client}}, your order {{order no}} is ready. Thank you, {{client}}!` | a message |
+| `=SUMIFS({{sum column}}, {{criteria column}}, "{{value}}")` | an Excel formula |
+| `const {{name}} = await fetch("{{url}}");` | code |
+
+1. Mark the note once: **☰ → Has placeholders** (on Android, **⋮ → Has placeholders**). Other notes
+   aren't affected, so double braces in them stay plain text. The mark syncs to your other devices.
+   Update Waraqa on all of them first: if one updated later doesn't show the mark, turn it off and
+   on again.
+2. Click the page icon that now shows at the top of the note, or press `Alt+C`. Select some text
+   first to use only that part, so one note can hold many formulas or messages.
+3. Fill in the fields. Each name is asked for once, even if it's used in several places, and the
+   preview shows the result.
+4. Press `Enter` or **Copy**, then paste. **Send to WhatsApp** (on Android, **Share…**) sends it
+   directly. The note itself doesn't change.
+
+More about placeholders:
+
+- `{{city=Damascus}}` starts with Damascus filled in; change it when you need to.
+- `{{today}}` starts with today's date.
+- Names can be in Arabic, such as `{{اسم العميل}}`, and can hold spaces, digits, `_` and `-`.
+  `{{Name}}` and `{{name}}` are two different placeholders.
+- A field you leave empty keeps its placeholder in the text.
+- The result is plain text: bold and colors, bullets and list numbers, and pictures are left out. A
+  table row is copied with tabs, so Excel puts its cells in separate columns.
+- WhatsApp links can't hold long messages (Arabic is cut after about 300 letters), so on Windows the
+  whole message is copied too: paste it if it was cut.
+
+<!-- {% endraw %} -->
+
 ## Code blocks
 
 Type three backticks and a language, such as ` ```js ` or ` ```python `, and press `Enter` (or just

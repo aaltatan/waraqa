@@ -52,6 +52,8 @@ Google Drive. There's no server to run, it works offline, and it handles Arabic 
 - Paper patterns behind the text (dots, lines, grid), a choice of color palettes (standard,
   pastel, bright) plus 16 deeper shades, an accent color for the app's buttons, and a symbols menu.
 - Copy a note as Markdown or send it by email or WhatsApp on Windows; share its text to any app on Android.
+- Fill in and copy: write a message, formula or code with placeholders such as `{{client}}`, fill each one in once,
+  and copy the finished text.
 - Search as you type that understands Arabic spelling (أحمد finds احمد, حليب finds والحليب), with
   filters for tag, color and reminders, and several sort orders or your own.
 - Links between notes: type `[[` to link to another note, and see which notes link to this one.
