@@ -26,8 +26,9 @@ export function fillFields(text: string, values: ReadonlyMap<string, string>): s
 }
 
 function lines(node: Node): string[] {
-  // One line per row, so Excel puts the cells in columns.
-  if (node.type.name === "tableRow") {
+  // One line per row, so Excel puts the cells in columns. A single cell, such as text selected inside
+  // one, has no columns to keep, so it keeps its lines.
+  if (node.type.name === "tableRow" && node.childCount > 1) {
     return [node.children.map((cell) => lines(cell).join(" ").replace(/\n/g, " ")).join("\t")];
   }
 

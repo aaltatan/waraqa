@@ -131,6 +131,16 @@ describe("textToFill", () => {
     expect(textToFill(note({ type: "table", content: [row([p("a"), p("b")], [p("c")])] }))).toBe("a b\tc");
   });
 
+  it("keeps the line breaks of text selected inside one cell", () => {
+    const code = "x // {{c}}\n  y()";
+    const state = note({ type: "table", content: [row([{ type: "codeBlock", content: [text(code)] }], [p("b")])] });
+
+    // The code starts after the table, row, cell and code block open.
+    const inCell = TextSelection.create(state.doc, 4, 4 + code.length);
+
+    expect(textToFill(state.apply(state.tr.setSelection(inCell)))).toBe(code);
+  });
+
   it("leaves list markers out", () => {
     const item = (value: string) => ({ type: "listItem", content: [p(value)] });
 
