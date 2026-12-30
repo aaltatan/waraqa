@@ -81,6 +81,9 @@ const ACTIVE_DAYS = 90;
 /** Drive's multipart upload takes up to 5 MB; stay well below it. */
 const MAX_BATCH_BYTES = 3_000_000;
 
+/** Log batches downloaded at the same time. */
+const PARALLEL_READS = 6;
+
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 export function createEngine({
@@ -257,7 +260,7 @@ export function createEngine({
   }
 
   /**
-   * The app folder by path: listed once at the start of a round (one request), then kept up to date
+   * The app folder by path: listed once per round (one request), then kept up to date
    * with this device's own writes, so files are read and written by id without looking names up.
    */
   let folder = new Map<string, CloudFile>();
@@ -477,20 +480,30 @@ export function createEngine({
 
       // Read this device's batches in order; a missing one ends the run until the next pull. A damaged
       // one is skipped for good: reading it again would fail the same way and block every later batch.
+      const wanted: number[] = [];
+
       for (let seq = from; seqs.includes(seq); seq++) {
-        const text = await readPath(logPath(other, seq));
+        wanted.push(seq);
+      }
 
-        if (text === null) {
-          break;
+      download: for (let i = 0; i < wanted.length; i += PARALLEL_READS) {
+        const group = wanted.slice(i, i + PARALLEL_READS);
+
+        const texts = await Promise.all(group.map((seq) => readPath(logPath(other, seq))));
+
+        for (const [j, text] of texts.entries()) {
+          if (text === null) {
+            break download;
+          }
+
+          const batch = parsed(LogBatch, text);
+
+          if (batch) {
+            batches.push(batch);
+          }
+
+          last = group[j];
         }
-
-        const batch = parsed(LogBatch, text);
-
-        if (batch) {
-          batches.push(batch);
-        }
-
-        last = seq;
       }
 
       if (last < from && !caughtUp) {
@@ -637,6 +650,9 @@ export function createEngine({
     await store.saveLocal([...entries].map(([id, e]) => ({ id, envelope: toEnvelope(id, e.type, e.doc), doc: e.doc })));
   }
 
+  /** The round before this one, in this run, went through. */
+  let trusted = false;
+
   async function round(options: {
     localChanged?: () => boolean;
   }): Promise<{ pulled: number; skipped: number; devices: DeviceStatus[] }> {
@@ -651,6 +667,16 @@ export function createEngine({
     firstRound = !state.started;
 
     await recordIfChanged();
+
+    const early = trusted && state.started && (await status()) !== "locked";
+
+    trusted = false;
+
+    // Uploading doesn't need the listing, so an edit goes up first. Not on a run's first round or after
+    // a failed one: the listing may then show batch numbers this device doesn't know it used.
+    if (early) {
+      await push(state);
+    }
 
     folder = byPath(await transport.list());
 
@@ -675,8 +701,6 @@ export function createEngine({
 
     await push(state);
 
-    const before = JSON.stringify(state.read);
-
     const pulled = await pull(state);
 
     // The account had no settings: this device's become the account's.
@@ -688,12 +712,8 @@ export function createEngine({
       await push(state);
     }
 
-    if (
-      pulled > 0 ||
-      now() - state.lastStatusAt > HOUR ||
-      JSON.stringify(state.read) !== before ||
-      deviceName() !== written?.name
-    ) {
+    // Not after every pull: `read` only tells the others which batches they may clean up, once a day.
+    if (now() - state.lastStatusAt > HOUR || deviceName() !== written?.name) {
       await writeStatus(state);
     }
 
@@ -705,6 +725,11 @@ export function createEngine({
 
     // Usually no request: status files are read again only when they changed.
     const devices = await devicesIn(folder);
+
+    // If this fails, the next upload just takes more requests.
+    await transport.prepare?.().catch(() => undefined);
+
+    trusted = true;
 
     return { pulled, skipped, devices };
   }

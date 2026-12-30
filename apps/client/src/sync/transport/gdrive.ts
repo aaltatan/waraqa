@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Offline, RetryLater, type CloudFile, type Transport } from "./transport";
+import { Offline, RetryLater, TimedOut, type CloudFile, type Transport } from "./transport";
 
 const API = "https://www.googleapis.com/drive/v3/files";
 
@@ -30,16 +30,17 @@ const ChangeList = z.object({
 
 const Created = z.object({ id: z.string() });
 
+const GeneratedIds = z.object({ ids: z.array(z.string()) });
+
+/** File ids reserved at a time, and how few may be left before asking for more. */
+const RESERVE = 100;
+
+const RESERVE_BELOW = 10;
+
 /** Drive takes up to 5 MB in one simple or multipart upload; above this, use a resumable upload. */
 const SIMPLE_MAX_BYTES = 4_000_000;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
-
-/** How long a request may go without an answer, and a download without new data. */
-const TIMEOUT_MS = 60_000;
-
-/** An upload gives no progress, so it gets this much more time per byte: enough at 200 kbit/s. */
-const UPLOAD_MS_PER_BYTE = 1 / 25;
 
 const RETRY_MS = 1_000;
 
@@ -60,31 +61,25 @@ const quote = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'
  * the whole relative path (`log/<device>/<seq>.json`); "folders" are name prefixes.
  */
 export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOptions): Transport {
-  async function call(url: string, init: RequestInit = {}, retried = false): Promise<Response> {
+  /** `repeatable`: sending the request twice does no harm, as with reads. */
+  async function call(
+    url: string,
+    init: RequestInit = {},
+    repeatable = ["GET", "DELETE", undefined].includes(init.method),
+    retried = false,
+  ): Promise<Response> {
     const authorization = `Bearer ${await token(retried)}`;
 
-    // Gives up on a stalled connection, or the sync loop would wait forever. The timer is left to run
-    // so it also covers reading the body; aborting a finished request does nothing.
     // shortcut: a big upload that fails starts over; send it in chunks if connections often drop midway.
-    const timeout = new AbortController();
-
-    const giveUpIn = (ms: number) =>
-      setTimeout(() => timeout.abort(new Error("Google Drive did not answer in time")), ms);
-
-    const size = typeof init.body === "string" ? bytes(init.body) : 0;
-
-    let timer = giveUpIn(TIMEOUT_MS + size * UPLOAD_MS_PER_BYTE);
-
-    const send = () =>
-      fetch(url, { ...init, signal: timeout.signal, headers: { ...init.headers, Authorization: authorization } });
+    const send = () => fetch(url, { ...init, headers: { ...init.headers, Authorization: authorization } });
 
     let res: Response;
 
     try {
       res = await send().catch(async (e: unknown) => {
-        // Phones drop connections often (waking up, switching Wi-Fi/mobile): try reads once more. Uploads
-        // aren't repeated here, as the first one may have landed.
-        if (timeout.signal.aborted || !["GET", "DELETE", undefined].includes(init.method)) {
+        // Phones drop connections often (waking up, switching Wi-Fi/mobile): try once more, unless it's an
+        // upload without a reserved id, as the first one may have landed.
+        if (e instanceof TimedOut || !repeatable) {
           throw e;
         }
 
@@ -93,7 +88,7 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
         return send();
       });
     } catch (e) {
-      throw timeout.signal.aborted ? e : new Offline(e);
+      throw e instanceof TimedOut ? e : new Offline(e);
     }
 
     const date = res.headers.get("Date");
@@ -103,7 +98,7 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
     }
 
     if (res.status === 401 && !retried) {
-      return call(url, init, true);
+      return call(url, init, repeatable, true);
     }
 
     // Drive reports throttling as 429, or as 403 with a rate-limit reason.
@@ -115,24 +110,7 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
       throw new RetryLater(Number(res.headers.get("Retry-After")) || 30);
     }
 
-    if (!res.body) {
-      return res;
-    }
-
-    // A big download may take minutes on a slow link: start the wait over whenever data arrives.
-    const body = res.body.pipeThrough(
-      new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
-        transform(chunk, controller) {
-          clearTimeout(timer);
-
-          timer = giveUpIn(TIMEOUT_MS);
-
-          controller.enqueue(chunk);
-        },
-      }),
-    );
-
-    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+    return res;
   }
 
   async function ok(res: Response, what: string) {
@@ -263,22 +241,70 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
     return { id: Created.parse(await res.json()).id, path, modifiedAt: Date.now() };
   }
 
+  /** File ids reserved from Drive for coming uploads. */
+  let ids: string[] = [];
+
+  /** Drive turned a reserved id down: do without them until the app restarts. */
+  let refused = false;
+
+  /** The path of this run's last create if it went through (the next number is then free), else null. */
+  let created: string | null = null;
+
+  /** Creates whose outcome isn't known: path → the id they were sent with. */
+  const tied = new Map<string, string>();
+
+  /**
+   * Creates a file under a reserved id: Drive never makes a second file with it, so a dropped connection
+   * can be tried again. "exists" if an earlier create with this id had landed after all: that file may
+   * hold another body.
+   */
+  async function createAs(id: string, path: string, body: string): Promise<CloudFile | "exists"> {
+    const before = tied.has(path);
+
+    tied.set(path, id);
+
+    const res = await multipart({ id, name: path, parents: ["appDataFolder"] }, body, true);
+
+    // A 409 means a file with this id exists: make sure, as this batch won't be sent again.
+    const landed = res.status === 409 && (await call(`${API}/${id}?fields=id`)).ok;
+
+    // Drive doesn't take this id: go on without reserved ones, or every round would fail on it again.
+    if (!landed && res.status >= 400 && res.status < 500) {
+      refused = true;
+
+      ids = [];
+
+      tied.delete(path);
+    }
+
+    const file = landed ? { id, path, modifiedAt: Date.now() } : await written(path, await ok(res, "upload"));
+
+    tied.delete(path);
+
+    return landed && before ? "exists" : file;
+  }
+
+  /** One request holding the metadata and the body. */
+  function multipart(metadata: { id?: string; name: string; parents: string[] }, body: string, repeatable = false) {
+    const boundary = `waraqa${crypto.randomUUID()}`;
+
+    const init = {
+      method: "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+      body:
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
+    };
+
+    return call(`${UPLOAD}?uploadType=multipart&fields=id`, init, repeatable);
+  }
+
   async function upload(path: string, body: string): Promise<CloudFile> {
     if (bytes(body) > SIMPLE_MAX_BYTES) {
       return resumable(null, path, body);
     }
 
-    const boundary = `waraqa${crypto.randomUUID()}`;
-
-    const metadata = JSON.stringify({ name: path, parents: ["appDataFolder"] });
-
-    const res = await call(`${UPLOAD}?uploadType=multipart&fields=id`, {
-      method: "POST",
-      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-      body:
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
-    });
+    const res = await multipart({ name: path, parents: ["appDataFolder"] }, body);
 
     return written(path, await ok(res, "upload"));
   }
@@ -331,13 +357,40 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
     },
 
     async create(path, body) {
-      // Drive allows two files with one name, so check first. Only this device writes its files, so
-      // nobody else can create the same name in between.
-      if ((await byName(path)).length > 0) {
+      // An id from a create that failed is used again: if that one landed after all, Drive says so.
+      const id = bytes(body) > SIMPLE_MAX_BYTES ? undefined : (tied.get(path) ?? ids[0]);
+
+      const free = created !== null && created !== path && !tied.has(path);
+
+      // Drive allows two files with one name, so check first, unless an upload just went through: only
+      // this device writes its files, so the next name is free.
+      if ((!free || !id) && (await byName(path)).length > 0) {
+        tied.delete(path);
+
         return "exists";
       }
 
-      return upload(path, body);
+      created = null;
+
+      ids = ids.filter((other) => other !== id);
+
+      const file = await (id ? createAs(id, path, body) : upload(path, body));
+
+      created = file === "exists" ? null : path;
+
+      return file;
+    },
+
+    async prepare() {
+      if (refused || ids.length >= RESERVE_BELOW) {
+        return;
+      }
+
+      const params = new URLSearchParams({ space: "appDataFolder", count: String(RESERVE), fields: "ids" });
+
+      const res = await ok(await call(`${API}/generateIds?${params}`), "reserve");
+
+      ids.push(...GeneratedIds.parse(await res.json()).ids);
     },
 
     async put(path, body, id) {

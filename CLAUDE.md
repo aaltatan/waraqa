@@ -33,8 +33,8 @@
 | Client state | Zustand (UI state) + repository layer over SQLite (source of truth) |
 | Validation | **Zod** schemas for every synced payload |
 | Encryption | Rust crates `chacha20poly1305` (XChaCha20-Poly1305) and `argon2` (Argon2id), see [ADR 0012](docs/decisions/0012-e2ee.md) |
-| HTTP | `tauri-plugin-http` (requests go out from Rust, so no CORS problems) |
-| Tauri plugins | sql, http, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
+| HTTP | Drive requests go out from Rust (`drive.rs`, so no CORS problems) over one `reqwest` client that keeps its connection open, [ADR 0025](docs/decisions/0025-lean-sync-rounds.md). `reqwest` comes with the `tauri-plugin-http` crate (the plugin itself isn't used); `tokio` for time limits |
+| Tauri plugins | sql, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
 | Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage (debug builds use their own "… (dev)" entries, so dev runs never sync to the real account). Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
 | Windows APIs | `windows` crate (Windows only, the version Tauri uses): the taskbar jump list (`jumplist.rs`) and spelling suggestions (`spelling.rs`) |
@@ -83,7 +83,8 @@ waraqa/
 │       │   ├── migrations.rs # SQLite migrations
 │       │   ├── windows.rs    # create/show/hide/roll-up note windows, clamp to monitors
 │       │   ├── reminders.rs  # desktop reminder scheduler
-│       │   └── auth.rs       # Google sign-in, token refresh, secure token storage
+│       │   ├── auth.rs       # Google sign-in, token refresh, secure token storage
+│       │   └── drive.rs      # Drive requests over one open connection
 │       ├── capabilities/     # least-privilege permissions per window label
 │       └── gen/android/
 ```
@@ -177,8 +178,8 @@ Full details (file formats, steps, clean-up) are in `docs/sync-protocol.md`; thi
 ### 6.2 Client sync loop
 - Exactly **one** sync engine per device. On desktop it runs in the main (manager) window process, which stays alive hidden in the tray; note windows never sync on their own.
 - Every local mutation is written to SQLite and broadcast to the other windows as a Tauri event. Each sync round first compares the tables with `sync_entities` and queues whatever changed in `outbox` ([ADR 0007](docs/decisions/0007-onedrive-sync-implementation.md)).
-- **Push**: debounced 1.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull.
-- **Pull**: every `syncEvery` seconds (device setting, default 10) while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Each round lists the app folder **once** and then works by file id, so a quiet round is one request: after the first full listing, `list()` asks Drive's changes feed (page token) what changed, keeping the folder listing in memory ([ADR 0018](docs/decisions/0018-live-sync.md)). New notes from other devices open as desktop note windows, and both platforms notify about remote changes while the user isn't in the app. Read each other device's next batches by number (no change feed needed: batch numbers say what's new), apply them per device in `seq` order. Back off exponentially (to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
+- **Push**: debounced 0.5 s after the last change: upload the outbox as the next numbered batch `log/<device_id>/<seq>.json` (never overwrite), clear those outbox rows, then pull. A push is never rejected; conflicts are merged on pull. Once a round has gone through in this run, the next one uploads before it lists, in one request, under a file id reserved from Drive ([ADR 0025](docs/decisions/0025-lean-sync-rounds.md)).
+- **Pull**: every `syncEvery` seconds (device setting, default 10; every 3 s for 2 min after an edit here or elsewhere, unless the setting is over a minute) while the app is foreground or visible, on window focus, on Android resume, on "Sync now", and after each push. Each round lists the app folder **once** and then works by file id, so a quiet round is one request: after the first full listing, `list()` asks Drive's changes feed (page token) what changed, keeping the folder listing in memory ([ADR 0018](docs/decisions/0018-live-sync.md)). New notes from other devices open as desktop note windows, and both platforms notify about remote changes while the user isn't in the app. Read each other device's next batches by number (no change feed needed: batch numbers say what's new), download up to 6 at a time, apply them per device in `seq` order. Back off exponentially (3 s, 6 s, … to 5 min) while offline or on HTTP 429 (honor `Retry-After`).
 - Pull applies changes, then saves the `read` vector. Applying changes must be idempotent (there are no transactions, so a crash only means work is redone).
 - A new device starts from the newest snapshot, then reads logs after it. Devices write their own snapshot about daily and delete their own old log batches once every active device (seen in the last 90 days) has read past them.
 
@@ -194,7 +195,7 @@ There is no server to decide who was first, so merging must give **the same resu
 
 ### 6.5 Google Drive notes
 - Needs a free Google Cloud project with a Desktop-app and an Android OAuth client, published *In production* since 2026-12-15 (Testing mode expires refresh tokens after 7 days). See `docs/google-drive-setup.md`.
-- Drive addresses files by id and allows duplicate names: `create` (and `put` without a known id) still checks the name first, since a lost reply's upload may land after the round's listing (safe because of one writer per file). Of two files with one name the newer counts; clean-up removes the other later.
+- Drive addresses files by id and allows duplicate names: `create` (and `put` without a known id) checks the name first, since a lost reply's upload may land after the round's listing (safe because of one writer per file). `create` skips that only when the upload before it went through and it has a reserved file id, which Drive never uses twice (409). Of two files with one name the newer counts; clean-up removes the other later.
 - Keep each log batch under 3 MB (multipart upload limit is 5 MB). Respect throttling (429/503, or 403 `rateLimitExceeded`, + `Retry-After`).
 - The folder is hidden from the user (Drive → Settings → Manage apps can delete it). If it's deleted, devices re-upload from their local copies.
 - No scheduled jobs anywhere: clean-up is done by each device on its own files.
@@ -207,7 +208,7 @@ There is no server to decide who was first, so merging must give **the same resu
 - Tray menu: New note · New note from clipboard · Show all · Hide all · Bring all to front · Cascade · Show group ▸ · Notes Manager · Sync now · Settings · Quit.
 - Default hotkeys (all configurable): `Ctrl+Alt+N` new note, `Ctrl+Alt+S` show/hide all, `Ctrl+Alt+F` bring to front, `Ctrl+Alt+G` focus the next note, `Ctrl+Alt+M` manager, `Ctrl+Alt+V` new note from the clipboard, `Ctrl+Alt+K` find a note (command palette, [ADR 0015](docs/decisions/0015-command-palette.md)). Hotkeys are registered from TypeScript (`features/desktop/hotkeys.ts`); Settings lists every key of the `Hotkeys` schema.
 - Reminders on desktop: `reminders.rs` keeps the next due times in memory (reloaded when reminders change), fires a notification and shows and focuses the note window.
-- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window gets http (scoped to `www.googleapis.com`; the token endpoint is called from Rust), global-shortcut, autostart and clipboard read.
+- Capabilities: note windows get only what they need (their own window controls, events, sql). Only the main window may call `drive_fetch` (checked in Rust, `www.googleapis.com` only; the token endpoint is called from Rust), global-shortcut, autostart and clipboard read.
 
 ## 8. Android specifics
 - One window: masonry grid of colored cards → full-screen editor. A group drawer, search, trash and archive.

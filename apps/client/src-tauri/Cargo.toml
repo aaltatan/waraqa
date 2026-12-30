@@ -26,7 +26,10 @@ tauri-plugin-sql = { version = "2.6.0", features = ["sqlite"] }
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-log = "2.10.2"
 log = "0.4.35"
+# Only for the reqwest it brings along (auth.rs, background.rs, drive.rs); the plugin itself isn't used.
 tauri-plugin-http = "2.10.0"
+# Time limits on Drive requests (drive.rs). Tauri already builds with it.
+tokio = { version = "1", features = ["time"] }
 keyring-core = "1.1.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-dialog = "2.9.0"

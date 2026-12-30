@@ -59,6 +59,8 @@ So you can arrange your notes differently on each computer.
 - A moment after each change you make.
 - Every 10 seconds while Waraqa is open (change it under **Check for changes every**, from 5
   seconds to 5 minutes; a quiet check is tiny).
+- Every 3 seconds for two minutes after an edit on any of your devices, so changes follow each other
+  quickly. If you chose to check less than once a minute, that stays as it is.
 - When you click back into Waraqa after being away.
 - Right away with tray menu → **Sync now**. On Android, pull the note list down.
 - When you **Quit**: the last edits go up first, which can take a few seconds.

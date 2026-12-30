@@ -1,4 +1,3 @@
-import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { rustCipher } from "../../crypto/cipher";
@@ -7,9 +6,10 @@ import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
 import { googleDriveTransport } from "../../sync/transport/gdrive";
 import type { DeviceStatus } from "../../sync/files";
-import { nextDelay } from "../../sync/transport/transport";
+import { nextDelay, pollDelay } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
+import { driveFetch } from "./driveFetch";
 import { deviceId, newestHlc, saveDeviceNames, sqliteStore } from "./store";
 
 // The one sync loop on this device: in the manager window on Windows, in the app's only window on Android.
@@ -30,13 +30,16 @@ export const useSyncStatus = create<SyncStatus>(() => ({
   clockOff: false,
 }));
 
+/** When a note was last edited, here or (as far as this device knows) on another device. */
+let lastActivity = -Infinity;
+
 /** How long until the next check for other devices' changes (Settings → Google Drive sync). */
 function pollMs() {
-  return useSettings.getState().device.syncEvery * 1000;
+  return pollDelay(useSettings.getState().device.syncEvery * 1000, Date.now() - lastActivity);
 }
 
 /** Local edits are collected for this long before uploading. */
-const PUSH_DELAY_MS = 1_500;
+const PUSH_DELAY_MS = 500;
 
 let engine: ReturnType<typeof createEngine> | null = null;
 
@@ -96,7 +99,7 @@ async function run() {
 
   useSyncStatus.setState({ state: "syncing" });
 
-  let next = pollMs();
+  let next: number;
 
   // shortcut: periodic full scan covers a missed change event; drop it once events are trusted.
   if (rounds++ % FULL_SCAN_EVERY === 0) {
@@ -104,7 +107,7 @@ async function run() {
   }
 
   try {
-    const { skipped, devices } = await engine.sync({ localChanged: takeDirty });
+    const { pulled, skipped, devices } = await engine.sync({ localChanged: takeDirty });
 
     if (skipped > 0) {
       void logError(`Sync skipped ${skipped} damaged or unknown item(s)`);
@@ -118,7 +121,13 @@ async function run() {
       await saveDeviceNames(names);
     }
 
+    if (pulled > 0) {
+      lastActivity = Date.now();
+    }
+
     failures = 0;
+
+    next = pollMs();
 
     useSyncStatus.setState({ state: "idle", lastSyncAt: Date.now(), error: null });
   } catch (e) {
@@ -185,7 +194,7 @@ export async function startSync() {
 
   engine = createEngine({
     transport: googleDriveTransport({
-      fetch,
+      fetch: driveFetch,
       token: accessToken,
       onSkew: (ms) => {
         const off = Math.abs(ms) > 2 * 60_000;
@@ -244,6 +253,8 @@ function request(ms: number) {
 /** After a local edit: upload once the burst of edits is over. */
 export function syncSoon() {
   dirty = true;
+
+  lastActivity = Date.now();
 
   request(PUSH_DELAY_MS);
 }

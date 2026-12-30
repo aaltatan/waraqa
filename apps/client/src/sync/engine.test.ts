@@ -1080,4 +1080,262 @@ describe("sync engine", () => {
 
     expect(b.rows.has("n1")).toBe(true);
   });
+
+  /** Notes every upload and listing, in order. */
+  const recorded = (cloud: ReturnType<typeof world>["cloud"]) => {
+    const calls: string[] = [];
+
+    const { list, create } = cloud;
+
+    cloud.list = async () => {
+      calls.push("list");
+
+      return list();
+    };
+
+    cloud.create = async (path, body) => {
+      calls.push("create");
+
+      return create(path, body);
+    };
+
+    return calls;
+  };
+
+  it("uploads an edit before listing, once a round went through", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const calls = recorded(w.cloud);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    // The first round of a run lists first.
+    expect(calls).toEqual(["list", "create"]);
+
+    calls.length = 0;
+
+    a.rows.set("n1", note("two"));
+
+    await a.engine.sync();
+
+    expect(calls).toEqual(["create", "list"]);
+  });
+
+  it("lists first again after a failed round", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    await a.engine.sync();
+
+    const { list } = w.cloud;
+
+    w.cloud.list = () => Promise.reject(new Error("offline"));
+
+    await expect(a.engine.sync()).rejects.toThrow("offline");
+
+    w.cloud.list = list;
+
+    const calls = recorded(w.cloud);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    expect(calls).toEqual(["list", "create"]);
+  });
+
+  it("uploads nothing early when the key is missing", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    await a.engine.sync();
+
+    const calls = recorded(w.cloud);
+
+    a.rows.set("keyring", { type: "keyring", fields: { keyring: "K1" } });
+
+    a.rows.set("n1", note("secret"));
+
+    await expect(a.engine.sync()).rejects.toThrow(Locked);
+
+    expect(calls).not.toContain("create");
+  });
+
+  it("uploads everything again when the folder was deleted just before an early upload", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    w.tick(2 * 24 * 3_600_000);
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    w.cloud.files.clear();
+
+    a.rows.set("n2", note("two"));
+
+    await a.engine.sync();
+
+    const c = w.device(C);
+
+    await c.engine.sync();
+
+    expect(visible(c.rows)).toEqual(visible(a.rows));
+
+    expect(c.rows.size).toBe(2);
+  });
+
+  it("sends an edit made while the upload before it was on its way", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    const { create } = w.cloud;
+
+    w.cloud.create = async (path, body) => {
+      w.cloud.create = create;
+
+      a.rows.set("n1", note("typed further"));
+
+      w.tick(1);
+
+      return create(path, body);
+    };
+
+    a.rows.set("n1", note("typed"));
+
+    await a.engine.sync();
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    expect(b.rows.get("n1")?.fields.content).toBe("typed further");
+  });
+
+  /** A writes `count` batches, one edit of the same note each, that B hasn't read yet. */
+  const behind = async (count: number) => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const b = w.device(B);
+
+    await a.engine.sync();
+
+    await b.engine.sync();
+
+    for (let i = 1; i <= count; i++) {
+      w.tick(10);
+
+      a.rows.set("n1", note(`edit ${i}`));
+
+      await a.engine.sync();
+    }
+
+    return { w, a, b };
+  };
+
+  it("reads up to 6 batches at once and applies them in order", async () => {
+    const { w, b } = await behind(8);
+
+    const { read } = w.cloud;
+
+    let open = 0;
+
+    let most = 0;
+
+    let slow = 20;
+
+    w.cloud.read = async (id) => {
+      most = Math.max(most, ++open);
+
+      // Each answers sooner than the one asked for before it.
+      await new Promise((resolve) => setTimeout(resolve, (slow -= 2)));
+
+      open--;
+
+      return read(id);
+    };
+
+    await b.engine.sync();
+
+    expect(most).toBe(6);
+
+    expect(b.rows.get("n1")?.fields.content).toBe("edit 8");
+
+    expect(b.conflicts).toEqual([]);
+
+    expect((await b.store.state()).read[A]).toBe(8);
+  });
+
+  it("stops at a batch that vanished since the listing", async () => {
+    const { w, b } = await behind(5);
+
+    const { read } = w.cloud;
+
+    w.cloud.read = async (id) => (id === logPath(A, 3) ? null : read(id));
+
+    await b.engine.sync();
+
+    expect(b.rows.get("n1")?.fields.content).toBe("edit 2");
+
+    expect((await b.store.state()).read[A]).toBe(2);
+  });
+
+  it("writes its status hourly, not after every pull", async () => {
+    const { w, b } = await behind(1);
+
+    const status = () => w.cloud.files.get(`devices/${B}.json`);
+
+    const before = status();
+
+    await b.engine.sync();
+
+    expect(b.rows.has("n1")).toBe(true);
+
+    expect(status()).toBe(before);
+
+    w.tick(3_600_001);
+
+    await b.engine.sync();
+
+    expect(status()).not.toBe(before);
+
+    expect(status()).toContain(`"${A}":1`);
+  });
+
+  it("gets ready for the next upload at the end of a round, and doesn't need that to work", async () => {
+    const w = world();
+
+    const a = w.device(A);
+
+    const calls = recorded(w.cloud);
+
+    w.cloud.prepare = () => {
+      calls.push("prepare");
+
+      return Promise.reject(new Error("offline"));
+    };
+
+    a.rows.set("n1", note("one"));
+
+    await a.engine.sync();
+
+    expect(calls).toEqual(["list", "create", "prepare"]);
+  });
 });
