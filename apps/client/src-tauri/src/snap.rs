@@ -1,7 +1,7 @@
 //! Magnetic note windows, like Simple Sticky Notes: while a note is dragged, Windows asks where to
 //! put it (WM_MOVING) and we pull it onto a nearby screen edge or another note's edge. Resizing
 //! (WM_SIZING) does the same for the border being dragged. Double-clicking a border fits the note to
-//! its text.
+//! its text. The resize borders are moved onto the note's visible border, inside its shadow margin.
 
 /// How close (logical px) a note has to come to an edge to stick to it.
 const GAP: i32 = 12;
@@ -126,13 +126,40 @@ pub fn fit_axes(hit: usize) -> Option<(bool, bool)> {
     }
 }
 
+/// How far (logical px) the resize border reaches on each side of the note's visible border.
+const GRIP: i32 = 3;
+
+/// The HT* hit-test code of the resize border at a point of a window of this size. The border is the
+/// strip from `outer` to `inner` px inside the window's edges; None beside it.
+pub fn border_hit(x: i32, y: i32, width: i32, height: i32, outer: i32, inner: i32) -> Option<usize> {
+    if x < outer || y < outer || x >= width - outer || y >= height - outer {
+        return None;
+    }
+
+    let (left, right) = (x < inner, x >= width - inner);
+
+    let (top, bottom) = (y < inner, y >= height - inner);
+
+    match (left, right, top, bottom) {
+        (true, _, true, _) => Some(13),
+        (_, true, true, _) => Some(14),
+        (true, _, _, true) => Some(16),
+        (_, true, _, true) => Some(17),
+        (true, ..) => Some(10),
+        (_, true, ..) => Some(11),
+        (_, _, true, _) => Some(12),
+        (.., true) => Some(15),
+        _ => None,
+    }
+}
+
 #[cfg(windows)]
 pub use win::attach;
 
 /// The Win32 calls, declared by hand: the few functions needed don't justify a new crate.
 #[cfg(windows)]
 mod win {
-    use super::{fit_axes, grow, snap, snap_edges, Edges, Rect, GAP};
+    use super::{border_hit, fit_axes, grow, snap, snap_edges, Edges, Rect, GAP, GRIP};
     use std::sync::Mutex;
 
     type Hwnd = isize;
@@ -171,8 +198,16 @@ mod win {
         fn GetMonitorInfoW(monitor: isize, info: *mut MonitorInfo) -> i32;
         fn GetDpiForWindow(hwnd: Hwnd) -> u32;
         fn GetParent(hwnd: Hwnd) -> Hwnd;
-        fn GetWindow(hwnd: Hwnd, cmd: u32) -> Hwnd;
+        fn FindWindowExW(parent: Hwnd, after: Hwnd, class: *const u16, title: *const u16) -> Hwnd;
         fn PostMessageW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> i32;
+        fn SetWindowRgn(hwnd: Hwnd, region: isize, redraw: i32) -> i32;
+    }
+
+    #[link(name = "gdi32")]
+    unsafe extern "system" {
+        fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> isize;
+        fn CombineRgn(to: isize, a: isize, b: isize, mode: i32) -> i32;
+        fn DeleteObject(object: isize) -> i32;
     }
 
     /// Called with (fit width, fit height) when a border is double-clicked.
@@ -184,15 +219,17 @@ mod win {
 
     const WM_NCDESTROY: u32 = 0x0082;
 
-    const WM_CREATE: usize = 0x0001;
+    const WM_SIZE: u32 = 0x0005;
 
-    const WM_PARENTNOTIFY: u32 = 0x0210;
+    const WM_NCHITTEST: u32 = 0x0084;
+
+    const WM_NCLBUTTONDOWN: u32 = 0x00A1;
 
     const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
 
-    const GW_HWNDNEXT: u32 = 2;
+    const HTTRANSPARENT: isize = -1;
 
-    const GW_CHILD: u32 = 5;
+    const RGN_DIFF: i32 = 4;
 
     const MONITOR_DEFAULTTONEAREST: u32 = 2;
 
@@ -208,8 +245,61 @@ mod win {
         }
     }
 
-    /// A frameless window's borders are a child window Tauri lays over the page. It ignores
-    /// double-clicks, so pass them on to the note window.
+    /// The shadow margin around a note, in physical px.
+    fn margin(hwnd: Hwnd) -> i32 {
+        // SAFETY: a plain Win32 call; returns 0 for a dead window.
+        let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+
+        (crate::windows::SHADOW * dpi as f64 / 96.0).round() as i32
+    }
+
+    /// Where the resize border starts and ends, in physical px from the window's edges.
+    fn strip(hwnd: Hwnd) -> (i32, i32) {
+        // SAFETY: a plain Win32 call; returns 0 for a dead window.
+        let grip = GRIP * unsafe { GetDpiForWindow(hwnd) }.max(96) as i32 / 96;
+
+        (margin(hwnd) - grip, margin(hwnd) + grip)
+    }
+
+    /// Tauri puts the borders at the window's edges, out in the shadow: cut them to the note's own border.
+    /// Runs after each resize, since Tauri cuts them again then (and makes the border window anew each
+    /// time the note becomes resizable, after a roll-up).
+    fn place_borders(hwnd: Hwnd) {
+        let class: Vec<u16> = "TAURI_DRAG_RESIZE_BORDERS\0".encode_utf16().collect();
+
+        // SAFETY: plain Win32 calls with valid pointers; SetWindowRgn takes over the region if it succeeds.
+        unsafe {
+            let borders = FindWindowExW(hwnd, 0, class.as_ptr(), std::ptr::null());
+
+            let mut r = WinRect::default();
+
+            if borders == 0 || GetWindowRect(hwnd, &mut r) == 0 {
+                return;
+            }
+
+            SetWindowSubclass(borders, border_proc, 1, 0);
+
+            let Rect { width, height, .. } = rect(r);
+
+            let (outer, inner) = strip(hwnd);
+
+            let region = CreateRectRgn(outer, outer, width - outer, height - outer);
+
+            let hole = CreateRectRgn(inner, inner, width - inner, height - inner);
+
+            CombineRgn(region, region, hole, RGN_DIFF);
+
+            DeleteObject(hole);
+
+            if SetWindowRgn(borders, region, 1) == 0 {
+                DeleteObject(region);
+            }
+        }
+    }
+
+    /// A frameless window's borders are a child window Tauri lays over the page. It looks for them at
+    /// the window's edges and ignores double-clicks, so this finds the border itself and passes the
+    /// clicks on to the note window.
     unsafe extern "system" fn border_proc(
         hwnd: Hwnd,
         msg: u32,
@@ -218,9 +308,26 @@ mod win {
         _id: usize,
         _data: usize,
     ) -> isize {
-        if msg == WM_NCLBUTTONDBLCLK && fit_axes(wparam).is_some() {
+        if msg == WM_NCHITTEST {
+            let mut r = WinRect::default();
+
+            // SAFETY: a plain Win32 call with a valid pointer to a local.
+            unsafe { GetWindowRect(hwnd, &mut r) };
+
+            // lparam holds the mouse position (screen px) as two signed 16-bit numbers.
+            let (x, y) = (lparam as i16 as i32, (lparam >> 16) as i16 as i32);
+
+            let Rect { width, height, .. } = rect(r);
+
+            let (outer, inner) = strip(hwnd);
+
+            return border_hit(x - r.left, y - r.top, width, height, outer, inner)
+                .map_or(HTTRANSPARENT, |hit| hit as isize);
+        }
+
+        if (msg == WM_NCLBUTTONDOWN || msg == WM_NCLBUTTONDBLCLK) && fit_axes(wparam).is_some() {
             // SAFETY: plain Win32 calls on a live window.
-            unsafe { PostMessageW(GetParent(hwnd), msg, wparam, 0) };
+            unsafe { PostMessageW(GetParent(hwnd), msg, wparam, lparam) };
 
             return 0;
         }
@@ -246,10 +353,13 @@ mod win {
             drop(unsafe { Box::from_raw(data as *mut OnFit) });
         }
 
-        // Tauri makes the border window anew each time the note becomes resizable (after a roll-up).
-        if msg == WM_PARENTNOTIFY && wparam & 0xFFFF == WM_CREATE {
-            // SAFETY: for this notification, lparam is the new child window.
-            unsafe { SetWindowSubclass(lparam, border_proc, 1, 0) };
+        if msg == WM_SIZE {
+            // SAFETY: lets Tauri resize its border window first.
+            let result = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+
+            place_borders(hwnd);
+
+            return result;
         }
 
         if msg == WM_NCLBUTTONDBLCLK
@@ -278,7 +388,7 @@ mod win {
             if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
                 let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
 
-                let margin = (crate::windows::SHADOW * dpi as f64 / 96.0).round() as i32;
+                let margin = margin(hwnd);
 
                 let others: Vec<Rect> = NOTES
                     .lock()
@@ -347,16 +457,7 @@ mod win {
             notes.push(hwnd);
         }
 
-        // SAFETY: plain Win32 calls; subclassing a child of another thread just fails.
-        unsafe {
-            let mut child = GetWindow(hwnd, GW_CHILD);
-
-            while child != 0 {
-                SetWindowSubclass(child, border_proc, 1, 0);
-
-                child = GetWindow(child, GW_HWNDNEXT);
-            }
-        }
+        place_borders(hwnd);
     }
 }
 
@@ -426,6 +527,24 @@ mod tests {
         assert_eq!(
             [10, 12, 17, 2].map(fit_axes),
             [Some((true, false)), Some((false, true)), Some((true, true)), None]
+        );
+    }
+
+    #[test]
+    fn the_resize_border_is_on_the_notes_own_border() {
+        // A 200×150 window whose note starts 8 px in: the strip is 5 to 11 px from the edges.
+        let hit = |x, y| border_hit(x, y, 200, 150, 5, 11);
+
+        // Out in the shadow, and in the note's text.
+        assert_eq!((hit(4, 75), hit(100, 145), hit(100, 75)), (None, None, None));
+
+        assert_eq!((hit(5, 75), hit(10, 75), hit(11, 75)), (Some(10), Some(10), None));
+
+        assert_eq!((hit(191, 75), hit(100, 8), hit(100, 141)), (Some(11), Some(12), Some(15)));
+
+        assert_eq!(
+            (hit(8, 8), hit(191, 8), hit(8, 141), hit(191, 141)),
+            (Some(13), Some(14), Some(16), Some(17))
         );
     }
 

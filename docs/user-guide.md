@@ -28,7 +28,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   - **Starts with:** a title or line that starts with the text.
   - **Exact line:** a title or line that is exactly the text.
   - **Closest first:** similar letters, the closest notes at the top.
-- **Move** a note by dragging its title bar, **resize** from its edges. While you drag, it sticks to a
+- **Move** a note by dragging its title bar, **resize** by dragging its border. While you drag, it sticks to a
   screen edge or lines up beside, above or below another note once it comes within a few pixels
   (keep dragging to pull it free). Resizing works the same way: the edge you drag snaps to the
   screen edge or lines up with another note's edge. **Double-click** the title bar to roll it up to
@@ -108,7 +108,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Editing keys like VS Code** (inside a note): `Alt+↑`/`Alt+↓` move the line, `Shift+Alt+↑`/`Shift+Alt+↓`
   duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
   a new line below / above, `Ctrl+]` / `Ctrl+[` indent / outdent. `Ctrl+D` selects the word at the
-  cursor, and each press adds the next place it appears to the selection. In a list, a "line" is the whole list item. Line keys do nothing
+  cursor, and each press adds the next place it appears to the selection (in a table it copies the
+  cell above instead, see **Tables** below). In a list, a "line" is the whole list item. Line keys do nothing
   inside a table.
 - **Multiple cursors:** after `Ctrl+D`, or after **Alt+click** (or **Ctrl+click**) in several places,
   typing, `Backspace`, `Delete` and paste happen at every cursor at once (one `Ctrl+Z` undoes it).
@@ -157,9 +158,13 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   normal text. Exporting as Markdown keeps the language.
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
-  at the end. Drag a column's edge (with a mouse) to resize it; the width is saved and syncs
+  at the end. On Windows, right-click a table → **Table ▸** to insert or delete rows and columns,
+  add a total row, or delete the table. **Ctrl+D** copies the cell above into the current one and
+  **Ctrl+R** the cell before it (in a right-to-left table, the one on its right), replacing what's
+  there; with several cells selected they copy the selection's first row or column to the rest.
+  Drag a column's edge (with a mouse) to resize it; the width is saved and syncs
   with the note. To add up a column, put the cursor in an empty cell under the numbers and press
-  **Σ** in the formatting bar (on Windows also right-click → **Sum the numbers above**). After
+  **Σ** in the formatting bar (on Windows also right-click → **Table ▸** → **Sum the numbers above**). After
   editing a number, press **Σ** in the total again. The heading row and cells that aren't just a
   number are left out.
 - **Fonts:** besides the Windows fonts, the font list has **JetBrains Mono** and **MesloLGM Nerd
