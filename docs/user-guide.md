@@ -109,8 +109,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   duplicate it, `Ctrl+Shift+K` deletes it, `Ctrl+L` selects it, `Ctrl+Enter` / `Ctrl+Shift+Enter` start
   a new line below / above, `Ctrl+]` / `Ctrl+[` indent / outdent. `Ctrl+D` selects the word at the
   cursor, and each press adds the next place it appears to the selection (in a table it copies the
-  cell above instead, see **Tables** below). In a list, a "line" is the whole list item. Line keys do nothing
-  inside a table.
+  cell above instead, see **Tables** below). In a list, a "line" is the whole list item. In a table,
+  `Shift+Alt+↑`/`Shift+Alt+↓` and `Ctrl+Shift+K` work on the row instead, see **Tables** below.
 - **Multiple cursors:** after `Ctrl+D`, or after **Alt+click** (or **Ctrl+click**) in several places,
   typing, `Backspace`, `Delete` and paste happen at every cursor at once (one `Ctrl+Z` undoes it).
   `Esc`, a plain click or an arrow key goes back to one cursor; `Enter` and `Tab` do too, then act
@@ -159,7 +159,11 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Tables:** type a border line such as `+------+-------+` and press Enter: it becomes a table
   with one column per `+---+` piece (here two). **Tab** moves to the next cell and adds a row
   at the end. On Windows, right-click a table → **Table ▸** to insert or delete rows and columns,
-  add a total row, or delete the table. **Ctrl+D** copies the cell above into the current one and
+  add a total row, or delete the table. The menu shows each command's key: **Shift+Alt+↑/↓** insert
+  a row above / below, **Shift+Alt+←/→** a column on the left / right, **Ctrl+Shift+T** adds a total
+  row, **Alt+=** sums the numbers above, **Ctrl+Shift+K** deletes the row, **Shift+Alt+K** the column
+  and **Ctrl+Shift+Delete** the table (in a list inside a cell, the row keys act on the list item).
+  **Ctrl+D** copies the cell above into the current one and
   **Ctrl+R** the cell before it (in a right-to-left table, the one on its right), replacing what's
   there; with several cells selected they copy the selection's first row or column to the rest.
   Drag a column's edge (with a mouse) to resize it; the width is saved and syncs

@@ -140,12 +140,27 @@ On Windows, right-click a table and open **Table ▸** to:
 - **Add total row**: a new last row with the sum of every column that has numbers;
 - delete the row, the column or the whole table.
 
+Each command has a key, shown next to it in the menu. They work while the cursor is in a table:
+
+| Keys | What it does |
+|---|---|
+| `Shift+Alt+↑` / `Shift+Alt+↓` | Insert a row above / below |
+| `Shift+Alt+←` / `Shift+Alt+→` | Insert a column on the left / right |
+| `Ctrl+Shift+T` | Add a total row |
+| `Alt+=` | Sum the numbers above |
+| `Ctrl+D` / `Ctrl+R` | Copy the cell above / the cell before |
+| `Ctrl+Shift+K` | Delete the row |
+| `Shift+Alt+K` | Delete the column |
+| `Ctrl+Shift+Delete` | Delete the table |
+
+In a list inside a cell, `Shift+Alt+↑`/`↓` and `Ctrl+Shift+K` act on the list item instead of the row.
+
 As in Excel, `Ctrl+D` copies the cell above into the current one and `Ctrl+R` copies the cell before
 it (in a right-to-left table, the one on its right). They replace what's in the cell. Drag over
 several cells first to copy the first row (or column) of the selection to the rest.
 
 To add up a column, put the cursor in an empty cell under the numbers and press **Σ** in the
-formatting bar (on Windows also right-click → **Table ▸** → **Sum the numbers above**). As in Word, the total
+formatting bar or `Alt+=` (on Windows also right-click → **Table ▸** → **Sum the numbers above**). As in Word, the total
 doesn't change by itself: after editing a number, click in the total and press **Σ** again.
 The heading row and cells that aren't just a number (such as `5 kg`) are left out.
 Thousands separators, currency signs such as `$` and Arabic digits are fine.

@@ -17,6 +17,7 @@ import { NestedChecks } from "./nestedChecks";
 import { NoteLink, noteIdOf, type NoteLinkHandlers } from "./noteLink";
 import { MultiCursor } from "./multiCursor";
 import { IgnoredWords } from "./spelling";
+import { TableKeys } from "./tableKeys";
 import { VscodeKeys } from "./vscodeKeys";
 import { WrapSelection } from "./wrapSelection";
 import type { Key } from "../i18n";
@@ -52,6 +53,7 @@ export function noteExtensions(
     CopyCode.configure(text && { text }),
     TabIndent,
     VscodeKeys,
+    TableKeys,
     MultiCursor,
     WrapSelection.configure(wrapPairs && { pairs: wrapPairs }),
     FindHighlight,
