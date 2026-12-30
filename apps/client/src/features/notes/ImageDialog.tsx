@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import {
   compressImage,
   IMAGE_QUALITIES,
   IMAGE_SIZES,
   imageBytes,
+  insertImage,
   MAX_IMAGE_BYTES,
   useImageFile,
 } from "../../editor/image";
@@ -27,25 +27,12 @@ export function ImageDialog({ editor }: { editor: Editor }) {
     return null;
   }
 
-  const insert = (src: string) => {
-    const { selection } = editor.state;
-
-    // A selected picture (a click just below one selects it) stays: the new one goes after it.
-    const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to };
-
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(at, { type: "image", attrs: { src, alt: file.name } })
-      .run();
-  };
-
   return (
     <ImageForm
       key={`${file.name}${file.lastModified}${file.size}`}
       file={file}
       used={imageBytes(editor.state.doc)}
-      onInsert={insert}
+      onInsert={(src) => insertImage(editor, src, file.name)}
       onClose={() => useImageFile.setState({ file: null })}
     />
   );

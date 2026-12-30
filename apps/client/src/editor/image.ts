@@ -1,6 +1,6 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
-import { mergeAttributes, Node } from "@tiptap/react";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import { mergeAttributes, Node, type Editor } from "@tiptap/react";
 import { create } from "zustand";
 
 /**
@@ -87,6 +87,35 @@ export async function compressImage(file: Blob, max: number, quality: number) {
   }
 
   return { src, ...size };
+}
+
+/** Puts a picture at the cursor, in place of any selected text. */
+export function insertImage(editor: Editor, src: string, alt: string) {
+  const { selection } = editor.state;
+
+  // A selected picture (a click just below one selects it) stays: the new one goes after it.
+  const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to };
+
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(at, { type: "image", attrs: { src, alt } })
+    .command(({ tr }) => {
+      // The insert selects the picture, and typing or pasting would then replace it: go to the line below.
+      if (tr.selection instanceof NodeSelection) {
+        const end = tr.selection.to;
+
+        if (!tr.doc.resolve(end).nodeAfter?.isTextblock) {
+          tr.insert(end, editor.schema.nodes.paragraph.create());
+        }
+
+        tr.setSelection(TextSelection.create(tr.doc, end + 1));
+      }
+
+      return true;
+    })
+    .scrollIntoView()
+    .run();
 }
 
 const imageIn = (data: DataTransfer | null) => Array.from(data?.files ?? []).find((f) => f.type.startsWith("image/"));

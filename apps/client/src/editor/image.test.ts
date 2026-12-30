@@ -1,7 +1,7 @@
-import { getSchema, getText, getTextSerializersFromSchema } from "@tiptap/react";
+import { Editor, getSchema, getText, getTextSerializersFromSchema } from "@tiptap/react";
 import { describe, expect, it } from "vitest";
 import { noteExtensions } from "./extensions";
-import { fitSize, imageBytes } from "./image";
+import { fitSize, imageBytes, insertImage } from "./image";
 
 const schema = getSchema(noteExtensions(() => ""));
 
@@ -53,5 +53,47 @@ describe("images in a note", () => {
     const tags = schema.nodes.image.spec.parseDOM?.map((rule) => rule.tag);
 
     expect(tags).toEqual(['img[src^="data:image/"]']);
+  });
+});
+
+describe("insertImage", () => {
+  const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+
+  /** Inserts a picture with the cursor at `at`, then types; gives the note's blocks as text. */
+  function insertThenType(content: object[], at: number) {
+    const editor = new Editor({
+      element: null,
+      extensions: noteExtensions(() => ""),
+      content: { type: "doc", content },
+    });
+
+    editor.commands.setTextSelection(at);
+
+    insertImage(editor, src, "new");
+
+    editor.view.dispatch(editor.state.tr.replaceSelectionWith(editor.schema.text("typed")));
+
+    return editor.state.doc.children.map((node) => (node.type.name === "image" ? "[picture]" : node.textContent));
+  }
+
+  it("leaves the cursor after the picture, so what is typed or pasted next doesn't replace it", () => {
+    // At the end, in the middle of a line, and in an empty note.
+    expect(insertThenType([paragraph("one")], 4)).toEqual(["one", "[picture]", "typed"]);
+
+    expect(insertThenType([paragraph("onetwo")], 4)).toEqual(["one", "[picture]", "typedtwo"]);
+
+    expect(insertThenType([{ type: "paragraph" }], 1)).toEqual(["[picture]", "typed"]);
+  });
+
+  it("makes a line to write on between two pictures", () => {
+    const picture = image({ src, alt: "old" });
+
+    expect(insertThenType([paragraph("one"), picture, paragraph("end")], 4)).toEqual([
+      "one",
+      "[picture]",
+      "typed",
+      "[picture]",
+      "end",
+    ]);
   });
 });
