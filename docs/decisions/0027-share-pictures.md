@@ -54,9 +54,13 @@ The rest is proposed.
   instead of the editor, so the phone app can show it with no note open. Inserting in an open note works
   as before.
 - **`MobileApp.tsx`**: reads the picture as soon as the link arrives, since Android's permission to read
-  it is temporary. Insert calls `createNote` with a body of the picture plus the text. The open window
-  also counts in `useBackButton`'s depth; otherwise the back button would leave the app when no note is
-  open.
+  it is temporary. Insert calls `createNote` with a body of the picture plus the text. If a
+  newer share arrives while a picture is still being read, the older one is dropped. If saving the note
+  fails, the window opens again with the picture.
+- **Back button**: `useBackButton` now listens to Android's back button through Tauri
+  (`onBackButtonPress`) while anything is open. It used to go through the browser history, but Android
+  skips history entries added without a touch, so back left the app from anything a share had opened,
+  shared text included.
 - A small function, `fromImage`, next to `fromText` in `notes.ts`, builds that body.
 
 There is no new dependency, database change or change to what syncs.
@@ -90,3 +94,8 @@ those files would need cleaning up. The address is enough, because the picture i
   note with unsaved typing; Cancel and the back button; a photo with a caption; sharing text still works.
 - On Windows: insert, paste and drop a picture still work.
 - Docs: `docs/user-guide.md`, `docs/guide/android.md`, and the Android share line in `CLAUDE.md` §4.2.
+
+Tested so far on an Android emulator (API 37, debug build): a share from Google Photos; a JPG, a PNG and
+an unreadable file; Waraqa closed, open, and open on a note with unsaved typing; a caption; a second
+share; a failed save; the back button; shared text. **Not yet tested:** a real phone, HEIC, WhatsApp, a
+browser, and inserting a picture on Windows.

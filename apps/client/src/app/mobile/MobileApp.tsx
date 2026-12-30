@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { onBackButtonPress } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { message } from "@tauri-apps/plugin-dialog";
 import { EditorContent } from "@tiptap/react";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { z } from "zod";
 import { Toolbar } from "../../editor/Toolbar";
+import { useImageFile } from "../../editor/image";
 import { useNoteEditor } from "../../editor/useNoteEditor";
 import { createGroup, type Group } from "../../features/groups/groups";
 import { colorHex, paperStyle, readableTextColor } from "../../features/notes/colors";
@@ -69,76 +72,35 @@ const cardActions = (open: (id: string) => void): CardActions => ({
 const iconButton = "flex size-12 shrink-0 items-center justify-center rounded-full active:bg-black/10";
 
 /**
- * Android's back button walks back through the browser history. While anything is open (a note, the
- * drawer, trash or settings) one extra history entry is kept, so back closes the top thing instead of
- * leaving the app.
+ * While anything is open (a note, the drawer, trash or settings), Android's back button closes the top
+ * thing instead of leaving the app. Not through the browser history: Android skips entries added without
+ * a touch, so back would leave the app from a note or window that a share opened.
  */
-function useBackButton(depth: number, closeTop: () => void) {
-  const guarded = useRef(false);
-
-  const skipNext = useRef(false);
-
-  const latest = useRef({ depth, closeTop });
+function useBackButton(open: boolean, closeTop: () => void) {
+  const latest = useRef(closeTop);
 
   useEffect(() => {
-    latest.current = { depth, closeTop };
-
-    if (depth > 0 && !guarded.current) {
-      history.pushState(null, "");
-
-      guarded.current = true;
-    }
-
-    // Everything was closed on screen: drop the guard so the next back press leaves the app.
-    if (depth === 0 && guarded.current) {
-      skipNext.current = true;
-
-      guarded.current = false;
-
-      history.back();
-    }
-  }, [depth, closeTop]);
+    latest.current = closeTop;
+  }, [closeTop]);
 
   useEffect(() => {
-    const onPop = () => {
-      if (skipNext.current) {
-        skipNext.current = false;
+    if (!open) {
+      return;
+    }
 
-        return;
-      }
-
+    const listener = onBackButtonPress(() => {
       // A dialog (Fill in and copy, Rename) closes on its own first, leaving the note open.
       const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
 
       if (dialog) {
         dialog.close();
-
-        history.pushState(null, "");
-
-        return;
+      } else {
+        latest.current();
       }
+    });
 
-      guarded.current = false;
-
-      const { depth: open, closeTop: close } = latest.current;
-
-      if (open === 0) {
-        return;
-      }
-
-      close();
-
-      if (open > 1) {
-        history.pushState(null, "");
-
-        guarded.current = true;
-      }
-    };
-
-    window.addEventListener("popstate", onPop);
-
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+    return () => void listener.then((l) => l.unregister());
+  }, [open]);
 }
 
 /** How far (px) the list must be pulled down past its top to start a sync. */
@@ -241,13 +203,14 @@ export default function MobileApp() {
   /** A picture shared from another app, waiting for its size and quality; its note is made on Insert. */
   const [shared, setShared] = useState<{ file: File; text: string } | null>(null);
 
-  const inserting = useRef(false);
-
   // Links from outside: Share → Waraqa (text or a picture for a new note), the home-screen widget (open a note,
   // or + for a new one in the group open here), the app icon's commands (new note, find, reminders)
   // and tapped notifications (open their note). Taken on start too: a link that launched the app
   // arrived before this page was listening.
   useEffect(() => {
+    /** Counts the requests, so a picture that was slow to read doesn't replace what came after it. */
+    let latest = 0;
+
     const take = async () => {
       // A link that started the app comes before the settings (default color, open group) load.
       await new Promise<void>((resolve) => {
@@ -269,25 +232,36 @@ export default function MobileApp() {
       const { prefs, device } = useSettings.getState();
 
       for (const request of Incoming.array().parse(await invoke("take_incoming"))) {
-        // Whatever is open here gives way to what the link asks for.
-        closePalette();
+        const mine = ++latest;
 
-        setDrawer(false);
-
-        setShared(null);
+        // Whatever is open here gives way to what the link asks for. A picture window left open in a
+        // note would come back over the next note.
+        useImageFile.setState({ file: null });
 
         if (request.kind === "image") {
-          setEditing(null);
-
           // An unreadable picture becomes an empty file, so the window says it can't be opened.
           const bytes = await invoke("read_shared_image", { uri: request.uri })
             .then((reply) => z.instanceof(ArrayBuffer).parse(reply))
             .catch(() => new ArrayBuffer(0));
 
-          setShared({ file: new File([bytes], ""), text: request.text });
+          if (mine === latest) {
+            closePalette();
+
+            setDrawer(false);
+
+            setEditing(null);
+
+            setShared({ file: new File([bytes], ""), text: request.text });
+          }
 
           continue;
         }
+
+        closePalette();
+
+        setDrawer(false);
+
+        setShared(null);
 
         if (request.kind === "find" || request.kind === "reminders") {
           setEditing(null);
@@ -411,15 +385,9 @@ export default function MobileApp() {
       return next;
     });
 
-  const depth =
-    Number(finding) +
-    Number(editing !== null) +
-    Number(drawer) +
-    Number(!atHome) +
-    Number(selecting) +
-    Number(shared !== null);
+  const open = finding || editing !== null || drawer || !atHome || selecting || shared !== null;
 
-  useBackButton(depth, () => {
+  useBackButton(open, () => {
     if (finding) {
       closePalette();
     } else if (selecting) {
@@ -494,10 +462,8 @@ export default function MobileApp() {
     setEditing(id);
   }
 
-  async function insertShared(src: string, text: string) {
+  async function insertShared(src: string, { file, text }: { file: File; text: string }) {
     const { prefs } = useSettings.getState();
-
-    inserting.current = true;
 
     try {
       const id = await createNote({
@@ -509,10 +475,11 @@ export default function MobileApp() {
       });
 
       setEditing(id);
-    } finally {
-      inserting.current = false;
+    } catch (e) {
+      // The picture is nowhere else in the app: open the window again, to try once more.
+      setShared({ file: new File([file], ""), text });
 
-      setShared(null);
+      void message(String(e), { kind: "error" });
     }
   }
 
@@ -666,10 +633,8 @@ export default function MobileApp() {
           key={shared.file.lastModified}
           file={shared.file}
           used={0}
-          onInsert={(src) => void insertShared(src, shared.text)}
-          // On Insert it goes once its note opens: with nothing open in between, the back button's
-          // history entry (useBackButton) would be dropped and added again at the same time.
-          onClose={() => !inserting.current && setShared(null)}
+          onInsert={(src) => void insertShared(src, shared)}
+          onClose={() => setShared(null)}
         />
       )}
 
