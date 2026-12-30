@@ -276,8 +276,9 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Sync:** Settings → Google Drive sync → **Sign in with Google**. Your browser opens; sign in
   and come back. Notes then sync shortly after each edit, when you click into the manager or a
   note after being away (tray → **Sync now** to do it at once), and every 10 seconds otherwise.
-  Change that under **Check for changes every** (5 seconds to 5 minutes). A quiet check is one
-  tiny request, so even 5 seconds costs little data or battery. A note created on another
+  Change that under **Check for changes every** (5 seconds to 5 minutes). For two minutes after an
+  edit, on this device or another, it checks every 3 seconds, unless you chose more than a minute.
+  A quiet check is one tiny request, so even 5 seconds costs little data or battery. A note created on another
   device opens on your desktop by itself, without taking the keyboard, if it belongs to the group
   you're showing (otherwise when you show its group, or when it's moved to the one shown). When
   another device adds or edits a note and you aren't using Waraqa, a notification says which

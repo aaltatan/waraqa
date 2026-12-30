@@ -80,6 +80,10 @@ addresses files by id: which batches are new, which snapshot is newest, whether 
 changed. A quiet round is therefore **one request**. The listing is kept up to date with the
 round's own writes.
 
+All requests share one connection that stays open (`drive.rs`), because opening one takes several
+round trips, which on slow mobile internet cost more than the request itself. After a network error
+the next request opens a new one ([ADR 0025](decisions/0025-lean-sync-rounds.md)).
+
 The Google Drive transport makes that request small: only its first round lists the folder in
 full (after asking Drive for a changes-feed page token). It keeps the listing in memory, and each
 later round asks Drive's changes feed (`changes?pageToken=…`) only what was added, changed or
@@ -88,7 +92,7 @@ counts, and clean-up deletes the other in a later round.
 
 ## 5. Push (send my changes)
 
-1. Debounced 1.5 s after the last local change (and on "Sync now"). Local edits reach the
+1. Debounced 0.5 s after the last local change (and on "Sync now"). Local edits reach the
    outbox by comparing the tables with `sync_entities`. That full scan runs only when a change
    event arrived since the last one (or "Sync now", quitting, a failed round), plus every 10th
    round as a safety net, so an idle poll doesn't read every note
@@ -102,6 +106,15 @@ counts, and clean-up deletes the other in a later round.
    taken; for one that isn't, the transport still looks the name up on Drive first, since an
    earlier upload whose reply was lost may have landed after the listing (Drive allows duplicate
    names; the lookup is safe because only this device writes these names).
+
+   The usual edit skips all that and takes **one request**. Once a round has gone through in this
+   run of the app, the next one uploads before it lists. And if the upload before went through, the
+   next name is certainly free, so it isn't looked up. For this the transport reserves file ids from
+   Drive (100 at a time, at the end of a round) and creates each batch under one. Drive never
+   makes a second file with an id (it answers 409), so a dropped upload is sent once more at once.
+   If that fails too, the id stays with that name: the next round looks the name up and uses the same
+   id again, and a 409 then means the earlier upload landed after all, which counts as a taken
+   number. If Drive refuses the ids, uploads go on without them.
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
    changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
    gives up after 60 s without an answer (30 s for the token endpoint), so a stalled connection
@@ -118,15 +131,17 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
 ## 6. Pull (get other devices' changes)
 
-1. Every `syncEvery` seconds (device setting, default 10; Android schedules nothing while hidden) while the app is open or visible, on window focus (the manager, or a note window,
+1. Every `syncEvery` seconds (device setting, default 10; Android schedules nothing while hidden;
+   every 3 s for 2 minutes after an edit here or on another device, unless the setting is over a
+   minute) while the app is open or visible, on window focus (the manager, or a note window,
    which asks the manager with a `sync:focus` event; skipped if the last round was under 10 s
    ago), on Android resume, when the network comes back, on "Sync now" and after each push. A round also runs when Android
-   sends the app to the background, and before the desktop app quits (waiting at most 5 s). Back off exponentially to 5 min while offline or on HTTP 429
+   sends the app to the background, and before the desktop app quits (waiting at most 5 s). Back off exponentially (3 s, 6 s, 12 s, … to 5 min) while offline or on HTTP 429
    (always honor `Retry-After`).
 2. Find the other devices' `log/<other>/` names in the round's listing (§4). (No change feed is
    needed: batch numbers say what's new, see [ADR 0007](decisions/0007-onedrive-sync-implementation.md).)
-3. For each other device, download the batches after `read[other]` in
-   order, until one is missing. If the first one it needs is gone (cleaned up while this device
+3. For each other device, download the batches after `read[other]`, up to 6 at a time, until one is
+   missing. If the first one it needs is gone (cleaned up while this device
    was away), it first applies `snapshots/<other>.json` and carries on after that snapshot's `seq`.
    Batches are applied **per device in `seq` order**. A batch, snapshot or envelope that doesn't
    parse (damaged, or an entity type from a newer app version) is skipped and logged, never
@@ -145,8 +160,9 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
    windows if they're in the group shown; others wait until they're moved into it or their group is
    shown. More than 50 created at once (an import) open nothing. Both platforms notify about the notes in the event
    unless the user is looking at the app (`features/sync/notify.ts`).
-5. After a pull, rewrite own `devices/<device_id>.json` if `read` changed or `last_seen_at` is
-   older than an hour.
+5. Rewrite own `devices/<device_id>.json` if `last_seen_at` is older than an hour, on the first round
+   after the app starts, and after a rename. Not after every pull: the others use `read` only for
+   their daily clean-up, where an older value just keeps batches a little longer.
 
 ### First sync of a new device
 

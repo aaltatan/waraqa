@@ -1,6 +1,6 @@
 # 0025 — Lean sync rounds: small edits arrive fast on slow 3G
 
-Status: **proposed** · 2026-12-30
+Status: **accepted** · 2026-12-30
 
 ## Context
 
