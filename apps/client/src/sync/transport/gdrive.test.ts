@@ -25,8 +25,8 @@ function fakeDrive() {
     tokenFails: 0,
     /** The next creates land, but their reply is lost. */
     loseReplies: 0,
-    /** Drive turns down creates that bring their own id. */
-    refuseIds: false,
+    /** The status Drive turns down creates with that bring their own id; 0 to take them. */
+    refuseIds: 0,
     /** Requests from this many on fail like a lost network does; null for never. */
     failAfter: null as number | null,
     /** An upload that lands right after the next name lookup. */
@@ -163,7 +163,7 @@ function fakeDrive() {
       const meta = JSON.parse(parts[1].split("\r\n\r\n")[1].trim()) as { id?: string; name: string };
 
       if (meta.id && state.refuseIds) {
-        return json({ error: { message: "Invalid id" } }, 400);
+        return json({ error: { message: "Invalid id" } }, state.refuseIds);
       }
 
       if (meta.id && files.has(meta.id)) {
@@ -215,6 +215,11 @@ function fakeDrive() {
       const file = files.get(id);
 
       return file ? new Response(file.body) : json({}, 404);
+    }
+
+    // One file's metadata, by id.
+    if (method === "GET" && url.pathname !== "/drive/v3/files") {
+      return files.has(id) ? json({ id }) : json({}, 404);
     }
 
     // List: only "trashed = false" and "name = '…' and trashed = false" are used. Pages of
@@ -580,7 +585,8 @@ describe("creating a batch", () => {
 
     expect(value).toMatchObject({ id: drive.state.sentIds.at(-1), path: path(2) });
 
-    expect(drive.state.calls).toEqual([POST, POST]);
+    // The last request checks that the file is really there.
+    expect(drive.state.calls).toEqual([POST, POST, `${LOOKUP}/${drive.state.sentIds.at(-1) ?? ""}`]);
 
     expect(bodies(drive, path(2))).toEqual(["2"]);
   });
@@ -654,16 +660,34 @@ describe("creating a batch", () => {
     expect(drive.state.calls).toEqual([LOOKUP, POST, LOOKUP, POST]);
   });
 
-  it("drops ids Google refuses, so the batch still goes up", async () => {
+  it.each([400, 403, 404, 409])("stops using reserved ids for good once Drive refuses one with %i", async (status) => {
     const { drive, transport } = await running();
 
-    drive.state.refuseIds = true;
+    drive.state.refuseIds = status;
 
     expect((await settled(transport.create(path(2), "2"))).error).toBeInstanceOf(Error);
 
-    expect((await settled(transport.create(path(2), "2"))).value).toMatchObject({ path: path(2) });
+    // Rounds after it: each gets ready for the next upload at its end.
+    for (const seq of [2, 3, 4]) {
+      await transport.prepare?.();
+
+      expect((await settled(transport.create(path(seq), String(seq)))).value).toMatchObject({ path: path(seq) });
+
+      expect(bodies(drive, path(seq))).toEqual([String(seq)]);
+    }
 
     expect(drive.state.sentIds.at(-1)).toBeUndefined();
+  });
+
+  it("never reuses the number of a batch that went through, even if the engine couldn't save that", async () => {
+    const { drive, transport } = await running();
+
+    await transport.create(path(2), "2");
+
+    // Another device may have read batch 2 already, so it would never see this one.
+    expect(await transport.create(path(2), "3")).toBe("exists");
+
+    expect(bodies(drive, path(2))).toEqual(["2"]);
   });
 
   it("reserves ids only when they run low", async () => {

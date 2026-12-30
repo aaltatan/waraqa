@@ -260,7 +260,7 @@ export function createEngine({
   }
 
   /**
-   * The app folder by path: listed once at the start of a round (one request), then kept up to date
+   * The app folder by path: listed once per round (one request), then kept up to date
    * with this device's own writes, so files are read and written by id without looking names up.
    */
   let folder = new Map<string, CloudFile>();

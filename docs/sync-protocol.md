@@ -74,7 +74,8 @@ What stays visible to Google is listed in ADR 0012.
 
 ## 4. One listing per round
 
-Each round starts by listing the whole app folder once (Drive can't list by name prefix): every
+Each round lists the whole app folder once (Drive can't list by name prefix), at its start or right
+after an early upload (§5): every
 file's id, name and modified time. Everything else in the round works from that listing and
 addresses files by id: which batches are new, which snapshot is newest, whether a status file
 changed. A quiet round is therefore **one request**. The listing is kept up to date with the
@@ -114,7 +115,7 @@ counts, and clean-up deletes the other in a later round.
    makes a second file with an id (it answers 409), so a dropped upload is sent once more at once.
    If that fails too, the id stays with that name: the next round looks the name up and uses the same
    id again, and a 409 then means the earlier upload landed after all, which counts as a taken
-   number. If Drive refuses the ids, uploads go on without them.
+   number. If Drive refuses an id, uploads go on without them until the app restarts.
 4. On success: advance `next_seq`, then delete those outbox entries (only if they haven't
    changed meanwhile). On failure: keep them, show the error, retry with backoff. Every request
    gives up after 60 s without an answer (30 s for the token endpoint), so a stalled connection

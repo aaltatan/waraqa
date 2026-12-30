@@ -244,8 +244,11 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
   /** File ids reserved from Drive for coming uploads. */
   let ids: string[] = [];
 
-  /** The last create of this run went through, so the next batch number is certainly free. */
-  let sure = false;
+  /** Drive turned a reserved id down: do without them until the app restarts. */
+  let refused = false;
+
+  /** The path of this run's last create if it went through (the next number is then free), else null. */
+  let created: string | null = null;
 
   /** Creates whose outcome isn't known: path → the id they were sent with. */
   const tied = new Map<string, string>();
@@ -262,14 +265,17 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
 
     const res = await multipart({ id, name: path, parents: ["appDataFolder"] }, body, true);
 
-    // Google doesn't take this id: go on without reserved ones, or every round would fail on it again.
-    if (res.status === 400 || res.status === 404) {
+    // A 409 means a file with this id exists: make sure, as this batch won't be sent again.
+    const landed = res.status === 409 && (await call(`${API}/${id}?fields=id`)).ok;
+
+    // Drive doesn't take this id: go on without reserved ones, or every round would fail on it again.
+    if (!landed && res.status >= 400 && res.status < 500) {
+      refused = true;
+
       ids = [];
 
       tied.delete(path);
     }
-
-    const landed = res.status === 409;
 
     const file = landed ? { id, path, modifiedAt: Date.now() } : await written(path, await ok(res, "upload"));
 
@@ -354,27 +360,29 @@ export function googleDriveTransport({ fetch, token, onSkew }: GoogleDriveOption
       // An id from a create that failed is used again: if that one landed after all, Drive says so.
       const id = bytes(body) > SIMPLE_MAX_BYTES ? undefined : (tied.get(path) ?? ids[0]);
 
+      const free = created !== null && created !== path && !tied.has(path);
+
       // Drive allows two files with one name, so check first, unless an upload just went through: only
       // this device writes its files, so the next name is free.
-      if ((!sure || !id || tied.has(path)) && (await byName(path)).length > 0) {
+      if ((!free || !id) && (await byName(path)).length > 0) {
         tied.delete(path);
 
         return "exists";
       }
 
-      sure = false;
+      created = null;
 
       ids = ids.filter((other) => other !== id);
 
       const file = await (id ? createAs(id, path, body) : upload(path, body));
 
-      sure = file !== "exists";
+      created = file === "exists" ? null : path;
 
       return file;
     },
 
     async prepare() {
-      if (ids.length >= RESERVE_BELOW) {
+      if (refused || ids.length >= RESERVE_BELOW) {
         return;
       }
 
