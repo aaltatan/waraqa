@@ -49,9 +49,9 @@ app version that stops syncing.
   only calls from the main window. Today's `http:default` permission gives the same limits, and an app
   command doesn't get them by itself.
 - **Dead connections:** a phone that changes network leaves a connection that looks open. HTTP/2
-  pings run while a request is waiting, so a dead one is noticed in about 30 s. A ping can get stuck
-  behind a big upload on a slow line, which must not end that upload: if the test below shows it does,
-  leave the pings out and rely on the 60 s limit. After any network
+  pings run while a request is waiting, so a dead one is noticed in about 30 s. On a slow line a ping would
+  wait behind a big upload and end it, so bodies over 100 kB get a connection of their own without
+  pings. After any network
   error the client is thrown away and the next request builds a new one, which also picks up a changed
   VPN or proxy.
 - **Time limits stay as they are** (60 s without an answer or new data, extra time for big uploads)
@@ -110,7 +110,7 @@ Automated tests:
 - First round, a round after a failure, and a locked device: no upload before the listing.
 - Batches that finish downloading out of order are applied in order; a gap stops the run.
 - The new retry delays, and the 3 s checks starting and ending.
-- Rust: a multi-megabyte upload at 200 kbit/s isn't ended by the pings.
+- Rust: a big upload goes over its own connection, and the shared one stays open.
 - Rust: refuses other hosts, reuses the connection, recovers after a dropped one, keeps a slow
   download going, gives up on a stalled one.
 

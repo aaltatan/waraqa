@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri_plugin_http::reqwest::{self, Client, Method, Url, redirect};
+use tauri_plugin_http::reqwest::{self, Client, ClientBuilder, Method, Url, redirect};
 use tokio::time::timeout;
 
 /// How long a request may go without an answer, and a download without new data.
@@ -18,6 +18,10 @@ const UPLOAD_BYTES_PER_MS: u64 = 25;
 /// While a request waits, ping this often and give a ping this long: a phone that changed network is
 /// left with a connection that looks open but is dead.
 const PING: Duration = Duration::from_secs(15);
+
+/// A bigger body goes over a connection of its own, without pings: on a slow line a ping would wait
+/// behind the queued upload until it counts as lost, and end the upload every time.
+const PINGED_MAX_BYTES: usize = 100_000;
 
 /// driveFetch.ts tells this from a lost network.
 const TIMEOUT: &str = "timeout";
@@ -53,6 +57,17 @@ fn send_limit(idle: Duration, bytes: usize) -> Duration {
     idle + Duration::from_millis(bytes as u64 / UPLOAD_BYTES_PER_MS)
 }
 
+/// No read_timeout: it would also run while a big upload is being sent.
+fn builder() -> ClientBuilder {
+    Client::builder().redirect(redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() < 10 && allowed(attempt.url()) {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    }))
+}
+
 impl Drive {
     fn client(&self) -> reqwest::Result<Client> {
         let mut slot = self.0.lock().unwrap();
@@ -61,18 +76,7 @@ impl Drive {
             return Ok(client.clone());
         }
 
-        // No read_timeout: it would also run while a big upload is being sent.
-        let client = Client::builder()
-            .http2_keep_alive_interval(PING)
-            .http2_keep_alive_timeout(PING)
-            .redirect(redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() < 10 && allowed(attempt.url()) {
-                    attempt.follow()
-                } else {
-                    attempt.stop()
-                }
-            }))
-            .build()?;
+        let client = builder().http2_keep_alive_interval(PING).http2_keep_alive_timeout(PING).build()?;
 
         *slot = Some(client.clone());
 
@@ -125,7 +129,9 @@ async fn exchange(client: Client, idle: Duration, request: Request) -> Result<Re
 }
 
 async fn send(drive: &Drive, idle: Duration, request: Request) -> Result<Reply, String> {
-    let client = drive.client().map_err(|e| e.to_string())?;
+    let big = request.body.as_ref().is_some_and(|b| b.len() > PINGED_MAX_BYTES);
+
+    let client = if big { builder().build() } else { drive.client() }.map_err(|e| e.to_string())?;
 
     let reply = exchange(client, idle, request).await;
 
@@ -189,9 +195,31 @@ mod tests {
         (url, accepted)
     }
 
-    /// Waits for a request; false when the client hung up.
+    /// Reads one request, its body too; false when the client hung up.
     fn request(stream: &mut TcpStream) -> bool {
-        stream.read(&mut [0u8; 4096]).is_ok_and(|n| n > 0)
+        let mut got = Vec::new();
+
+        let mut buffer = [0u8; 65536];
+
+        loop {
+            match stream.read(&mut buffer) {
+                Ok(n) if n > 0 => got.extend_from_slice(&buffer[..n]),
+                _ => return false,
+            }
+
+            let text = String::from_utf8_lossy(&got).to_lowercase();
+
+            if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                let length = head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length: ")?.trim().parse().ok())
+                    .unwrap_or(0);
+
+                if body.len() >= length {
+                    return true;
+                }
+            }
+        }
     }
 
     fn get(drive: &Drive, idle: Duration, url: &str) -> Result<Reply, String> {
@@ -243,6 +271,33 @@ mod tests {
         }
 
         assert_eq!(accepted.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn sends_a_big_upload_over_its_own_connection() {
+        let (url, accepted) = server(|_, mut stream| {
+            while request(&mut stream) {
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+            }
+        });
+
+        let drive = Drive::default();
+
+        let sent = |bytes: usize| {
+            let request =
+                Request { method: "PUT".into(), url: url.clone(), headers: vec![], body: Some("x".repeat(bytes)) };
+
+            tauri::async_runtime::block_on(send(&drive, MS(2000), request)).unwrap();
+
+            accepted.load(Ordering::SeqCst)
+        };
+
+        assert_eq!(sent(10), 1);
+
+        assert_eq!(sent(PINGED_MAX_BYTES + 1), 2);
+
+        // The shared one is still there for the next small request.
+        assert_eq!(sent(10), 2);
     }
 
     #[test]
