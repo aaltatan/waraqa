@@ -25,7 +25,9 @@ note windows to screen edges and to each other, printing, and Markdown export.
   after release 0.1.2: the first version snapped 300 ms after the drop and asked every window for
   its position over IPC, which took seconds with hundreds of notes open. Now `src-tauri/src/snap.rs`
   subclasses each note window and adjusts the rectangle in Windows' `WM_MOVING` message, like
-  Simple Sticky Notes. The few Win32 functions are declared by hand rather than adding a crate.
+  Simple Sticky Notes. The rectangle Windows proposes starts from the last snapped place, so the
+  note's place is worked out from the mouse's way since the drag began (`WM_ENTERSIZEMOVE`);
+  otherwise a slow drag could never pull a note free. The few Win32 functions are declared by hand rather than adding a crate.
 - **Print** (Windows, note menu) prints the note window's own page; the title bar and
   formatting bar are hidden for print. Android's WebView can't print, so the button isn't there.
 - **Export** (note menu): **Markdown** (`features/notes/markdown.ts`: headings, bold, italic,

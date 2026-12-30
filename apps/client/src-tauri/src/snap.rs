@@ -69,6 +69,33 @@ pub struct Edges {
     pub bottom: bool,
 }
 
+/// `start` with the `edges` being dragged moved by the mouse's way (`dx`, `dy`), no smaller than `min`.
+pub fn drag_edges(start: Rect, (dx, dy): (i32, i32), edges: Edges, min: (i32, i32)) -> Rect {
+    let mut r = start;
+
+    if edges.right {
+        r.width = (start.width + dx).max(min.0);
+    }
+
+    if edges.bottom {
+        r.height = (start.height + dy).max(min.1);
+    }
+
+    if edges.left {
+        r.width = (start.width - dx).max(min.0);
+
+        r.x = start.x + start.width - r.width;
+    }
+
+    if edges.top {
+        r.height = (start.height - dy).max(min.1);
+
+        r.y = start.y + start.height - r.height;
+    }
+
+    r
+}
+
 /// While a note is resized, pulls only the dragged edges onto a nearby screen edge or another
 /// note's edge (touching it, or lining up with it). The other edges stay where they are.
 pub fn snap_edges(r: Rect, area: Rect, others: &[Rect], gap: i32, edges: Edges) -> Rect {
@@ -127,7 +154,7 @@ pub fn fit_axes(hit: usize) -> Option<(bool, bool)> {
 }
 
 /// How far (logical px) the resize border reaches on each side of the note's visible border.
-const GRIP: i32 = 3;
+const GRIP: i32 = 5;
 
 /// The HT* hit-test code of the resize border at a point of a window of this size. The border is the
 /// strip from `outer` to `inner` px inside the window's edges; None beside it.
@@ -159,7 +186,7 @@ pub use win::attach;
 /// The Win32 calls, declared by hand: the few functions needed don't justify a new crate.
 #[cfg(windows)]
 mod win {
-    use super::{border_hit, fit_axes, grow, snap, snap_edges, Edges, Rect, GAP, GRIP};
+    use super::{border_hit, drag_edges, fit_axes, grow, snap, snap_edges, Edges, Rect, GAP, GRIP};
     use std::sync::Mutex;
 
     type Hwnd = isize;
@@ -182,6 +209,21 @@ mod win {
         flags: u32,
     }
 
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct Point {
+        x: i32,
+        y: i32,
+    }
+
+    /// The mouse, the window and its dpi when a move or resize began.
+    #[derive(Clone, Copy)]
+    struct Start {
+        mouse: Point,
+        window: Rect,
+        dpi: i32,
+    }
+
     type SubclassProc = unsafe extern "system" fn(Hwnd, u32, usize, isize, usize, usize) -> isize;
 
     #[link(name = "comctl32")]
@@ -192,6 +234,7 @@ mod win {
 
     #[link(name = "user32")]
     unsafe extern "system" {
+        fn GetCursorPos(point: *mut Point) -> i32;
         fn GetWindowRect(hwnd: Hwnd, rect: *mut WinRect) -> i32;
         fn IsWindowVisible(hwnd: Hwnd) -> i32;
         fn MonitorFromRect(rect: *const WinRect, flags: u32) -> isize;
@@ -217,6 +260,8 @@ mod win {
 
     const WM_SIZING: u32 = 0x0214;
 
+    const WM_ENTERSIZEMOVE: u32 = 0x0231;
+
     const WM_NCDESTROY: u32 = 0x0082;
 
     const WM_SIZE: u32 = 0x0005;
@@ -235,6 +280,9 @@ mod win {
 
     /// Every live note window, so a dragged note can line up with the others.
     static NOTES: Mutex<Vec<Hwnd>> = Mutex::new(Vec::new());
+
+    /// The move or resize in progress (the user can only do one at a time).
+    static START: Mutex<Option<Start>> = Mutex::new(None);
 
     fn rect(r: WinRect) -> Rect {
         Rect {
@@ -373,9 +421,67 @@ mod win {
             return 0;
         }
 
+        if msg == WM_ENTERSIZEMOVE {
+            let (mut mouse, mut r) = (Point::default(), WinRect::default());
+
+            // SAFETY: plain Win32 calls with valid pointers to locals.
+            let ok = unsafe { GetCursorPos(&mut mouse) != 0 && GetWindowRect(hwnd, &mut r) != 0 };
+
+            if let Ok(mut start) = START.lock() {
+                *start = ok.then(|| Start {
+                    mouse,
+                    window: rect(r),
+                    // SAFETY: a plain Win32 call; returns 0 for a dead window.
+                    dpi: unsafe { GetDpiForWindow(hwnd) }.max(96) as i32,
+                });
+            }
+        }
+
         if (msg == WM_MOVING || msg == WM_SIZING) && lparam != 0 {
             // SAFETY: for WM_MOVING and WM_SIZING, lparam points to the proposed window rectangle (screen px).
             let proposed = unsafe { &mut *(lparam as *mut WinRect) };
+
+            // SAFETY: a plain Win32 call; returns 0 for a dead window.
+            let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
+
+            // wparam is the WMSZ_* code of the border being dragged.
+            let edges = Edges {
+                left: matches!(wparam, 1 | 4 | 7),
+                right: matches!(wparam, 2 | 5 | 8),
+                top: matches!(wparam, 3..=5),
+                bottom: matches!(wparam, 6..=8),
+            };
+
+            // Windows proposes a step from where the last snap put the window, so a slow drag would
+            // never get out of the gap: follow the mouse from where the drag began instead.
+            let mut mouse = Point::default();
+
+            // SAFETY: a plain Win32 call with a valid pointer to a local.
+            let has_mouse = unsafe { GetCursorPos(&mut mouse) } != 0;
+
+            if has_mouse && let Some(start) = START.lock().ok().and_then(|s| *s) {
+                let r = if msg == WM_SIZING {
+                    let min = |size: f64| (size * dpi as f64 / 96.0).round() as i32 + 2 * margin(hwnd);
+
+                    let way = (mouse.x - start.mouse.x, mouse.y - start.mouse.y);
+
+                    drag_edges(start.window, way, edges, (min(crate::windows::MIN_W), min(crate::windows::MIN_H)))
+                } else {
+                    // The note is held at the same spot, also on a monitor with another scale.
+                    Rect {
+                        x: mouse.x - (start.mouse.x - start.window.x) * dpi / start.dpi,
+                        y: mouse.y - (start.mouse.y - start.window.y) * dpi / start.dpi,
+                        ..rect(*proposed)
+                    }
+                };
+
+                *proposed = WinRect {
+                    left: r.x,
+                    top: r.y,
+                    right: r.x + r.width,
+                    bottom: r.y + r.height,
+                };
+            }
 
             let mut info = MonitorInfo {
                 size: size_of::<MonitorInfo>() as u32,
@@ -386,8 +492,6 @@ mod win {
             let monitor = unsafe { MonitorFromRect(proposed, MONITOR_DEFAULTTONEAREST) };
 
             if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
-                let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
-
                 let margin = margin(hwnd);
 
                 let others: Vec<Rect> = NOTES
@@ -408,14 +512,6 @@ mod win {
                 let r = grow(rect(*proposed), -margin);
 
                 let snapped = if msg == WM_SIZING {
-                    // wparam is the WMSZ_* code of the border being dragged.
-                    let edges = Edges {
-                        left: matches!(wparam, 1 | 4 | 7),
-                        right: matches!(wparam, 2 | 5 | 8),
-                        top: matches!(wparam, 3..=5),
-                        bottom: matches!(wparam, 6..=8),
-                    };
-
                     snap_edges(r, rect(info.work), &others, gap, edges)
                 } else {
                     let (x, y) = snap(r, rect(info.work), &others, gap);
@@ -546,6 +642,24 @@ mod tests {
             (hit(8, 8), hit(191, 8), hit(8, 141), hit(191, 141)),
             (Some(13), Some(14), Some(16), Some(17))
         );
+    }
+
+    #[test]
+    fn a_resize_follows_the_mouse_and_stops_at_the_minimum_size() {
+        let left_and_bottom = Edges {
+            left: true,
+            bottom: true,
+            ..Default::default()
+        };
+
+        let drag = |way| drag_edges(note(300, 300), way, left_and_bottom, (160, 120));
+
+        let rect = |x, y, width, height| Rect { x, y, width, height };
+
+        assert_eq!(drag((-20, 13)), rect(280, 300, 220, 163));
+
+        // Past the minimum, the edges not being dragged stay put.
+        assert_eq!(drag((90, -90)), rect(340, 300, 160, 120));
     }
 
     #[test]
