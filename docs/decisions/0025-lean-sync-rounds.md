@@ -117,6 +117,14 @@ Automated tests:
 By hand: two devices with the network slowed to 3G, timing an edit before and after; switching between
 Wi-Fi and mobile data in the middle of a sync.
 
+Results, 2026-12-30, on a PC with normal internet:
+
+- Drive takes reserved IDs in the app folder, and answers 409 to a second create with the same one.
+- Over the kept connection a request took 117–135 ms, after 354 ms for the first.
+- A first sync of an existing account and quiet rounds went through without errors.
+- **Not tested yet:** timing an edit between two devices, a slowed network, switching between Wi-Fi and
+  mobile data, and a device on the released version next to one on this one.
+
 ## Consequences
 
 - The phone's radio works more while edits are flowing. Quiet checks get much cheaper.
