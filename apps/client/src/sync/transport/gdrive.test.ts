@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { googleDriveTransport } from "./gdrive";
-import { nextDelay, Offline, RetryLater, TimedOut } from "./transport";
+import { nextDelay, Offline, pollDelay, RetryLater, TimedOut } from "./transport";
 
 const MODIFIED = "2026-12-01T10:00:00.000Z";
 
@@ -677,10 +677,26 @@ describe("creating a batch", () => {
   });
 });
 
+describe("pollDelay", () => {
+  it("checks every 3 s for 2 minutes after an edit, then at the chosen interval", () => {
+    expect(pollDelay(10_000, 0)).toBe(3_000);
+
+    expect(pollDelay(60_000, 119_999)).toBe(3_000);
+
+    expect(pollDelay(10_000, 120_000)).toBe(10_000);
+
+    expect(pollDelay(10_000, Infinity)).toBe(10_000);
+  });
+
+  it("leaves an interval over a minute alone", () => {
+    expect(pollDelay(300_000, 0)).toBe(300_000);
+  });
+});
+
 describe("nextDelay", () => {
   it("backs off exponentially to 5 minutes and caps a long Retry-After too", () => {
-    expect([1, 2, 3, 4, 5].map((failures) => nextDelay(new Error("offline"), failures) / 1000)).toEqual([
-      60, 120, 240, 300, 300,
+    expect([1, 2, 3, 4, 7, 8].map((failures) => nextDelay(new Error("offline"), failures) / 1000)).toEqual([
+      3, 6, 12, 24, 192, 300,
     ]);
 
     expect(nextDelay(new RetryLater(7), 1)).toBe(7000);

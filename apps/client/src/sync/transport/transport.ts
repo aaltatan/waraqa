@@ -46,13 +46,28 @@ export class TimedOut extends Error {
   }
 }
 
-const POLL_MS = 30_000;
+/** The wait after a first failed round; it doubles from there. */
+const FIRST_RETRY_MS = 3_000;
 
 const MAX_BACKOFF_MS = 5 * 60_000;
 
 /** How long to wait after the `failures`-th failed round in a row: Drive's Retry-After, else exponential, at most 5 min. */
 export function nextDelay(e: unknown, failures: number): number {
-  return Math.min(e instanceof RetryLater ? e.seconds * 1000 : POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+  return Math.min(e instanceof RetryLater ? e.seconds * 1000 : FIRST_RETRY_MS * 2 ** (failures - 1), MAX_BACKOFF_MS);
+}
+
+/** While edits flow, on this device or another, checks run this often… */
+const BUSY_POLL_MS = 3_000;
+
+/** …until this long after the last edit. */
+const BUSY_MS = 2 * 60_000;
+
+/** Whoever chose a longer interval than this is saving data, so it stays as it is. */
+const SAVING_DATA_MS = 60_000;
+
+/** How long until the next check: the chosen interval, or sooner while edits are flowing. */
+export function pollDelay(intervalMs: number, sinceActivityMs: number): number {
+  return sinceActivityMs < BUSY_MS && intervalMs <= SAVING_DATA_MS ? Math.min(BUSY_POLL_MS, intervalMs) : intervalMs;
 }
 
 /** In-memory storage, for tests: a file's id is its path. `now` stamps `modifiedAt`. */
