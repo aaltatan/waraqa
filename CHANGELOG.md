@@ -3,6 +3,15 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.24 — 2026-12-31
+
+### Added
+
+- **A key for each table command**, shown next to it in the right-click **Table** menu:
+  `Shift+Alt` with an arrow inserts a row or column on that side, `Ctrl+Shift+T` adds a total row,
+  `Alt+=` sums the numbers above, `Ctrl+Shift+K` deletes the row, `Shift+Alt+K` the column and
+  `Ctrl+Shift+Delete` the table.
+
 ## 0.1.23 — 2026-12-30
 
 ### Added
