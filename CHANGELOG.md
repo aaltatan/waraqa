@@ -3,6 +3,21 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.23 — 2026-12-30
+
+### Added
+
+- **Table menu** on Windows: right-click a table and open **Table** to insert or delete rows and
+  columns, add a total row, or delete the table.
+- **Copy cells in a table** with `Ctrl+D` (from the cell above) and `Ctrl+R` (from the cell before),
+  as in Excel. Select several cells first to fill them all.
+
+### Fixed
+
+- `Tab` moves to the next table cell again, instead of adding a tab character.
+- Windows: a note that stuck to a screen edge or to another note comes free when you drag it slowly.
+- Windows: a note's border is easier to grab for resizing.
+
 ## 0.1.22 — 2026-12-30
 
 ### Changed
