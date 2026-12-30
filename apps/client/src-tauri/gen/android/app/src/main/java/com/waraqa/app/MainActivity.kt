@@ -22,7 +22,7 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
-    // Notifications about other devices' edits while the app is closed (SyncCheckWorker.kt).
+    // Syncing while the app is closed (SyncCheckWorker.kt).
     SyncCheckWorker.schedule(this)
 
     setIconShortcuts()
@@ -59,6 +59,13 @@ class MainActivity : TauriActivity() {
     window.decorView.postDelayed({ NotesWidget.refresh(this) }, 2000)
 
     window.decorView.postDelayed({ NotesWidget.refresh(this) }, 8000)
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+
+    // The page is gone, maybe in the middle of a sync round: the background may sync now.
+    BackgroundSync.appClosed()
   }
 
   /**

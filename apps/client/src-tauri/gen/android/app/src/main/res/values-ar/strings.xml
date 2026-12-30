@@ -6,4 +6,5 @@
     <string name="widget_position">%1$d / %2$d</string>
     <string name="shortcut_find">ابحث عن ملاحظة</string>
     <string name="shortcut_reminders">التذكيرات</string>
+    <string name="sync_channel">تغييرات من أجهزة أخرى</string>
 </resources>

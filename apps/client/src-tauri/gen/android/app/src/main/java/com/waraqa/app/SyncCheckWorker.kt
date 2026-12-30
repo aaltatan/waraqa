@@ -1,14 +1,21 @@
 package com.waraqa.app
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -22,165 +29,156 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** The Rust side of the check (src-tauri/src/background.rs). */
-object RemoteCheck {
+/** The Rust side of the background sync (src-tauri/src/background.rs). */
+object BackgroundSync {
   init {
     System.loadLibrary("client_lib")
   }
 
-  @JvmStatic external fun check(context: Context, deviceId: String, seenJson: String): String
+  /** Null when the page may start (then `end` must follow), else why not. */
+  @JvmStatic external fun begin(context: Context, database: String): String?
+
+  @JvmStatic external fun invoke(cmd: String, args: String): String
+
+  @JvmStatic external fun asset(path: String): ByteArray?
+
+  @JvmStatic external fun end()
+
+  @JvmStatic external fun appClosed()
 }
 
 /**
- * While the app is closed, about every 15 minutes (Android's minimum): asks Google Drive which notes
- * other devices changed and shows a notification. It only reads: the app applies the changes when it
- * next syncs (docs/decisions/0019-android-background-check.md).
+ * While the app is closed, about every 15 minutes (Android's minimum): a full sync round, then the
+ * home-screen widget shows the result. The app's own sync code does the work, in a page without a
+ * screen (src/app/mobile/background.ts, docs/decisions/0027-android-background-sync.md).
  */
 class SyncCheckWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+  private val done = CountDownLatch(1)
+
   override fun doWork(): Result {
-    try {
-      check()
-    } catch (e: Exception) {
-      // Offline, signed out, a database the app is migrating: try again next period.
-      Log.w(TAG, "background check failed", e)
+    // The app is open: it syncs by itself.
+    if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+      return Result.success()
     }
+
+    val database = File(applicationContext.dataDir, "notes.db")
+
+    if (!database.exists()) {
+      return Result.success()
+    }
+
+    val problem = BackgroundSync.begin(applicationContext, database.path)
+
+    if (problem != null) {
+      Log.w(TAG, "no background sync: $problem")
+
+      return Result.success()
+    }
+
+    // A WebView lives on the main thread; this one waits for it.
+    val main = Handler(Looper.getMainLooper())
+
+    var page: WebView? = null
+
+    main.post {
+      try {
+        page = openPage()
+      } catch (e: Exception) {
+        // Android may be updating its WebView: try again next period.
+        Log.w(TAG, "background sync failed", e)
+
+        done.countDown()
+      }
+    }
+
+    try {
+      done.await(9, TimeUnit.MINUTES)
+    } finally {
+      main.post { page?.destroy() }
+
+      BackgroundSync.end()
+    }
+
+    NotesWidget.refresh(applicationContext)
 
     return Result.success()
   }
 
-  private class Local(val deviceId: String, val read: JSONObject, val notify: Boolean, val lang: String, val notes: Set<String>)
+  /** Android wants the job to end (no network anymore, or it took too long). */
+  override fun onStopped() {
+    done.countDown()
+  }
 
-  /** What the app keeps in notes.db (features/sync/store.ts and settings.ts). Read-only, like the widget. */
-  private fun readLocal(): Local? {
-    val file = File(applicationContext.dataDir, "notes.db")
+  // The page runs only the app's own files: every other address gets an empty 404.
+  @SuppressLint("SetJavaScriptEnabled")
+  private fun openPage(): WebView {
+    val page = WebView(applicationContext)
 
-    if (!file.exists()) {
-      return null
+    page.settings.javaScriptEnabled = true
+
+    page.addJavascriptInterface(Native(), "Native")
+
+    page.webViewClient = object : WebViewClient() {
+      override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+        val path = request.url.path.orEmpty()
+
+        val file = if (request.url.host == HOST) BackgroundSync.asset(path) else null
+
+        if (file == null) {
+          return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArray(0).inputStream())
+        }
+
+        return WebResourceResponse(TYPES[path.substringAfterLast('.')] ?: "application/octet-stream", "utf-8", file.inputStream())
+      }
     }
 
-    val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+    page.loadUrl("https://$HOST/index.html")
 
-    SQLiteDatabase.openDatabase(file.path, null, flags).use { db ->
-      fun value(table: String, key: String): String? =
-        db.rawQuery("SELECT value FROM $table WHERE key = ?", arrayOf(key)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    return page
+  }
 
-      val deviceId = value("sync_state", "device_id") ?: return null
-
-      val state = JSONObject(value("sync_state", "state") ?: return null)
-
-      // Not syncing yet: the first sync brings every note, nothing to announce.
-      if (!state.optBoolean("started")) {
-        return null
+  /** What the page's `invoke` calls (background.js). Runs on a thread of the WebView's own. */
+  private inner class Native {
+    @JavascriptInterface
+    fun invoke(cmd: String, args: String): String {
+      val ok = when (cmd) {
+        "background_done" -> done.countDown().let { null }
+        "plugin:log|log" -> Log.w(TAG, JSONObject(args).optString("message")).let { null }
+        "plugin:notification|is_permission_granted" -> NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
+        "plugin:notification|batch" -> announce(JSONObject(args)).let { null }
+        else -> return BackgroundSync.invoke(cmd, args)
       }
 
-      val device = JSONObject(value("device_settings", "all") ?: "{}")
-
-      val prefs = JSONObject(value("settings", "all") ?: "{}")
-
-      val notes = db.rawQuery("SELECT id FROM notes", null).use { c ->
-        generateSequence { if (c.moveToNext()) c.getString(0) else null }.toSet()
-      }
-
-      return Local(
-        deviceId,
-        state.optJSONObject("read") ?: JSONObject(),
-        device.optBoolean("notifyRemote", true),
-        prefs.optString("language", "en"),
-        notes,
-      )
+      return JSONObject().put("ok", ok ?: JSONObject.NULL).toString()
     }
   }
 
-  private fun check() {
-    // The app is open: it syncs and notifies by itself.
-    if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-      return
-    }
-
-    val local = readLocal() ?: return
-
-    if (!local.notify || !NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) {
-      return
-    }
-
-    val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    // What the app has read, or this worker has already announced, whichever is further along.
-    val seen = JSONObject(prefs.getString(SEEN, null) ?: "{}")
-
-    for (device in local.read.keys()) {
-      if (local.read.getLong(device) > seen.optLong(device)) {
-        seen.put(device, local.read.getLong(device))
-      }
-    }
-
-    val reply = JSONObject(RemoteCheck.check(applicationContext, local.deviceId, seen.toString()))
-
-    if (reply.has("error")) {
-      Log.w(TAG, "background check: ${reply.getString("error")}")
-
-      return
-    }
-
-    val names = reply.getJSONObject("names")
-
-    val texts = TEXTS[local.lang] ?: TEXTS.getValue("en")
-
-    // One entry per note: the latest batch's version wins.
-    val notes = LinkedHashMap<String, JSONObject>()
-
-    val list = reply.getJSONArray("notes")
-
-    for (i in 0 until list.length()) {
-      val note = list.getJSONObject(i)
-
-      notes.remove(note.getString("id"))
-
-      notes[note.getString("id")] = note
-    }
-
-    if (notes.isNotEmpty()) {
-      announce(notes.values.toList(), names, local.notes, texts)
-    }
-
-    prefs.edit().putString(SEEN, reply.getJSONObject("seen").toString()).apply()
-  }
-
-  private fun announce(notes: List<JSONObject>, names: JSONObject, existing: Set<String>, texts: Map<String, String>) {
+  /** The notices of features/sync/notify.ts, which the app itself hands to Tauri's plugin. */
+  private fun announce(args: JSONObject) {
     val manager = applicationContext.getSystemService(NotificationManager::class.java)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, texts.getValue("channel"), NotificationManager.IMPORTANCE_DEFAULT))
+      val name = applicationContext.getString(R.string.sync_channel)
+
+      manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    fun deviceName(note: JSONObject) = names.optString(note.getString("device"), texts.getValue("anotherDevice"))
+    val notices = args.getJSONArray("notifications")
 
-    fun title(note: JSONObject) = if (note.isNull("title") || note.getString("title").isBlank()) texts.getValue("untitled") else note.getString("title")
+    for (i in 0 until notices.length()) {
+      val notice = notices.getJSONObject(i)
 
-    // Same rule as features/sync/notify.ts: one per note, or one summary per device past 3.
-    if (notes.size <= 3) {
-      for (note in notes) {
-        val id = note.getString("id")
+      // The group is "note:<id>", or missing for a summary of many notes.
+      val noteId = notice.optString("group").substringAfter("note:", "")
 
-        val body = texts.getValue(if (id in existing) "edited" else "new").replace("{device}", deviceName(note))
+      val link = if (noteId.isEmpty()) null else Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", noteId).build()
 
-        post(manager, notificationId("sync:$id"), title(note), body, Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", id).build())
-      }
-
-      return
-    }
-
-    for ((device, group) in notes.groupBy { it.getString("device") }) {
-      val heading = texts.getValue("many").replace("{count}", group.size.toString()).replace("{device}", deviceName(group[0]))
-
-      post(manager, notificationId("sync-device:$device"), heading, group.joinToString(" · ") { title(it) }, null)
+      post(manager, notice.getInt("id"), notice.getString("title"), notice.getString("body"), link)
     }
   }
-
-  /** notificationId in src/lib/ids.ts, so the app's own notification for a note and this one replace each other. */
-  private fun notificationId(key: String) = key.hashCode() and 0x7fffffff
 
   private fun post(manager: NotificationManager, id: Int, title: String, body: String, link: Uri?) {
     val open = Intent(Intent.ACTION_VIEW, link, applicationContext, MainActivity::class.java)
@@ -201,33 +199,14 @@ class SyncCheckWorker(context: Context, params: WorkerParameters) : Worker(conte
   companion object {
     private const val TAG = "SyncCheckWorker"
 
-    private const val PREFS = "sync_check"
-
-    private const val SEEN = "seen"
-
     private const val CHANNEL = "remote_changes"
 
     private const val WORK = "remote-check"
 
-    // The app's own strings (src/i18n) aren't reachable from here; keep these in step with sync.notify*.
-    private val TEXTS = mapOf(
-      "en" to mapOf(
-        "channel" to "Changes from other devices",
-        "new" to "New note on {device}",
-        "edited" to "Edited on {device}",
-        "many" to "{count} notes changed on {device}",
-        "untitled" to "Untitled",
-        "anotherDevice" to "another device",
-      ),
-      "ar" to mapOf(
-        "channel" to "تغييرات من أجهزة أخرى",
-        "new" to "ملاحظة جديدة على {device}",
-        "edited" to "عُدّلت على {device}",
-        "many" to "تغيّرت {count} ملاحظات على {device}",
-        "untitled" to "بلا عنوان",
-        "anotherDevice" to "جهاز آخر",
-      ),
-    )
+    /** Never reached over the network: `openPage` answers for it. */
+    private const val HOST = "background.localhost"
+
+    private val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "css" to "text/css")
 
     /** Called when the app starts; keeps the existing schedule if there is one. */
     fun schedule(context: Context) {

@@ -37,6 +37,7 @@
 | Tauri plugins | sql, notification, global-shortcut, autostart, single-instance, dialog + fs (backup files), clipboard-manager (desktop, read text only: quick capture), window-state **not used** (own geometry table), os, log |
 | Cloud storage | **Google Drive `appDataFolder`** via the Drive v3 REST API (`drive.appdata`), see §6 and [ADR 0014](docs/decisions/0014-google-drive.md) (replaced OneDrive). No server of our own. Other providers would go behind the same `Transport` interface |
 | Sign-in | Google OAuth, auth code + **PKCE** (Windows: Desktop-app client, whose non-secret client secret ships in the app; Android: Android client with a custom-scheme redirect). Rust owns tokens; refresh token in OS secure storage (debug builds use their own "… (dev)" entries, so dev runs never sync to the real account). Uses `tauri-plugin-opener`, `keyring-core` + `windows-native-keyring-store` (Credential Manager) and, on Android, `tauri-plugin-deep-link` (`com.waraqa.app:/oauth2redirect`) + `android-native-keyring-store` (Keystore) |
+| Database outside Tauri | `sqlx` (Android's background sync, `background.rs`), always the version `tauri-plugin-sql` uses |
 | Windows APIs | `windows` crate (Windows only, the version Tauri uses): the taskbar jump list (`jumplist.rs`) and spelling suggestions (`spelling.rs`) |
 | JS tooling | pnpm, ESLint, Prettier, Vitest |
 
@@ -215,7 +216,7 @@ There is no server to decide who was first, so merging must give **the same resu
 - Hardware back button closes the editor/drawers before leaving the app.
 - Reminders use `tauri-plugin-notification` scheduling. Re-schedule all future reminders after sync and on app start. **Reminder dedup across devices:** dismissing or completing on any device sets `doneAt` (or moves `fireAt` for repeats), which syncs, and other devices cancel their pending notification.
 - Ask for notification (and exact-alarm, if needed) permissions with a clear explanation screen.
-- While the app is closed, `SyncCheckWorker.kt` (WorkManager, about every 15 min) asks Rust (`background.rs`, over JNI) which notes other devices changed and notifies. It only reads: nothing goes to Drive or the database, and the app merges on its next sync ([ADR 0019](docs/decisions/0019-android-background-check.md)).
+- While the app is closed, `SyncCheckWorker.kt` (WorkManager, about every 15 min) runs one full sync round with the app's own engine (`app/mobile/background.ts`) in a WebView without a screen, then redraws the widget. `background.js` stands in for Tauri there, and `background.rs` answers its commands over JNI. App and background take turns (`sync_begin`/`sync_end`), never sync at once ([ADR 0027](docs/decisions/0027-android-background-sync.md)).
 
 ## 9. Build phases (work strictly in order; finish, test, then move on)
 0. **Spikes** (throwaway branches, write findings to `docs/decisions/`):

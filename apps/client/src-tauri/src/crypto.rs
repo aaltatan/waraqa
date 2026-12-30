@@ -143,18 +143,6 @@ fn master(keys: &Keys) -> Result<Option<[u8; 32]>, String> {
     Ok(*cached)
 }
 
-/// Android background check: the master key straight from secure storage (there is no app state).
-#[cfg(target_os = "android")]
-pub fn stored_key() -> Result<Option<[u8; 32]>, String> {
-    master(&Keys::default())
-}
-
-/// Android background check: one payload, decrypted like `crypto_decrypt` does.
-#[cfg(target_os = "android")]
-pub fn open_payload(key: &[u8; 32], text: &str, ad: &str) -> Result<String, String> {
-    open_text(key, text, ad)
-}
-
 fn remember(keys: &Keys, key: [u8; 32]) -> Result<(), String> {
     entry()?.set_secret(&key).map_err(|e| e.to_string())?;
 
@@ -213,13 +201,17 @@ pub async fn crypto_wrap(keys: State<'_, Keys>, passphrase: String) -> Result<St
 /// "off" (no keyring), "ready" (this device holds the keyring's key) or "locked".
 #[tauri::command]
 pub fn crypto_status(keys: State<'_, Keys>, keyring: Option<String>) -> Result<&'static str, String> {
+    status(&keys, keyring)
+}
+
+pub fn status(keys: &Keys, keyring: Option<String>) -> Result<&'static str, String> {
     let Some(keyring) = keyring else {
         return Ok("off");
     };
 
     let keyring = parse(&keyring)?;
 
-    Ok(match master(&keys)? {
+    Ok(match master(keys)? {
         Some(key) if matches(&key, &keyring) => "ready",
         _ => "locked",
     })
@@ -252,7 +244,11 @@ pub async fn crypto_unlock(keys: State<'_, Keys>, passphrase: String, keyring: S
 
 #[tauri::command]
 pub fn crypto_encrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<String>, String> {
-    let key = master(&keys)?.ok_or("locked")?;
+    encrypt(&keys, &items)
+}
+
+pub fn encrypt(keys: &Keys, items: &[Item]) -> Result<Vec<String>, String> {
+    let key = master(keys)?.ok_or("locked")?;
 
     items
         .iter()
@@ -262,9 +258,13 @@ pub fn crypto_encrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<Str
 
 #[tauri::command]
 pub fn crypto_decrypt(keys: State<'_, Keys>, items: Vec<Item>) -> Result<Vec<Option<String>>, String> {
-    let key = master(&keys)?.ok_or("locked")?;
+    decrypt(&keys, &items)
+}
 
-    Ok(open_all(&key, &items))
+pub fn decrypt(keys: &Keys, items: &[Item]) -> Result<Vec<Option<String>>, String> {
+    let key = master(keys)?.ok_or("locked")?;
+
+    Ok(open_all(&key, items))
 }
 
 /// None for an item this key can't open (sealed with another key, or damaged), so the rest still arrive.

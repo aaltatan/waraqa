@@ -1,6 +1,6 @@
 # 0019 — Android: notify about other devices' changes while the app is closed
 
-Status: **accepted** · 2026-12-08
+Status: **replaced** by [ADR 0027](0027-android-background-sync.md) · 2026-12-08
 
 ## Context
 
