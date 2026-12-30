@@ -9,6 +9,7 @@ import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { pickImage } from "../../editor/image";
 import { fillCells } from "../../editor/tableFill";
+import { isRtlTable } from "../../editor/tableKeys";
 import { addTotalRow, insertSum, sumAbove } from "../../editor/tableSum";
 import { ignoreKey, replaceWord, wordAt, type Word } from "../../editor/spelling";
 import { Toolbar } from "../../editor/Toolbar";
@@ -903,9 +904,9 @@ function NoteView({ note }: { note: Note }) {
       const tableMenu = async () => {
         const sums = [
           ...(addTotalRow(editor.state)
-            ? [await format(t("table.totalRow"), undefined, "sum", () => insertSum(editor, addTotalRow))]
+            ? [await format(t("table.totalRow"), "Ctrl+Shift+T", "sum", () => insertSum(editor, addTotalRow))]
             : []),
-          ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), undefined, "sum", () => insertSum(editor))] : []),
+          ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), "Alt+=", "sum", () => insertSum(editor))] : []),
         ];
 
         const fill = (dir: "down" | "right") =>
@@ -913,22 +914,24 @@ function NoteView({ note }: { note: Note }) {
             .command(({ state, dispatch }) => fillCells(dir)(state, dispatch))
             .run();
 
+        const [before, after] = isRtlTable(editor) ? ["Right", "Left"] : ["Left", "Right"];
+
         return Submenu.new({
           text: t("table.title"),
           icon: await menuIcon("grid"),
           items: [
-            await format(t("table.rowAbove"), undefined, "up", () => chain().addRowBefore().run()),
-            await format(t("table.rowBelow"), undefined, "down", () => chain().addRowAfter().run()),
-            await format(t("table.columnBefore"), undefined, "plus", () => chain().addColumnBefore().run()),
-            await format(t("table.columnAfter"), undefined, "plus", () => chain().addColumnAfter().run()),
+            await format(t("table.rowAbove"), "Alt+Shift+Up", "up", () => chain().addRowBefore().run()),
+            await format(t("table.rowBelow"), "Alt+Shift+Down", "down", () => chain().addRowAfter().run()),
+            await format(t("table.columnBefore"), `Alt+Shift+${before}`, "plus", () => chain().addColumnBefore().run()),
+            await format(t("table.columnAfter"), `Alt+Shift+${after}`, "plus", () => chain().addColumnAfter().run()),
             await separator(),
             ...(sums.length ? [...sums, await separator()] : []),
             await format(t("table.fillDown"), "Ctrl+D", "copy", () => fill("down")),
             await format(t("table.fillRight"), "Ctrl+R", "copy", () => fill("right")),
             await separator(),
-            await format(t("table.deleteRow"), undefined, "trash", () => chain().deleteRow().run()),
-            await format(t("table.deleteColumn"), undefined, "trash", () => chain().deleteColumn().run()),
-            await format(t("table.delete"), undefined, "trash", () => chain().deleteTable().run()),
+            await format(t("table.deleteRow"), "Ctrl+Shift+K", "trash", () => chain().deleteRow().run()),
+            await format(t("table.deleteColumn"), "Alt+Shift+K", "trash", () => chain().deleteColumn().run()),
+            await format(t("table.delete"), "Ctrl+Shift+Delete", "trash", () => chain().deleteTable().run()),
           ],
         });
       };
