@@ -103,4 +103,6 @@ Tested by the owner on a Galaxy S25 (Android 17, signed build, updated from 0.1.
 and sync after the update; a photo from the gallery, WhatsApp and a browser; a HEIC photo; back from the
 picture window; back after sharing text.
 
-**Not tested:** inserting, pasting and dropping a picture on Windows after `ImageDialog` changed.
+Tested on Windows in a separate debug copy with its own data: the picture button with a chosen file, a size
+change, paste (Cancel and Insert), text copied together with a picture, dropping a file, and saving. The
+clicks, paste and drop were made by a script. `main`'s window gave the same results.
