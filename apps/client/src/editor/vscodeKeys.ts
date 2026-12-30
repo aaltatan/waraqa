@@ -3,6 +3,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { Extension } from "@tiptap/react";
 import { findMatches } from "./find";
 import { extraRanges, setExtraRanges } from "./multiCursor";
+import { fillCells } from "./tableFill";
 
 type Command = (state: EditorState, dispatch?: (tr: Transaction) => void) => boolean;
 
@@ -200,7 +201,9 @@ export const VscodeKeys = Extension.create({
       "Shift-Alt-ArrowDown": run(copyLine(1)),
       "Mod-Shift-k": run(deleteLine),
       "Mod-l": run(selectLine),
-      "Mod-d": run(selectNextOccurrence),
+      // In a table, Ctrl+D and Ctrl+R fill cells, as in Excel.
+      "Mod-d": run((state, dispatch) => fillCells("down")(state, dispatch) || selectNextOccurrence(state, dispatch)),
+      "Mod-r": run(fillCells("right")),
       // New line below / above, without splitting the current one.
       "Mod-Enter": () =>
         this.editor.chain().setTextSelection(this.editor.state.selection.$from.end()).keyboardShortcut("Enter").run(),

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalSize } from "@tauri-apps/api/window";
+import { isInTable } from "@tiptap/pm/tables";
 import { EditorContent, type JSONContent } from "@tiptap/react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { ALIGNS, applyBlockStyle, blockStyleAt, DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from "../../editor/blockStyle";
 import { changeCase, insertDateTime, pastePlain } from "../../editor/commands";
 import { FindBar } from "../../editor/FindBar";
 import { pickImage } from "../../editor/image";
-import { insertSum, sumAbove } from "../../editor/tableSum";
+import { fillCells } from "../../editor/tableFill";
+import { addTotalRow, insertSum, sumAbove } from "../../editor/tableSum";
 import { ignoreKey, replaceWord, wordAt, type Word } from "../../editor/spelling";
 import { Toolbar } from "../../editor/Toolbar";
 import { useNoteEditor } from "../../editor/useNoteEditor";
@@ -880,6 +882,9 @@ function NoteView({ note }: { note: Note }) {
 
     const at = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
 
+    // Only when the click is on a table: the cursor can still be in one the click missed.
+    const inTable = isInTable(editor.state) && (e.target as HTMLElement).closest("td, th") !== null;
+
     const word = at && !locked ? wordAt(editor.state.doc, at.pos) : null;
 
     void (async () => {
@@ -894,6 +899,39 @@ function NoteView({ note }: { note: Note }) {
           text: t("edit.searchWeb", { text: selected.length > 30 ? `${selected.slice(0, 30)}…` : selected }),
           action: () => void searchWeb(selected),
         }));
+
+      const tableMenu = async () => {
+        const sums = [
+          ...(addTotalRow(editor.state)
+            ? [await format(t("table.totalRow"), undefined, "sum", () => insertSum(editor, addTotalRow))]
+            : []),
+          ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), undefined, "sum", () => insertSum(editor))] : []),
+        ];
+
+        const fill = (dir: "down" | "right") =>
+          chain()
+            .command(({ state, dispatch }) => fillCells(dir)(state, dispatch))
+            .run();
+
+        return Submenu.new({
+          text: t("table.title"),
+          icon: await menuIcon("grid"),
+          items: [
+            await format(t("table.rowAbove"), undefined, "up", () => chain().addRowBefore().run()),
+            await format(t("table.rowBelow"), undefined, "down", () => chain().addRowAfter().run()),
+            await format(t("table.columnBefore"), undefined, "plus", () => chain().addColumnBefore().run()),
+            await format(t("table.columnAfter"), undefined, "plus", () => chain().addColumnAfter().run()),
+            await separator(),
+            ...(sums.length ? [...sums, await separator()] : []),
+            await format(t("table.fillDown"), "Ctrl+D", "copy", () => fill("down")),
+            await format(t("table.fillRight"), "Ctrl+R", "copy", () => fill("right")),
+            await separator(),
+            await format(t("table.deleteRow"), undefined, "trash", () => chain().deleteRow().run()),
+            await format(t("table.deleteColumn"), undefined, "trash", () => chain().deleteColumn().run()),
+            await format(t("table.delete"), undefined, "trash", () => chain().deleteTable().run()),
+          ],
+        });
+      };
 
       const fillItems = hasFields ? [await format(t("fill.open"), "Alt+C", "template", fillIn)] : [];
 
@@ -921,7 +959,7 @@ function NoteView({ note }: { note: Note }) {
             ...fillItems,
             await separator(),
             await format(t("image.menu"), undefined, "image", pickImage),
-            ...(sumAbove(editor.state) ? [await format(t("fmt.sum"), undefined, "sum", () => insertSum(editor))] : []),
+            ...(inTable ? [await tableMenu()] : []),
             await format(t("note.insertDate"), "Alt+Shift+D", "calendar", () => insertDateTime(editor, lang)),
             await Submenu.new({
               text: t("edit.symbol"),

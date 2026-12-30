@@ -23,6 +23,11 @@ const TITLE_H: f64 = 32.0;
 /// NoteWindow.tsx. Saved geometry is the note itself, so the window is this much bigger all round.
 pub const SHADOW: f64 = 8.0;
 
+/// The smallest note (logical px), without its shadow margin.
+pub const MIN_W: f64 = 160.0;
+
+pub const MIN_H: f64 = 120.0;
+
 /// A minimized note's dot (logical px); must match DOT in NoteWindow.tsx.
 const DOT: f64 = 36.0;
 
@@ -87,7 +92,7 @@ pub async fn open_note(
         .skip_taskbar(true)
         .resizable(true)
         .maximizable(false)
-        .min_inner_size(160.0 + 2.0 * SHADOW, 120.0 + 2.0 * SHADOW)
+        .min_inner_size(MIN_W + 2.0 * SHADOW, MIN_H + 2.0 * SHADOW)
         .inner_size(260.0 + 2.0 * SHADOW, 240.0 + 2.0 * SHADOW)
         .always_on_top(geometry.as_ref().is_some_and(|g| g.always_on_top))
         .visible(false)

@@ -68,7 +68,8 @@ export function noteExtensions(
  */
 const TabIndent = Extension.create({
   name: "tabIndent",
-  priority: 0,
+  // Not 0: TipTap reads that as unset (100), which put this before tables and lists.
+  priority: 1,
   addKeyboardShortcuts() {
     return {
       Tab: () => this.editor.commands.insertContent({ type: "text", text: "\t" }),

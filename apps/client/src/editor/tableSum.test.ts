@@ -3,7 +3,7 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { getSchema } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
-import { sumAbove, sumTexts } from "./tableSum";
+import { addTotalRow, sumAbove, sumTexts } from "./tableSum";
 
 const schema = getSchema([StarterKit, TableKit]);
 
@@ -61,6 +61,33 @@ describe("sumTexts", () => {
     expect(sumTexts(["10", "", "tea", "2026-12-27", "1\n2", "5"])).toBe("15");
 
     expect(sumTexts(["", "tea"])).toBeNull();
+  });
+});
+
+describe("addTotalRow", () => {
+  it("adds a row with the sum of each column that has numbers", () => {
+    const rows = [
+      ["Item", "2026", "Paid"],
+      ["Tea", "10", "1.5"],
+      ["Milk", "5", ""],
+    ];
+
+    const state = stateOf(rows, 1);
+
+    const tr = addTotalRow(state);
+
+    expect(tr?.doc.firstChild?.childCount).toBe(4);
+
+    expect(tr && lastRow(state.apply(tr))).toEqual(["", "15", "1.5"]);
+
+    // The cursor waits in the empty first cell.
+    expect(tr?.selection.$from.parent.textContent).toBe("");
+  });
+
+  it("does nothing with no numbers, or outside a table", () => {
+    expect(addTotalRow(stateOf([["Item"], ["Tea"]], 0))).toBeNull();
+
+    expect(addTotalRow(EditorState.create({ schema }))).toBeNull();
   });
 });
 
