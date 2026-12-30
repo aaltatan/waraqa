@@ -21,6 +21,8 @@ export interface Transport {
   put(path: string, body: string, id?: string): Promise<CloudFile>;
   /** Deletes a file; fine if it's already gone. */
   remove(id: string): Promise<void>;
+  /** Gets ready for the next uploads. The engine calls it when no edit is waiting. */
+  prepare?(): Promise<void>;
 }
 
 /** Thrown when storage asks us to slow down (HTTP 429/503); the caller waits `seconds`. */
@@ -34,6 +36,13 @@ export class RetryLater extends Error {
 export class Offline extends Error {
   constructor(cause: unknown) {
     super("offline", { cause });
+  }
+}
+
+/** Storage stopped answering, or a transfer stopped moving (the time limits live in drive.rs). */
+export class TimedOut extends Error {
+  constructor() {
+    super("Google Drive did not answer in time");
   }
 }
 

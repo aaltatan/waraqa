@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { googleDriveTransport } from "./gdrive";
-import { nextDelay, Offline, RetryLater } from "./transport";
+import { nextDelay, Offline, RetryLater, TimedOut } from "./transport";
 
 const MODIFIED = "2026-12-01T10:00:00.000Z";
 
@@ -23,6 +23,16 @@ function fakeDrive() {
     failWith: 0,
     /** Status for every changes-feed page token, as Drive answers a token it no longer knows. */
     tokenFails: 0,
+    /** The next creates land, but their reply is lost. */
+    loseReplies: 0,
+    /** Drive turns down creates that bring their own id. */
+    refuseIds: false,
+    /** Requests from this many on fail like a lost network does; null for never. */
+    failAfter: null as number | null,
+    /** An upload that lands right after the next name lookup. */
+    late: null as { id: string; name: string; body: string } | null,
+    /** The id each create brought along, if any. */
+    sentIds: [] as (string | undefined)[],
   };
 
   /** The changes feed: one file id per write or delete; a page token is an index into it. */
@@ -42,11 +52,17 @@ function fakeDrive() {
 
     state.calls.push(`${method} ${url.pathname}`);
 
-    // A connection that never answers: only the caller's abort signal ends it.
+    if (method === "POST") {
+      state.sentIds.push(/"id":"([^"]+)"/.exec(String(init.body))?.[1]);
+    }
+
+    // A connection that never answers: the real fetch gives up after a minute.
     if (state.hang) {
-      return new Promise<Response>((_, reject) =>
-        init.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error)),
-      );
+      throw new TimedOut();
+    }
+
+    if (state.failAfter !== null && state.failAfter-- <= 0) {
+      throw new Error("error sending request");
     }
 
     // The next `drops` requests fail like a lost network does in Tauri's fetch.
@@ -69,6 +85,14 @@ function fakeDrive() {
     }
 
     const id = url.pathname.split("/").at(-1) ?? "";
+
+    if (url.pathname === "/drive/v3/files/generateIds") {
+      expect(url.searchParams.get("space")).toBe("appDataFolder");
+
+      const count = Number(url.searchParams.get("count"));
+
+      return json({ ids: Array.from({ length: count }, () => `r${++next}`) });
+    }
 
     if (url.pathname === "/drive/v3/changes/startPageToken") {
       return json({ startPageToken: String(changes.length) });
@@ -136,15 +160,29 @@ function fakeDrive() {
     if (url.pathname.startsWith("/upload/") && method === "POST") {
       const parts = String(init.body).split(/--waraqa[^\r]*\r\n/);
 
-      const meta = JSON.parse(parts[1].split("\r\n\r\n")[1].trim()) as { name: string };
+      const meta = JSON.parse(parts[1].split("\r\n\r\n")[1].trim()) as { id?: string; name: string };
+
+      if (meta.id && state.refuseIds) {
+        return json({ error: { message: "Invalid id" } }, 400);
+      }
+
+      if (meta.id && files.has(meta.id)) {
+        return json({ error: { message: "A file already exists with the provided ID." } }, 409);
+      }
 
       const body = parts[2].split("\r\n\r\n")[1].replace(/\r\n--waraqa.*--$/s, "");
 
-      const newId = `f${++next}`;
+      const newId = meta.id ?? `f${++next}`;
 
       files.set(newId, { name: meta.name, body });
 
       touch(newId);
+
+      if (state.loseReplies > 0) {
+        state.loseReplies--;
+
+        throw new Error(`error sending request for url (${url.href})`);
+      }
 
       return json({ id: newId });
     }
@@ -189,6 +227,12 @@ function fakeDrive() {
       .filter(([, f]) => name === undefined || f.name === name)
       .map(([fid, f]) => ({ id: fid, name: f.name, modifiedTime: MODIFIED }));
 
+    if (name !== undefined && state.late) {
+      files.set(state.late.id, state.late);
+
+      state.late = null;
+    }
+
     const from = Number(url.searchParams.get("pageToken") ?? 0);
 
     const to = state.pageSize ? from + state.pageSize : found.length;
@@ -231,97 +275,6 @@ const setup = () => {
 
   return { drive, transport };
 };
-
-/** A connection that takes `ms` to send the request, unless it's aborted first. */
-const wait = (ms: number, signal?: AbortSignal | null) =>
-  new Promise<void>((resolve, reject) => {
-    setTimeout(resolve, ms);
-
-    signal?.addEventListener("abort", () => reject(signal.reason as Error));
-  });
-
-describe("slow connections", () => {
-  it("gives a big upload the time it needs", async () => {
-    vi.useFakeTimers();
-
-    try {
-      const body = "x".repeat(8_000_000);
-
-      const drive = googleDriveTransport({
-        token: () => Promise.resolve("t"),
-        // 1 Mbit/s: 64 s for the body.
-        fetch: async (_url, init) => {
-          await wait(typeof init?.body === "string" ? init.body.length / 125 : 0, init?.signal);
-
-          return new Response('{"id":"f1"}', { headers: { Location: "https://www.googleapis.com/session" } });
-        },
-      });
-
-      const sent = drive.put("snapshots/a.json", body, "f1");
-
-      await vi.advanceTimersByTimeAsync(70_000);
-
-      expect((await sent).id).toBe("f1");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  /** A download sending one chunk every `every` ms, `chunks` times, then nothing more or the end. */
-  const download = (every: number, chunks: number, ends: boolean) =>
-    googleDriveTransport({
-      token: () => Promise.resolve("t"),
-      fetch: (_url, init) => {
-        let sent = 0;
-
-        const body = new ReadableStream<Uint8Array>({
-          async pull(controller) {
-            if (sent === chunks && ends) {
-              controller.close();
-
-              return;
-            }
-
-            await wait(sent === chunks ? 1e9 : every, init?.signal);
-
-            sent++;
-
-            controller.enqueue(new TextEncoder().encode("x"));
-          },
-        });
-
-        return Promise.resolve(new Response(body));
-      },
-    });
-
-  it("keeps a slow download going while data still arrives", async () => {
-    vi.useFakeTimers();
-
-    try {
-      const text = download(30_000, 5, true).read("f1");
-
-      await vi.advanceTimersByTimeAsync(200_000);
-
-      expect(await text).toBe("xxxxx");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("gives up on a download that stalls halfway", async () => {
-    vi.useFakeTimers();
-
-    try {
-      const failed = expect(download(1_000, 2, false).read("f1")).rejects.toThrow("did not answer in time");
-
-      await vi.advanceTimersByTimeAsync(100_000);
-
-      await failed;
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
 
 describe("googleDriveTransport", () => {
   it("sends bodies over Drive's 5 MB multipart limit as a resumable upload", async () => {
@@ -542,24 +495,185 @@ describe("googleDriveTransport", () => {
     expect(drive.state.calls.filter((c) => !c.startsWith("GET")).length).toBe(1);
   });
 
-  it("gives up on a connection that never answers", async () => {
+  it("doesn't try again after a timeout", async () => {
+    const { drive, transport } = setup();
+
+    drive.state.hang = true;
+
+    await expect(transport.read("a.json")).rejects.toBeInstanceOf(TimedOut);
+
+    expect(drive.state.calls.length).toBe(1);
+  });
+});
+
+describe("creating a batch", () => {
+  const POST = "POST /upload/drive/v3/files";
+
+  const LOOKUP = "GET /drive/v3/files";
+
+  const path = (seq: number) => `log/dev1/${String(seq).padStart(10, "0")}.json`;
+
+  beforeEach(() => {
     vi.useFakeTimers();
+  });
 
-    try {
-      const { drive, transport } = setup();
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-      drive.state.hang = true;
+  /** With reserved ids and one batch already uploaded, as after the first round of a run. */
+  const running = async () => {
+    const { drive, transport } = setup();
 
-      const read = transport.read("a.json");
+    await transport.prepare?.();
 
-      const failed = expect(read).rejects.toThrow("did not answer in time");
+    await transport.create(path(1), "1");
 
-      await vi.advanceTimersByTimeAsync(60_000);
+    drive.state.calls = [];
 
-      await failed;
-    } finally {
-      vi.useRealTimers();
-    }
+    return { drive, transport };
+  };
+
+  /** Runs a create past the pause before its second try. */
+  const settled = async <T>(work: Promise<T>) => {
+    const result = work.then(
+      (value) => ({ value, error: null }),
+      (error: unknown) => ({ value: null, error }),
+    );
+
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    return result;
+  };
+
+  const bodies = (drive: ReturnType<typeof fakeDrive>, name: string) =>
+    [...drive.files.values()].filter((f) => f.name === name).map((f) => f.body);
+
+  it("looks the name up for the first upload of a run", async () => {
+    const { drive, transport } = setup();
+
+    await transport.prepare?.();
+
+    drive.state.calls = [];
+
+    await transport.create(path(1), "1");
+
+    expect(drive.state.calls).toEqual([LOOKUP, POST]);
+  });
+
+  it("uploads in one request once a batch went through", async () => {
+    const { drive, transport } = await running();
+
+    expect(await transport.create(path(2), "2")).toMatchObject({ path: path(2) });
+
+    expect(drive.state.calls).toEqual([POST]);
+
+    expect(bodies(drive, path(2))).toEqual(["2"]);
+  });
+
+  it("sends a create once more after a lost reply, without a second copy", async () => {
+    const { drive, transport } = await running();
+
+    drive.state.loseReplies = 1;
+
+    const { value } = await settled(transport.create(path(2), "2"));
+
+    expect(value).toMatchObject({ id: drive.state.sentIds.at(-1), path: path(2) });
+
+    expect(drive.state.calls).toEqual([POST, POST]);
+
+    expect(bodies(drive, path(2))).toEqual(["2"]);
+  });
+
+  it("finds an upload that landed although no reply came back", async () => {
+    const { drive, transport } = await running();
+
+    drive.state.loseReplies = 1;
+
+    drive.state.failAfter = 1;
+
+    expect((await settled(transport.create(path(2), "2"))).error).toBeInstanceOf(Offline);
+
+    drive.state.failAfter = null;
+
+    drive.state.drops = 0;
+
+    expect((await settled(transport.create(path(2), "2 and more"))).value).toBe("exists");
+
+    expect(bodies(drive, path(2))).toEqual(["2"]);
+  });
+
+  it("says exists when the earlier upload lands after the name lookup", async () => {
+    const { drive, transport } = await running();
+
+    drive.state.drops = 2;
+
+    expect((await settled(transport.create(path(2), "2"))).error).toBeInstanceOf(Offline);
+
+    drive.state.late = { id: drive.state.sentIds.at(-1) ?? "", name: path(2), body: "2" };
+
+    expect((await settled(transport.create(path(2), "2 and more"))).value).toBe("exists");
+
+    expect(bodies(drive, path(2))).toEqual(["2"]);
+
+    // The next number is looked up again, then uploads are lean again.
+    drive.state.calls = [];
+
+    await transport.create(path(3), "2 and more");
+
+    await transport.create(path(4), "4");
+
+    expect(drive.state.calls).toEqual([LOOKUP, POST, POST]);
+  });
+
+  it("doesn't try again after a timeout, and looks the name up next time", async () => {
+    const { drive, transport } = await running();
+
+    drive.state.hang = true;
+
+    expect((await settled(transport.create(path(2), "2"))).error).toBeInstanceOf(TimedOut);
+
+    expect(drive.state.calls).toEqual([POST]);
+
+    drive.state.hang = false;
+
+    drive.state.calls = [];
+
+    await transport.create(path(2), "2");
+
+    expect(drive.state.calls).toEqual([LOOKUP, POST]);
+  });
+
+  it("looks every name up without reserved ids", async () => {
+    const { drive, transport } = setup();
+
+    await transport.create(path(1), "1");
+
+    await transport.create(path(2), "2");
+
+    expect(drive.state.calls).toEqual([LOOKUP, POST, LOOKUP, POST]);
+  });
+
+  it("drops ids Google refuses, so the batch still goes up", async () => {
+    const { drive, transport } = await running();
+
+    drive.state.refuseIds = true;
+
+    expect((await settled(transport.create(path(2), "2"))).error).toBeInstanceOf(Error);
+
+    expect((await settled(transport.create(path(2), "2"))).value).toMatchObject({ path: path(2) });
+
+    expect(drive.state.sentIds.at(-1)).toBeUndefined();
+  });
+
+  it("reserves ids only when they run low", async () => {
+    const { drive, transport } = setup();
+
+    await transport.prepare?.();
+
+    await transport.prepare?.();
+
+    expect(drive.state.calls).toEqual(["GET /drive/v3/files/generateIds"]);
   });
 });
 

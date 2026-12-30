@@ -2,6 +2,7 @@ mod auth;
 #[cfg(any(test, target_os = "android"))]
 mod background;
 mod crypto;
+mod drive;
 #[cfg(desktop)]
 mod jumplist;
 mod migrations;
@@ -66,10 +67,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .manage(auth::Auth::default())
         .manage(crypto::Keys::default())
+        .manage(drive::Drive::default())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations(migrations::DB_URL, migrations::all())
@@ -116,6 +117,7 @@ pub fn run() {
             crypto::crypto_encrypt,
             crypto::crypto_decrypt,
             crypto::crypto_forget,
+            drive::drive_fetch,
             share::take_incoming,
             #[cfg(desktop)]
             jumplist::take_launch,

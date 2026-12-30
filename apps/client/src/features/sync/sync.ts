@@ -1,4 +1,3 @@
-import { fetch } from "@tauri-apps/plugin-http";
 import { error as logError } from "@tauri-apps/plugin-log";
 import { create } from "zustand";
 import { rustCipher } from "../../crypto/cipher";
@@ -10,6 +9,7 @@ import type { DeviceStatus } from "../../sync/files";
 import { nextDelay } from "../../sync/transport/transport";
 import { useSettings } from "../settings/settings";
 import { accessToken, isSignedIn } from "./account";
+import { driveFetch } from "./driveFetch";
 import { deviceId, newestHlc, saveDeviceNames, sqliteStore } from "./store";
 
 // The one sync loop on this device: in the manager window on Windows, in the app's only window on Android.
@@ -185,7 +185,7 @@ export async function startSync() {
 
   engine = createEngine({
     transport: googleDriveTransport({
-      fetch,
+      fetch: driveFetch,
       token: accessToken,
       onSkew: (ms) => {
         const off = Math.abs(ms) > 2 * 60_000;
