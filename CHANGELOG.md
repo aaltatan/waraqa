@@ -3,6 +3,34 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.25 — 2026-12-31
+
+**On Android, open Waraqa once after updating**, so it can start syncing while it's closed. **On
+Windows, tick Start with Windows again** if you use it: this update still turns it off, later ones won't.
+
+### Added
+
+- **Share a picture to Waraqa** on Android: in another app choose **Share → Waraqa**, then pick the
+  size and quality. The picture becomes a new note, with any text that came along below it. One
+  picture at a time.
+- **Android syncs while the app is closed**, about every 15 minutes when it has a network. It sends
+  your last edits, brings other devices' changes and updates the home-screen widget. Before, it only
+  told you that something had changed.
+
+### Changed
+
+- Windows: double-clicking the tray icon opens the Notes Manager, as one click does, instead of making
+  a new note. One click also opens it without the short wait. For a new note, right-click the icon and
+  choose **New note**, or press `Ctrl+Alt+N`.
+
+### Fixed
+
+- Typing or pasting right after inserting a picture no longer replaces the picture.
+- Windows: updating Waraqa keeps your **Start with Windows** choice, starting with the update after
+  this one.
+- Android: after you share something to Waraqa, the back button closes what is open instead of leaving
+  the app.
+
 ## 0.1.24 — 2026-12-31
 
 ### Added
