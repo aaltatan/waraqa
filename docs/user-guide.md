@@ -346,7 +346,9 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   the text. After moving a note to the trash or archive, an **Undo** button shows at the bottom
   for a few seconds and brings it back.
 - **Share to Waraqa:** in another app (browser, messages, …) choose **Share → Waraqa**: the
-  shared text becomes a new note and opens for editing.
+  shared text becomes a new note and opens for editing. A **picture** works too, one at a time: choose
+  its size and quality, then **Insert** makes a new note with it (and any text that came along).
+  **Cancel** makes no note.
 - **Home-screen widget** (the phone's version of the desktop's floating notes): touch and hold an
   empty spot on the home screen → **Widgets** → **Waraqa**, and drag it where you want it.
   It shows the notes of the group you last had open in the app (from **☰**; "all notes" and

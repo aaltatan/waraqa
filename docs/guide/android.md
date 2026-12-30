@@ -71,6 +71,13 @@ The commands show up after you've opened Waraqa once, in the phone's language.
 In another app (browser, messages, …) choose **Share → Waraqa**: the shared text becomes a new note
 and opens for editing.
 
+You can share a **picture** too, such as a receipt or a screenshot. Waraqa first asks for its size and
+quality; choose **Large** when small print must stay readable. **Insert** makes a new note with the
+picture, and the text that came with it below. **Cancel** or the back button makes no note.
+
+Share one picture at a time: with several selected, Waraqa isn't in the share menu. If it says the
+picture can't be opened, save it as a JPG first.
+
 ## Reminders and notifications
 
 Reminders ring as a phone notification even when the app is closed. Tap it to open the note, then

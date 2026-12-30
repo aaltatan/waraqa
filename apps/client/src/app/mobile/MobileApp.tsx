@@ -411,7 +411,13 @@ export default function MobileApp() {
       return next;
     });
 
-  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome) + Number(selecting) + Number(shared !== null);
+  const depth =
+    Number(finding) +
+    Number(editing !== null) +
+    Number(drawer) +
+    Number(!atHome) +
+    Number(selecting) +
+    Number(shared !== null);
 
   useBackButton(depth, () => {
     if (finding) {
