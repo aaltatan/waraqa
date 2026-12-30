@@ -10,6 +10,7 @@ import { createGroup, type Group } from "../../features/groups/groups";
 import { colorHex, paperStyle, readableTextColor } from "../../features/notes/colors";
 import {
   createNote,
+  fromImage,
   fromText,
   deleteNoteForever,
   emptyTrash,
@@ -22,7 +23,7 @@ import { TaskBadge } from "../../features/notes/TaskBadge";
 import { useNotes } from "../../features/notes/useNotes";
 import { TemplatePicker } from "../../features/notes/TemplatePicker";
 import { useBulkMenu, useCardMenu, type CardActions } from "../../features/notes/useCardMenu";
-import { ImageDialog } from "../../features/notes/ImageDialog";
+import { ImageDialog, ImageForm } from "../../features/notes/ImageDialog";
 import { LinkPicker } from "../../features/notes/LinkPicker";
 import { changeNote, recordNew } from "../../features/notes/undo";
 import { UndoToast } from "../../features/notes/UndoToast";
@@ -237,7 +238,12 @@ export default function MobileApp() {
 
   const [editing, setEditing] = useState<string | null>(null);
 
-  // Links from outside: Share → Waraqa (text for a new note), the home-screen widget (open a note,
+  /** A picture shared from another app, waiting for its size and quality; its note is made on Insert. */
+  const [shared, setShared] = useState<{ file: File; text: string } | null>(null);
+
+  const inserting = useRef(false);
+
+  // Links from outside: Share → Waraqa (text or a picture for a new note), the home-screen widget (open a note,
   // or + for a new one in the group open here), the app icon's commands (new note, find, reminders)
   // and tapped notifications (open their note). Taken on start too: a link that launched the app
   // arrived before this page was listening.
@@ -267,6 +273,21 @@ export default function MobileApp() {
         closePalette();
 
         setDrawer(false);
+
+        setShared(null);
+
+        if (request.kind === "image") {
+          setEditing(null);
+
+          // An unreadable picture becomes an empty file, so the window says it can't be opened.
+          const bytes = await invoke("read_shared_image", { uri: request.uri })
+            .then((reply) => z.instanceof(ArrayBuffer).parse(reply))
+            .catch(() => new ArrayBuffer(0));
+
+          setShared({ file: new File([bytes], ""), text: request.text });
+
+          continue;
+        }
 
         if (request.kind === "find" || request.kind === "reminders") {
           setEditing(null);
@@ -390,7 +411,7 @@ export default function MobileApp() {
       return next;
     });
 
-  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome) + Number(selecting);
+  const depth = Number(finding) + Number(editing !== null) + Number(drawer) + Number(!atHome) + Number(selecting) + Number(shared !== null);
 
   useBackButton(depth, () => {
     if (finding) {
@@ -465,6 +486,28 @@ export default function MobileApp() {
     recordNew(id);
 
     setEditing(id);
+  }
+
+  async function insertShared(src: string, text: string) {
+    const { prefs } = useSettings.getState();
+
+    inserting.current = true;
+
+    try {
+      const id = await createNote({
+        color: prefs.noteColor,
+        font_family: prefs.noteFontFamily,
+        font_size: prefs.noteFontSize,
+        group_id: null,
+        ...fromImage(src, text),
+      });
+
+      setEditing(id);
+    } finally {
+      inserting.current = false;
+
+      setShared(null);
+    }
   }
 
   return (
@@ -612,6 +655,18 @@ export default function MobileApp() {
 
       <UndoToast />
 
+      {shared && (
+        <ImageForm
+          key={shared.file.lastModified}
+          file={shared.file}
+          used={0}
+          onInsert={(src) => void insertShared(src, shared.text)}
+          // On Insert it goes once its note opens: with nothing open in between, the back button's
+          // history entry (useBackButton) would be dropped and added again at the same time.
+          onClose={() => !inserting.current && setShared(null)}
+        />
+      )}
+
       {bulk.element}
     </div>
   );
@@ -620,6 +675,7 @@ export default function MobileApp() {
 /** A request from a link into the app (src-tauri/src/share.rs). */
 const Incoming = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
+  z.object({ kind: z.literal("image"), uri: z.string(), text: z.string() }),
   z.object({ kind: z.literal("new") }),
   z.object({ kind: z.literal("find") }),
   z.object({ kind: z.literal("reminders") }),
