@@ -3,6 +3,18 @@
 What changed in each version of Waraqa, newest first. Downloads are on the
 [Releases page](https://github.com/aaltatan/waraqa/releases).
 
+## 0.1.22 — 2026-12-30
+
+### Changed
+
+- **Edits reach your other devices sooner.** Waraqa uploads half a second after you stop typing, in
+  one step, and keeps its connection to Google Drive open between checks. This helps most on slow
+  internet. Update all your devices to get the full effect; older versions still sync with this one.
+- For two minutes after an edit on any of your devices, Waraqa checks for changes every 3 seconds. If
+  you chose to check less than once a minute, that stays as it is.
+- A device that was away catches up faster, because it downloads several changes at a time.
+- After the internet drops, Waraqa tries again sooner: first after 3 seconds, then less and less often.
+
 ## 0.1.21 — 2026-12-28
 
 **Update Waraqa on all your devices before you mark notes with Has placeholders.** If a device you
