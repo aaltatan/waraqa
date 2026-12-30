@@ -1,273 +1,257 @@
-//! Android's background check (SyncCheckWorker.kt): while the app is closed, look in Google Drive for
-//! log batches other devices wrote since this device last saw them, and say which notes they touch,
-//! so the worker can notify. It only reads: nothing is written to Drive or merged into the
-//! database. The app applies the batches as usual when it next syncs (docs/decisions/0019).
+//! Android's background sync (SyncCheckWorker.kt): while the app is closed, the app's own sync engine
+//! runs in a page nobody sees. That page is this app's index.html in a plain WebView, without Tauri:
+//! background.js sends the page's `invoke` calls to Kotlin, which passes them on to `Session::invoke`
+//! here. So merging stays in one place, sync/merge.ts (docs/decisions/0027).
 
-use std::collections::{BTreeMap, HashMap};
-use std::time::Duration;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
+use sqlx::sqlite::{SqliteArguments, SqlitePool, SqliteValueRef};
+use sqlx::{Column, Row, Sqlite, TypeInfo, ValueRef};
 
-use serde::{Deserialize, Serialize};
-use tauri_plugin_http::reqwest::{self, Client};
+use crate::crypto::{self, Keys};
+use crate::drive::{self, Drive};
 
-/// Gives up once the network is quiet for `idle`. No limit on the whole download: on slow
-/// internet a big batch would never finish, and be downloaded again at every check.
-fn client(idle: Duration) -> reqwest::Result<Client> {
-    Client::builder().connect_timeout(idle).read_timeout(idle).build()
+#[derive(Clone, Copy, PartialEq)]
+enum Holder {
+    App,
+    Background,
 }
 
-/// At most this many batches per device per check (the newest ones), so a long-quiet phone doesn't
-/// download a backlog the app will read anyway.
-const MAX_BATCHES: usize = 20;
-
-/// A device this one hasn't read yet (new, or still syncing for the first time): only its newest few.
-const MAX_UNSEEN: usize = 3;
-
-/// A log batch to read: `log/<device>/<seq>.json`.
-#[derive(Debug, PartialEq)]
-struct Wanted {
-    device: String,
-    seq: u64,
-    file_id: String,
+/// Who may sync now. The app and the background page run in one process, each with an engine of its
+/// own; two rounds at once could both upload under the same batch number.
+struct Turn {
+    holder: Option<Holder>,
+    /// The background synced since the app's last round: what the app holds in memory is outdated.
+    app_stale: bool,
 }
 
-/// The batches other devices wrote after `seen[device]`, oldest first. `files` are (id, path) pairs.
-fn wanted(files: &[(String, String)], own: &str, seen: &HashMap<String, u64>) -> Vec<Wanted> {
-    let mut by_device: BTreeMap<&str, Vec<(u64, &str)>> = BTreeMap::new();
+#[cfg(target_os = "android")]
+static TURN: std::sync::Mutex<Turn> = std::sync::Mutex::new(Turn::new());
 
-    for (id, path) in files {
-        let Some(rest) = path.strip_prefix("log/") else {
-            continue;
-        };
+impl Turn {
+    const fn new() -> Self {
+        Turn { holder: None, app_stale: false }
+    }
 
-        let Some((device, name)) = rest.split_once('/') else {
-            continue;
-        };
+    fn begin_background(&mut self) -> bool {
+        if self.holder.is_some() {
+            return false;
+        }
 
-        let Some(seq) = name.strip_suffix(".json").and_then(|s| s.parse::<u64>().ok()) else {
-            continue;
-        };
+        self.holder = Some(Holder::Background);
 
-        if device != own && seq > seen.get(device).copied().unwrap_or(0) {
-            by_device.entry(device).or_default().push((seq, id));
+        self.app_stale = true;
+
+        true
+    }
+
+    /// "go", "stale" (go, but read everything again first) or "busy" (try again soon).
+    fn begin_app(&mut self) -> &'static str {
+        if self.holder == Some(Holder::Background) {
+            return "busy";
+        }
+
+        self.holder = Some(Holder::App);
+
+        if std::mem::take(&mut self.app_stale) { "stale" } else { "go" }
+    }
+
+    fn end(&mut self, who: Holder) {
+        if self.holder == Some(who) {
+            self.holder = None;
         }
     }
+}
 
-    let mut out = Vec::new();
+/// The app is about to sync (features/sync/sync.ts).
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn sync_begin() -> &'static str {
+    TURN.lock().unwrap().begin_app()
+}
 
-    for (device, mut seqs) in by_device {
-        seqs.sort_unstable();
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn sync_end() {
+    TURN.lock().unwrap().end(Holder::App);
+}
 
-        seqs.dedup_by_key(|(seq, _)| *seq);
+/// What the page's commands work on. The database is opened with the SQLite the app itself uses:
+/// Android's own copy in the same process wouldn't see the app's locks, and could damage the file.
+struct Session {
+    db: SqlitePool,
+    drive: Drive,
+    keys: Keys,
+    token: Option<String>,
+}
 
-        let cap = if seen.contains_key(device) { MAX_BATCHES } else { MAX_UNSEEN };
+#[derive(Deserialize)]
+struct Query {
+    query: String,
+    values: Vec<Value>,
+}
 
-        let skip = seqs.len().saturating_sub(cap);
+#[derive(Deserialize)]
+struct Fetch {
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
 
-        out.extend(seqs.into_iter().skip(skip).map(|(seq, id)| Wanted {
-            device: device.to_string(),
-            seq,
-            file_id: id.to_string(),
-        }));
+#[derive(Deserialize)]
+struct Token {
+    force: bool,
+}
+
+#[derive(Deserialize)]
+struct Keyring {
+    keyring: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Items {
+    items: Vec<crypto::Item>,
+}
+
+fn parse<T: DeserializeOwned>(args: &str) -> Result<T, String> {
+    serde_json::from_str(args).map_err(|e| e.to_string())
+}
+
+/// Binds values as tauri-plugin-sql does, so a row comes out the same whoever wrote it.
+fn bound<'q>(query: &'q str, values: &[Value]) -> sqlx::query::Query<'q, Sqlite, SqliteArguments<'q>> {
+    values.iter().fold(sqlx::query(query), |q, value| match value {
+        Value::Null => q.bind(None::<String>),
+        Value::String(s) => q.bind(s.clone()),
+        Value::Number(n) => q.bind(n.as_f64().unwrap_or_default()),
+        other => q.bind(other.to_string()),
+    })
+}
+
+fn to_json(value: SqliteValueRef) -> Result<Value, sqlx::Error> {
+    use sqlx::{Decode, Type};
+
+    fn decode<'r, T: Decode<'r, Sqlite> + Type<Sqlite>>(value: SqliteValueRef<'r>) -> Result<T, sqlx::Error> {
+        T::decode(value).map_err(sqlx::Error::Decode)
     }
 
-    out
+    if value.is_null() {
+        return Ok(Value::Null);
+    }
+
+    let kind = value.type_info().name().to_string();
+
+    Ok(match kind.as_str() {
+        "INTEGER" => decode::<i64>(value)?.into(),
+        "REAL" => decode::<f64>(value)?.into(),
+        "TEXT" => decode::<String>(value)?.into(),
+        // The app has no other columns; guessing could upload a wrong value.
+        _ => return Err(sqlx::Error::Decode(format!("unexpected column type {kind}").into())),
+    })
 }
 
-#[derive(Deserialize)]
-struct Envelope {
-    id: String,
-    #[serde(rename = "type")]
-    kind: String,
-    hlc: String,
-    deleted: bool,
-    encrypted: bool,
-    payload: String,
-}
+impl Session {
+    /// Fails unless the database is at this app version's schema: after an update, the app has to be
+    /// opened once to migrate it.
+    async fn open(path: &str) -> Result<Self, String> {
+        let db = SqlitePool::connect(&format!("sqlite:{path}")).await.map_err(|e| e.to_string())?;
 
-#[derive(Deserialize)]
-struct Batch {
-    changes: Vec<Envelope>,
-}
+        let version: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+            .fetch_one(&db)
+            .await
+            .map_err(|e| e.to_string())?;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct NotePayload {
-    #[serde(default)]
-    title: Option<String>,
-    #[serde(default)]
-    trashed_at: Option<f64>,
-}
+        let expected = crate::migrations::all().iter().map(|m| m.version).max();
 
-/// A note another device changed. `title` is None when encryption is on and this device has no key.
-#[derive(Debug, PartialEq, Serialize)]
-struct Changed {
-    id: String,
-    title: Option<String>,
-    device: String,
-}
+        if version != expected {
+            db.close().await;
 
-/// Whether `device` made the change stamped `hlc` (its last part is the end of the device id, lib/hlc.ts).
-/// A device also uploads notes it didn't change: all of them, when encryption is turned on.
-fn made_by(hlc: &str, device: &str) -> bool {
-    hlc.rsplit('-').next().is_some_and(|node| device.replace('-', "").ends_with(node))
-}
+            return Err(format!("database version {version:?}, expected {expected:?}"));
+        }
 
-/// The live notes `device` changed in a batch (deleted and trashed ones are skipped). `open` decrypts a payload.
-fn notes_in(body: &str, device: &str, open: &dyn Fn(&str, &str) -> Option<String>) -> Vec<Changed> {
-    let Ok(batch) = serde_json::from_str::<Batch>(body) else {
-        return Vec::new();
-    };
+        Ok(Session { db, drive: Drive::default(), keys: Keys::default(), token: None })
+    }
 
-    batch
-        .changes
-        .into_iter()
-        .filter(|e| e.kind == "note" && !e.deleted && made_by(&e.hlc, device))
-        .filter_map(|e| {
-            let plain = if e.encrypted {
-                // The same associated data the engine seals with (sealedFor in sync/engine.ts).
-                open(&e.payload, &format!("{}|{}|{}", e.id, e.kind, e.deleted))
-            } else {
-                Some(e.payload)
-            };
+    async fn execute(&self, q: Query) -> Result<Value, sqlx::Error> {
+        let done = bound(&q.query, &q.values).execute(&self.db).await?;
 
-            let payload = plain.and_then(|p| serde_json::from_str::<NotePayload>(&p).ok());
+        Ok(json!([done.rows_affected(), done.last_insert_rowid()]))
+    }
 
-            if payload.as_ref().is_some_and(|p| p.trashed_at.is_some()) {
-                return None;
+    async fn select(&self, q: Query) -> Result<Value, sqlx::Error> {
+        let mut out = Vec::new();
+
+        for row in bound(&q.query, &q.values).fetch_all(&self.db).await? {
+            let mut object = Map::new();
+
+            for (i, column) in row.columns().iter().enumerate() {
+                object.insert(column.name().to_string(), to_json(row.try_get_raw(i)?)?);
             }
 
-            Some(Changed {
-                id: e.id,
-                title: payload.and_then(|p| p.title),
-                device: device.to_string(),
-            })
+            out.push(Value::Object(object));
+        }
+
+        Ok(Value::Array(out))
+    }
+
+    /// The commands syncing needs, with the names and replies the app's page gets from Tauri.
+    async fn invoke(&mut self, cmd: &str, args: &str) -> Result<Value, String> {
+        let sql = |e: sqlx::Error| e.to_string();
+
+        Ok(match cmd {
+            "plugin:sql|load" => json!(crate::migrations::DB_URL),
+            "plugin:sql|execute" => self.execute(parse(args)?).await.map_err(sql)?,
+            "plugin:sql|select" => self.select(parse(args)?).await.map_err(sql)?,
+            "drive_fetch" => {
+                let f: Fetch = parse(args)?;
+
+                json!(drive::fetch(&self.drive, f.method, f.url, f.headers, f.body).await?)
+            }
+            "auth_signed_in" => json!(crate::auth::auth_signed_in()?),
+            "auth_token" => {
+                // A session is much shorter than the hour a token lasts.
+                if self.token.is_none() || parse::<Token>(args)?.force {
+                    self.token = Some(crate::auth::fresh_token().await?);
+                }
+
+                json!(self.token)
+            }
+            "crypto_status" => json!(crypto::status(&self.keys, parse::<Keyring>(args)?.keyring)?),
+            "crypto_encrypt" => json!(crypto::encrypt(&self.keys, &parse::<Items>(args)?.items)?),
+            "crypto_decrypt" => json!(crypto::decrypt(&self.keys, &parse::<Items>(args)?.items)?),
+            // The whole session is the background's turn (`begin`).
+            "sync_begin" => json!("go"),
+            "sync_end" => Value::Null,
+            _ => return Err(format!("no command {cmd} in the background")),
         })
-        .collect()
+    }
 }
 
 #[cfg(target_os = "android")]
 mod android {
-    use std::collections::HashMap;
-    use std::time::Duration;
+    use std::sync::{Mutex, OnceLock};
 
     use jni::JNIEnv;
     use jni::objects::{JClass, JObject, JString};
-    use jni::sys::jstring;
-    use serde::{Deserialize, Serialize};
-    use tauri_plugin_http::reqwest::Client;
+    use jni::sys::{jbyteArray, jstring};
+    use serde_json::json;
+    use tauri::async_runtime::block_on;
+    use tauri::utils::assets::AssetKey;
 
-    use super::{Changed, client, notes_in, wanted};
+    use super::{Holder, Session, TURN};
 
-    /// What the worker gets back: the notes, the newest batch seen per device, and device names.
-    #[derive(Serialize, Default)]
-    struct Report {
-        notes: Vec<Changed>,
-        seen: HashMap<String, u64>,
-        names: HashMap<String, String>,
-    }
+    /// Locked during each command, so `end` waits for a running upload before the app gets its turn.
+    static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
-    const API: &str = "https://www.googleapis.com/drive/v3/files";
+    /// The app's own page files, built into this library.
+    static CONTEXT: OnceLock<tauri::Context> = OnceLock::new();
 
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct FileList {
-        files: Vec<File>,
-        next_page_token: Option<String>,
-    }
+    /// Runs before the page's scripts: stands in for what Tauri sets up in the app's own page.
+    const SHIM: &str = include_str!("background.js");
 
-    #[derive(Deserialize)]
-    struct File {
-        id: String,
-        name: String,
-    }
-
-    #[derive(Deserialize)]
-    struct Status {
-        name: String,
-    }
-
-    async fn get(client: &Client, token: &str, url: &str) -> Result<String, String> {
-        let res = client.get(url).bearer_auth(token).send().await.map_err(|e| e.to_string())?;
-
-        if !res.status().is_success() {
-            return Err(format!("Google Drive replied {}", res.status()));
-        }
-
-        res.text().await.map_err(|e| e.to_string())
-    }
-
-    async fn check(own: &str, seen: HashMap<String, u64>) -> Result<Report, String> {
-        let token = crate::auth::fresh_token().await?;
-
-        let client = client(Duration::from_secs(60)).map_err(|e| e.to_string())?;
-
-        let mut files = Vec::new();
-
-        let mut page: Option<String> = None;
-
-        loop {
-            let mut url = format!(
-                "{API}?spaces=appDataFolder&pageSize=1000&q=trashed%20%3D%20false&fields=nextPageToken,files(id,name)"
-            );
-
-            if let Some(p) = &page {
-                url.push_str(&format!("&pageToken={p}"));
-            }
-
-            let list: FileList = serde_json::from_str(&get(&client, &token, &url).await?).map_err(|e| e.to_string())?;
-
-            files.extend(list.files.into_iter().map(|f| (f.id, f.name)));
-
-            match list.next_page_token {
-                Some(p) => page = Some(p),
-                None => break,
-            }
-        }
-
-        let todo = wanted(&files, own, &seen);
-
-        let mut report = Report { seen, ..Report::default() };
-
-        if todo.is_empty() {
-            return Ok(report);
-        }
-
-        // Only when needed: without a key the notes still count, just without titles.
-        let key = crate::crypto::stored_key().ok().flatten();
-
-        let open = |text: &str, ad: &str| key.as_ref().and_then(|k| crate::crypto::open_payload(k, text, ad).ok());
-
-        for w in &todo {
-            let body = get(&client, &token, &format!("{API}/{}?alt=media", w.file_id)).await?;
-
-            report.notes.extend(notes_in(&body, &w.device, &open));
-
-            report.seen.insert(w.device.clone(), w.seq);
-        }
-
-        for (id, path) in &files {
-            let Some(device) = path.strip_prefix("devices/").and_then(|p| p.strip_suffix(".json")) else {
-                continue;
-            };
-
-            if todo.iter().any(|w| w.device == device)
-                && let Ok(status) = serde_json::from_str::<Status>(
-                    &get(&client, &token, &format!("{API}/{id}?alt=media")).await?,
-                )
-            {
-                report.names.insert(device.to_string(), status.name);
-            }
-        }
-
-        Ok(report)
-    }
-
-    fn run(env: &mut JNIEnv, context: &JObject, own: &JString, seen: &JString) -> Result<String, String> {
-        let own: String = env.get_string(own).map_err(|e| e.to_string())?.into();
-
-        let seen: String = env.get_string(seen).map_err(|e| e.to_string())?.into();
-
-        let seen: HashMap<String, u64> = serde_json::from_str(&seen).map_err(|e| e.to_string())?;
+    fn start(env: &mut JNIEnv, context: &JObject, path: &JString) -> Result<(), String> {
+        let path: String = env.get_string(path).map_err(|e| e.to_string())?.into();
 
         // The worker may run with no activity, so the keystore gets its context from here rather
         // than from the one Tauri sets up when the app opens.
@@ -278,25 +262,97 @@ mod android {
 
         keyring_core::set_default_store(store);
 
-        let report = tauri::async_runtime::block_on(check(&own, seen))?;
+        let session = block_on(Session::open(&path))?;
 
-        serde_json::to_string(&report).map_err(|e| e.to_string())
+        *SESSION.lock().map_err(|e| e.to_string())? = Some(session);
+
+        Ok(())
     }
 
-    /// `RemoteCheck.check(context, deviceId, seenJson)` in SyncCheckWorker.kt: a Report as JSON, or
-    /// `{"error": "..."}`.
+    /// `BackgroundSync.begin`: null when the page may start, else why not.
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_waraqa_app_RemoteCheck_check<'local>(
+    pub extern "system" fn Java_com_waraqa_app_BackgroundSync_begin<'local>(
         mut env: JNIEnv<'local>,
         _class: JClass<'local>,
         context: JObject<'local>,
-        own: JString<'local>,
-        seen: JString<'local>,
+        path: JString<'local>,
     ) -> jstring {
-        let json = run(&mut env, &context, &own, &seen)
-            .unwrap_or_else(|e| serde_json::json!({ "error": e }).to_string());
+        let result = if TURN.lock().unwrap().begin_background() {
+            start(&mut env, &context, &path).inspect_err(|_| TURN.lock().unwrap().end(Holder::Background))
+        } else {
+            Err("the app is syncing".into())
+        };
 
-        env.new_string(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+        match result {
+            Ok(()) => std::ptr::null_mut(),
+            Err(e) => env.new_string(e).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+        }
+    }
+
+    /// `BackgroundSync.invoke`: `{"ok": …}` or `{"error": "…"}`.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_waraqa_app_BackgroundSync_invoke<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        cmd: JString<'local>,
+        args: JString<'local>,
+    ) -> jstring {
+        let mut run = || -> Result<serde_json::Value, String> {
+            let cmd: String = env.get_string(&cmd).map_err(|e| e.to_string())?.into();
+
+            let args: String = env.get_string(&args).map_err(|e| e.to_string())?.into();
+
+            let mut session = SESSION.lock().map_err(|e| e.to_string())?;
+
+            block_on(session.as_mut().ok_or("the background sync has ended")?.invoke(&cmd, &args))
+        };
+
+        let reply = match run() {
+            Ok(value) => json!({ "ok": value }),
+            Err(e) => json!({ "error": e }),
+        };
+
+        env.new_string(reply.to_string()).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }
+
+    /// `BackgroundSync.end`: after this the app may sync again.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_waraqa_app_BackgroundSync_end(_env: JNIEnv, _class: JClass) {
+        if let Some(session) = SESSION.lock().ok().and_then(|mut s| s.take()) {
+            block_on(session.db.close());
+        }
+
+        TURN.lock().unwrap().end(Holder::Background);
+    }
+
+    /// `BackgroundSync.appClosed`: the app's page is gone, maybe in the middle of a round.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_waraqa_app_BackgroundSync_appClosed(_env: JNIEnv, _class: JClass) {
+        TURN.lock().unwrap().end(Holder::App);
+    }
+
+    /// `BackgroundSync.asset`: one of the app's page files, or null.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_waraqa_app_BackgroundSync_asset<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        path: JString<'local>,
+    ) -> jbyteArray {
+        let Ok(path) = env.get_string(&path).map(String::from) else {
+            return std::ptr::null_mut();
+        };
+
+        let Some(file) = CONTEXT.get_or_init(crate::context).assets().get(&AssetKey::from(path.as_str())) else {
+            return std::ptr::null_mut();
+        };
+
+        let bytes = if path == "/index.html" {
+            String::from_utf8_lossy(&file).replacen("<head>", &format!("<head><script>{SHIM}</script>"), 1).into_bytes()
+        } else {
+            file.into_owned()
+        };
+
+        env.byte_array_from_slice(&bytes).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
     }
 }
 
@@ -304,119 +360,90 @@ mod android {
 mod tests {
     use super::*;
 
-    fn files(paths: &[&str]) -> Vec<(String, String)> {
-        paths.iter().map(|p| (format!("id:{p}"), p.to_string())).collect()
-    }
-
     #[test]
-    fn wants_only_other_devices_batches_after_seen() {
-        let list = files(&[
-            "log/me/0000000009.json",
-            "log/laptop/0000000004.json",
-            "log/laptop/0000000005.json",
-            "log/laptop/0000000006.json",
-            "devices/laptop.json",
-            "snapshots/laptop.json",
-        ]);
+    fn app_and_background_take_turns() {
+        let mut turn = Turn::new();
 
-        let seen = HashMap::from([("laptop".to_string(), 4)]);
+        assert_eq!(turn.begin_app(), "go");
 
-        let got: Vec<u64> = wanted(&list, "me", &seen).iter().map(|w| w.seq).collect();
+        assert!(!turn.begin_background());
 
-        assert_eq!(got, vec![5, 6]);
+        turn.end(Holder::App);
+
+        assert!(turn.begin_background());
+
+        assert_eq!(turn.begin_app(), "busy");
+
+        // Only the holder can end its turn.
+        turn.end(Holder::App);
+
+        assert_eq!(turn.begin_app(), "busy");
+
+        turn.end(Holder::Background);
+
+        // Told once that the background synced in between.
+        assert_eq!(turn.begin_app(), "stale");
+
+        assert_eq!(turn.begin_app(), "go");
     }
 
-    #[test]
-    fn caps_a_device_not_read_yet_to_its_newest_batches() {
-        let paths: Vec<String> = (1..=10).map(|s| format!("log/new/{s:010}.json")).collect();
+    /// A database file at `version`, with a table like the app's.
+    fn database(name: &str, version: i64) -> String {
+        let path = std::env::temp_dir().join(format!("waraqa-{name}-{}.db", std::process::id()));
 
-        let list = files(&paths.iter().map(String::as_str).collect::<Vec<_>>());
+        let _ = std::fs::remove_file(&path);
 
-        let got: Vec<u64> = wanted(&list, "me", &HashMap::new()).iter().map(|w| w.seq).collect();
+        let path = path.to_string_lossy().into_owned();
 
-        assert_eq!(got, vec![8, 9, 10]);
-    }
+        tauri::async_runtime::block_on(async {
+            let db = SqlitePool::connect(&format!("sqlite:{path}?mode=rwc")).await.unwrap();
 
-    #[test]
-    fn lists_live_notes_with_titles_and_decrypts() {
-        let plain = r#"{"title":"Shopping","trashedAt":null}"#;
-
-        let body = serde_json::json!({ "changes": [
-            { "id": "n1", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": plain },
-            { "id": "n2", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": r#"{"title":"Old","trashedAt":5}"# },
-            { "id": "n3", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": true, "encrypted": false, "payload": "{}" },
-            { "id": "g1", "type": "group", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": false, "payload": "{}" },
-            { "id": "n4", "type": "note", "hlc": "0000000000001-0000-laptop", "deleted": false, "encrypted": true, "payload": "sealed" },
-        ]})
-        .to_string();
-
-        let open = |text: &str, ad: &str| (text == "sealed" && ad == "n4|note|false").then(|| r#"{"title":"Secret"}"#.to_string());
-
-        let got = notes_in(&body, "laptop", &open);
-
-        let ids: Vec<(&str, Option<&str>)> = got.iter().map(|c| (c.id.as_str(), c.title.as_deref())).collect();
-
-        assert_eq!(ids, vec![("n1", Some("Shopping")), ("n4", Some("Secret"))]);
-    }
-
-    #[test]
-    fn keeps_a_note_without_title_when_it_cannot_decrypt() {
-        let body = r#"{"changes":[{"id":"n1","type":"note","hlc":"0000000000001-0000-laptop","deleted":false,"encrypted":true,"payload":"x"}]}"#;
-
-        let got = notes_in(body, "laptop", &|_, _| None);
-
-        assert_eq!(got, vec![Changed { id: "n1".into(), title: None, device: "laptop".into() }]);
-    }
-
-    #[test]
-    fn leaves_out_notes_a_device_only_uploaded_again() {
-        let laptop = "019a0000-0000-7000-8000-00000000000b";
-
-        let note = |id: &str, node: &str| {
-            serde_json::json!({ "id": id, "type": "note", "hlc": format!("0000000000001-0000-{node}"), "deleted": false, "encrypted": false, "payload": "{}" })
-        };
-
-        let body = serde_json::json!({ "changes": [note("from-phone", "0000000a"), note("from-laptop", "0000000b")] });
-
-        let got = notes_in(&body.to_string(), laptop, &|_, _| None);
-
-        let ids: Vec<&str> = got.iter().map(|c| c.id.as_str()).collect();
-
-        assert_eq!(ids, vec!["from-laptop"]);
-    }
-
-    /// Answers one request with ten bytes, one every `every`, and reads them with a client that waits `idle`.
-    fn download(every: Duration, idle: Duration) -> reqwest::Result<String> {
-        use std::io::{Read, Write};
-
-        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-
-        let url = format!("http://{}/", server.local_addr().unwrap());
-
-        std::thread::spawn(move || {
-            let (mut stream, _) = server.accept().unwrap();
-
-            let _ = stream.read(&mut [0u8; 2048]);
-
-            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n");
-
-            for _ in 0..10 {
-                std::thread::sleep(every);
-
-                let _ = stream.write_all(b"x");
+            for sql in [
+                "CREATE TABLE _sqlx_migrations (version INTEGER)",
+                "CREATE TABLE notes (id TEXT, pinned INTEGER, sort_order REAL, updated_at INTEGER)",
+                &format!("INSERT INTO _sqlx_migrations VALUES ({version})"),
+            ] {
+                sqlx::query(sql).execute(&db).await.unwrap();
             }
+
+            db.close().await;
         });
 
-        tauri::async_runtime::block_on(async { client(idle)?.get(url).send().await?.text().await })
+        path
     }
 
     #[test]
-    fn keeps_a_slow_download_going_but_gives_up_on_a_stalled_one() {
-        let ms = Duration::from_millis;
+    fn stores_and_reads_values_like_the_sql_plugin() {
+        let path = database("values", crate::migrations::all().iter().map(|m| m.version).max().unwrap());
 
-        // Takes twice as long as the limit in all, but never goes quiet that long.
-        assert_eq!(download(ms(200), ms(1000)).unwrap(), "xxxxxxxxxx");
+        tauri::async_runtime::block_on(async {
+            let mut session = Session::open(&path).await.unwrap();
 
-        assert!(download(ms(3000), ms(300)).is_err());
+            // A time in ms goes in as a float and has to come back as the same whole number.
+            let args = json!({ "query": "INSERT INTO notes VALUES ($1, $2, $3, $4)", "values": ["أ", 1, null, 1798675200123i64] });
+
+            session.invoke("plugin:sql|execute", &args.to_string()).await.unwrap();
+
+            let args = json!({ "query": "SELECT * FROM notes", "values": [] });
+
+            let rows = session.invoke("plugin:sql|select", &args.to_string()).await.unwrap();
+
+            assert_eq!(rows, json!([{ "id": "أ", "pinned": 1, "sort_order": null, "updated_at": 1798675200123i64 }]));
+
+            assert!(session.invoke("quit", "{}").await.is_err());
+
+            session.db.close().await;
+        });
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn leaves_a_database_of_another_app_version_alone() {
+        let path = database("old", 1);
+
+        assert!(tauri::async_runtime::block_on(Session::open(&path)).is_err());
+
+        let _ = std::fs::remove_file(path);
     }
 }

@@ -19,6 +19,11 @@ mod windows;
 #[cfg(desktop)]
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// The app's configuration and page files. In one place, as they are built into the library here.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
@@ -125,6 +130,10 @@ pub fn run() {
             jumplist::set_jump_list,
             #[cfg(target_os = "android")]
             share::share_text,
+            #[cfg(target_os = "android")]
+            background::sync_begin,
+            #[cfg(target_os = "android")]
+            background::sync_end,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
@@ -174,6 +183,6 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running tauri application");
 }

@@ -152,11 +152,25 @@ pub async fn drive_fetch(
     body: Option<String>,
 ) -> Result<Reply, String> {
     // Only the main window syncs.
-    if webview.label() != "main" || !Url::parse(&url).is_ok_and(|u| allowed(&u)) {
+    if webview.label() != "main" {
         return Err("forbidden".into());
     }
 
-    send(&drive, IDLE, Request { method, url, headers, body }).await
+    fetch(&drive, method, url, headers, body).await
+}
+
+pub async fn fetch(
+    drive: &Drive,
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+) -> Result<Reply, String> {
+    if !Url::parse(&url).is_ok_and(|u| allowed(&u)) {
+        return Err("forbidden".into());
+    }
+
+    send(drive, IDLE, Request { method, url, headers, body }).await
 }
 
 #[cfg(test)]

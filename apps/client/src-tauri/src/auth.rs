@@ -433,9 +433,9 @@ pub async fn auth_token(auth: State<'_, Auth>, force: bool) -> Result<String, St
     Ok(reply.access_token)
 }
 
-/// Android background check: an access token from the stored refresh token, without the app's state.
+/// Android background sync: an access token from the stored refresh token, without the app's state.
 /// A revoked token is left for the app to notice, so this never signs the user out.
-#[cfg(target_os = "android")]
+#[cfg(any(test, target_os = "android"))]
 pub async fn fresh_token() -> Result<String, String> {
     configured()?;
 

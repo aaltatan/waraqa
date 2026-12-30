@@ -293,8 +293,8 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   another device adds or edits a note and you aren't using Waraqa, a notification says which
   note and on which device. Turn it off with **Notify me when another device adds or edits a
   note**. On Android it shows when the app is in the background, and even when it's closed: the
-  phone checks about every 15 minutes (Android doesn't allow more often) while it has a network.
-  Tap it to open the note; the change itself arrives as soon as the app opens.
+  phone syncs about every 15 minutes (Android doesn't allow more often) while it has a network, and
+  the widget then shows the changes. Tap the notification to open the note.
   **Quit** from the tray sends your last edits first, which can take a few seconds. On Android
   the app also syncs as you leave it. The manager's sidebar shows when it last synced. Where notes
   sit on this screen stays on this computer. If a note was edited on two devices at the same
@@ -354,7 +354,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
   the next note or up for the previous one, and tap a card to open it for editing. (Widgets can't be
   swiped sideways: the home screen uses that to change pages.) The small number at the bottom
   says which note you're on, such as 3 / 12, and the badge in the top corner names the group (or
-  says **All notes**). **+** in the corner makes a new note in that group. The widget catches up with your changes when you leave the app.
+  says **All notes**). **+** in the corner makes a new note in that group. The widget catches up with your changes when you leave the app, and with other devices' changes about every 15 minutes while the app is closed.
 - **Commands on the app icon:** touch and hold the Waraqa icon for **New note** (in the group you
   last had open), **Find a note** and **Reminders**. Drag one to the home screen to keep it as its
   own icon. They show up after you've opened the app once, in the phone's language.
@@ -372,7 +372,7 @@ Every feature on one page, in short. For step-by-step help with pictures, start 
 - **Reminders** ring as a phone notification even when the app is closed; tap it to open the
   note, then **Snooze…** (5, 10 or 30 minutes, 1 hour, or 9:00 tomorrow) or **Done**. The app asks you to allow notifications after you sign in, or with the first reminder.
   Done (or Snooze) on one device also clears the reminder on your other devices once they sync.
-  The phone learns about reminders when the app syncs: open it once after adding, changing or finishing
+  The phone learns about reminders when the app is open: open it once after adding, changing or finishing
   one on another device, or a new one won't ring there and a finished one still can.
 - The phone's back button closes the note, the menu or the page you're on.
 - Get it from [Download and install](index.md#download-and-install), or build it yourself with [Build the Android app](install-android.md).

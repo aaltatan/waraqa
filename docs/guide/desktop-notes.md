@@ -20,7 +20,7 @@ Any of these makes a new note on the desktop:
 
 - `Ctrl+Alt+N`, from anywhere in Windows.
 - **+ New note** in the Notes Manager (`Ctrl+N` there). If a group is open, the note goes into it.
-- Double-click the tray icon, or tray menu → **New note**.
+- Right-click the tray icon → **New note**.
 - **New note from the clipboard:** copy some text (`Ctrl+C`), then press `Ctrl+Alt+V` (or tray menu
   → **New note from clipboard**). The text becomes a new note.
 

@@ -66,7 +66,8 @@ The `.exe` is a single file. Copy it to any other Windows PC to install there to
 ## Updating
 
 Build a new installer (steps 1–2) and run it. It replaces the old version and **keeps your
-notes**. There's no auto-update; that would need a signing key and a place to host updates, and
+notes** and your **Start with Windows** choice. (Up to version 0.1.24, updating turned Start with Windows off:
+tick it again once after installing a newer version.) There's no auto-update; that would need a signing key and a place to host updates, and
 isn't planned.
 
 ## Where your data lives

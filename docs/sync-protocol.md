@@ -132,7 +132,7 @@ A push can't be "rejected": conflicts are found and merged when pulling (§7).
 
 ## 6. Pull (get other devices' changes)
 
-1. Every `syncEvery` seconds (device setting, default 10; Android schedules nothing while hidden;
+1. Every `syncEvery` seconds (device setting, default 10; Android schedules nothing while hidden, but runs a round about every 15 minutes with the app closed ([ADR 0027](decisions/0027-android-background-sync.md));
    every 3 s for 2 minutes after an edit here or on another device, unless the setting is over a
    minute) while the app is open or visible, on window focus (the manager, or a note window,
    which asks the manager with a `sync:focus` event; skipped if the last round was under 10 s

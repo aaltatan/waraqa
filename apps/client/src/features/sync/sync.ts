@@ -1,6 +1,9 @@
+import { invoke } from "@tauri-apps/api/core";
 import { error as logError } from "@tauri-apps/plugin-log";
+import { z } from "zod";
 import { create } from "zustand";
 import { rustCipher } from "../../crypto/cipher";
+import { notifyChange } from "../../lib/events";
 import { createClock, hlcNode } from "../../lib/hlc";
 import { isMobile } from "../../lib/platform";
 import { createEngine } from "../../sync/engine";
@@ -84,6 +87,35 @@ function schedule(ms: number) {
   }
 }
 
+/** How soon to try again while Android's background sync has its turn. */
+const BUSY_MS = 1_000;
+
+const Turn = z.enum(["go", "stale", "busy"]);
+
+/**
+ * Android: the background sync (app/mobile/background.ts) may be running, or have run while this page
+ * slept. Then everything on screen is read again at once, so nobody types into an outdated note.
+ * False while it runs (or once syncing was stopped): two engines at once would upload under the same batch number.
+ */
+async function takeTurn(): Promise<boolean> {
+  const turn = isMobile ? Turn.parse(await invoke("sync_begin")) : "go";
+
+  if (turn !== "go") {
+    for (const type of ["settings", "group", "tag", "note", "reminder"] as const) {
+      await notifyChange({ type, source: "sync" });
+    }
+  }
+
+  if (turn === "stale") {
+    const fresh = await connect();
+
+    // Unless syncing was stopped meanwhile (signed out).
+    engine &&= fresh;
+  }
+
+  return turn !== "busy" && engine !== null;
+}
+
 async function run() {
   if (!engine) {
     return;
@@ -107,6 +139,14 @@ async function run() {
   }
 
   try {
+    if (!(await takeTurn())) {
+      running = false;
+
+      schedule(BUSY_MS);
+
+      return;
+    }
+
     const { pulled, skipped, devices } = await engine.sync({ localChanged: takeDirty });
 
     if (skipped > 0) {
@@ -158,6 +198,10 @@ async function run() {
     const cause = e instanceof Error && e.cause !== undefined ? `: ${String(e.cause)}` : "";
 
     void logError(`Sync failed: ${message}${cause}`);
+  } finally {
+    if (isMobile) {
+      await invoke("sync_end");
+    }
   }
 
   running = false;
@@ -171,12 +215,7 @@ async function run() {
   schedule(next);
 }
 
-/** Starts syncing if this device is signed in; safe to call again (after sign-in). */
-export async function startSync() {
-  if (engine || !(await isSignedIn())) {
-    return;
-  }
-
+async function connect() {
   const id = await deviceId();
 
   // Google's time minus this device's, once it's more than 2 minutes off (the Date header is only
@@ -192,7 +231,7 @@ export async function startSync() {
     clock.see(newest);
   }
 
-  engine = createEngine({
+  return createEngine({
     transport: googleDriveTransport({
       fetch: driveFetch,
       token: accessToken,
@@ -211,6 +250,15 @@ export async function startSync() {
     deviceName: () => useSettings.getState().device.deviceName.trim() || (isMobile ? "Android" : "Windows"),
     platform: isMobile ? "android" : "windows",
   });
+}
+
+/** Starts syncing if this device is signed in; safe to call again (after sign-in). */
+export async function startSync() {
+  if (engine || !(await isSignedIn())) {
+    return;
+  }
+
+  engine = await connect();
 
   // Back online: sync now instead of waiting out the backoff. (The same listener is only added once.)
   window.addEventListener("online", syncNow);

@@ -19,8 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
-# RemoteCheck.check is implemented in Rust (src-tauri/src/background.rs): JNI finds it by name.
--keep class com.waraqa.app.RemoteCheck { *; }
+# BackgroundSync is implemented in Rust (src-tauri/src/background.rs): JNI finds it by name.
+-keep class com.waraqa.app.BackgroundSync { *; }
+
+# The background sync's page calls these by name (SyncCheckWorker.kt).
+-keepclassmembers class com.waraqa.app.** { @android.webkit.JavascriptInterface <methods>; }
 
 # The notification plugin's list of scheduled notifications is turned into JSON by its getters. R8
 # drops them, and reading the list (to cancel finished reminders) then fails.

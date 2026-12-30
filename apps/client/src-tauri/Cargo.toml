@@ -26,7 +26,7 @@ tauri-plugin-sql = { version = "2.6.0", features = ["sqlite"] }
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-log = "2.10.2"
 log = "0.4.35"
-# Only for the reqwest it brings along (auth.rs, background.rs, drive.rs); the plugin itself isn't used.
+# Only for the reqwest it brings along (auth.rs, drive.rs); the plugin itself isn't used.
 tauri-plugin-http = "2.10.0"
 # Time limits on Drive requests (drive.rs). Tauri already builds with it.
 tokio = { version = "1", features = ["time"] }
@@ -48,8 +48,14 @@ tauri-plugin-clipboard-manager = "2.5.0"
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-deep-link = "2.6.3"
 android-native-keyring-store = "2.0.0"
-# The background check (background.rs) is called from Kotlin; same version the keyring store uses.
+# The background sync (background.rs) is called from Kotlin; same version the keyring store uses.
 jni = "0.21"
+# It opens the database without Tauri. Must stay the version tauri-plugin-sql uses: a second copy of
+# SQLite in the app wouldn't see the other's locks, and could damage the database.
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+
+[dev-dependencies]
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
 
 [target."cfg(windows)".dependencies]
 windows-native-keyring-store = "1.1.0"

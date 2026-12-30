@@ -16,6 +16,9 @@ const isRename = label.startsWith("rename-");
 /** A note's Fill in and copy window (windows.rs open_fill). */
 const isFill = label.startsWith("fill-");
 
+/** Android's background sync (SyncCheckWorker.kt): a page without a screen. */
+const isBackground = label === "background";
+
 // Each kind of window loads only its own code: a desktop full of notes then doesn't parse the
 // manager, settings and sync engine once per note.
 const Manager = lazy(() => import("./app/manager/Manager"));
@@ -29,7 +32,9 @@ const RenameWindow = lazy(() => import("./app/note/RenameWindow"));
 const FillWindow = lazy(() => import("./app/note/FillWindow"));
 
 // Module scope, not an effect: runs once per page even under StrictMode.
-if (isMobile) {
+if (isBackground) {
+  void import("./app/mobile/background").then((m) => m.runBackground());
+} else if (isMobile) {
   void import("./app/mobile/controller").then((m) => m.startMobile());
 } else if (isNote || isRename || isFill) {
   void loadSettings();
@@ -70,10 +75,12 @@ function Root() {
   return <Manager />;
 }
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <Suspense fallback={null}>
-      <Root />
-    </Suspense>
-  </React.StrictMode>,
-);
+if (!isBackground) {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <Suspense fallback={null}>
+        <Root />
+      </Suspense>
+    </React.StrictMode>,
+  );
+}
