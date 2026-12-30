@@ -1,9 +1,9 @@
-//! Links into the Android app from outside it: text shared from another app ("Share → Waraqa")
-//! becomes a new note, the home-screen widget (NotesWidget.kt) opens a note or adds one, and the
+//! Links into the Android app from outside it: text or a picture shared from another app
+//! ("Share → Waraqa") becomes a new note, the home-screen widget (NotesWidget.kt) opens a note or adds one, and the
 //! app icon's touch-and-hold commands add a note, find one or list the reminders.
 //!
-//! MainActivity turns the share intent into a `com.waraqa.app://share?text=…` deep link; the widget
-//! sends `com.waraqa.app://note?id=…` and `com.waraqa.app://new`, and the icon's commands
+//! MainActivity turns the share intent into a `com.waraqa.app://share?text=…` deep link, with
+//! `image=<content address>` for a picture; the widget sends `com.waraqa.app://note?id=…` and `com.waraqa.app://new`, and the icon's commands
 //! `com.waraqa.app://new`, `://find` and `://reminders`. The deep-link plugin hands them to
 //! `lib.rs`. Each waits here until the page takes it, so a link that starts the app isn't lost
 //! before the page is ready to listen.
@@ -20,6 +20,8 @@ use tauri_plugin_http::reqwest::Url;
 pub enum Incoming {
     /// A new note with this text (a share).
     Text { text: String },
+    /// A new note with the picture at this `content://` address, and the text that came with it.
+    Image { uri: String, text: String },
     /// A new empty note in the group open in the app (the widget's +, the icon's New note).
     New,
     /// Open the note search (the icon's Find a note).
@@ -48,7 +50,14 @@ pub fn incoming(url: &Url) -> Option<Incoming> {
     };
 
     match url.host_str()? {
-        "share" => param("text").map(|text| Incoming::Text { text }),
+        "share" => match param("image") {
+            // Web pages can open these links too: never a path or file:// address, which could name
+            // the app's own files.
+            Some(uri) => uri
+                .starts_with("content://")
+                .then(|| Incoming::Image { uri, text: param("text").unwrap_or_default() }),
+            None => param("text").map(|text| Incoming::Text { text }),
+        },
         "new" => Some(Incoming::New),
         "find" => Some(Incoming::Find),
         "reminders" => Some(Incoming::Reminders),
@@ -113,6 +122,44 @@ pub fn take_incoming(
         .unwrap_or_default()
 }
 
+/// More than any photo; keeps a wrong file from filling the phone's memory.
+#[cfg(target_os = "android")]
+const MAX_PICTURE: u64 = 50 * 1024 * 1024;
+
+/// The bytes of a picture shared from another app (`Incoming::Image`).
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn read_shared_image(app: tauri::AppHandle, uri: String) -> Result<tauri::ipc::Response, String> {
+    use std::io::Read;
+    use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
+
+    let url = Url::parse(&uri).map_err(|e| e.to_string())?;
+
+    if url.scheme() != "content" {
+        return Err("not a content address".into());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut options = OpenOptions::new();
+
+        options.read(true);
+
+        let file = app.fs().open(FilePath::Url(url), options).map_err(|e| e.to_string())?;
+
+        let mut bytes = Vec::new();
+
+        file.take(MAX_PICTURE + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+
+        if bytes.len() as u64 > MAX_PICTURE {
+            return Err("picture too large".into());
+        }
+
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +188,23 @@ mod tests {
         assert_eq!(read("com.waraqa.app://note"), None);
 
         assert_eq!(read("com.waraqa.app:/oauth2redirect?code=abc&state=x"), None);
+    }
+
+    #[test]
+    fn reads_shared_pictures_by_content_address_only() {
+        assert_eq!(
+            read("com.waraqa.app://share?image=content%3A%2F%2Fmedia%2F1&text=milk"),
+            Some(Incoming::Image { uri: "content://media/1".into(), text: "milk".into() })
+        );
+
+        assert_eq!(
+            read("com.waraqa.app://share?image=content%3A%2F%2Fmedia%2F1"),
+            Some(Incoming::Image { uri: "content://media/1".into(), text: String::new() })
+        );
+
+        assert_eq!(read("com.waraqa.app://share?image=file%3A%2F%2F%2Fdata%2Fnotes.db"), None);
+
+        assert_eq!(read("com.waraqa.app://share?image=%2Fdata%2Fnotes.db"), None);
     }
 
     #[test]

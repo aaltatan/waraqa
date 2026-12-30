@@ -125,6 +125,8 @@ pub fn run() {
             jumplist::set_jump_list,
             #[cfg(target_os = "android")]
             share::share_text,
+            #[cfg(target_os = "android")]
+            share::read_shared_image,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());
