@@ -23,10 +23,44 @@ const QUALITIES = Object.keys(IMAGE_QUALITIES) as Quality[];
 export function ImageDialog({ editor }: { editor: Editor }) {
   const file = useImageFile((s) => s.file);
 
-  return file && <ImageForm key={`${file.name}${file.lastModified}${file.size}`} editor={editor} file={file} />;
+  if (!file) {
+    return null;
+  }
+
+  const insert = (src: string) => {
+    const { selection } = editor.state;
+
+    // A selected picture (a click just below one selects it) stays: the new one goes after it.
+    const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to };
+
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(at, { type: "image", attrs: { src, alt: file.name } })
+      .run();
+  };
+
+  return (
+    <ImageForm
+      key={`${file.name}${file.lastModified}${file.size}`}
+      file={file}
+      used={imageBytes(editor.state.doc)}
+      onInsert={insert}
+      onClose={() => useImageFile.setState({ file: null })}
+    />
+  );
 }
 
-function ImageForm({ editor, file }: { editor: Editor; file: File }) {
+type FormProps = {
+  file: File;
+  /** What the note's pictures already take (see imageBytes). */
+  used: number;
+  onInsert: (src: string) => void;
+  /** Also called after onInsert. */
+  onClose: () => void;
+};
+
+export function ImageForm({ file, used, onInsert, onClose }: FormProps) {
   const t = useT();
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -68,22 +102,13 @@ function ImageForm({ editor, file }: { editor: Editor; file: File }) {
     };
   }, [file, size, quality]);
 
-  const tooBig = image !== null && imageBytes(editor.state.doc) + image.src.length > MAX_IMAGE_BYTES;
+  const tooBig = image !== null && used + image.src.length > MAX_IMAGE_BYTES;
 
   const close = () => dialog.current?.close();
 
   const insert = () => {
     if (image) {
-      const { selection } = editor.state;
-
-      // A selected picture (a click just below one selects it) stays: the new one goes after it.
-      const at = selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to };
-
-      editor
-        .chain()
-        .focus()
-        .insertContentAt(at, { type: "image", attrs: { src: image.src, alt: file.name } })
-        .run();
+      onInsert(image.src);
     }
   };
 
@@ -95,7 +120,7 @@ function ImageForm({ editor, file }: { editor: Editor; file: File }) {
       aria-labelledby="image-title"
       className="m-auto w-[min(22rem,calc(100vw-1rem))] rounded-lg bg-white p-0 text-start text-gray-900 shadow-xl backdrop:bg-black/40"
       onClick={(e) => e.target === e.currentTarget && close()}
-      onClose={() => useImageFile.setState({ file: null })}
+      onClose={onClose}
     >
       <form method="dialog" onSubmit={insert}>
         <div className="space-y-2 p-3">

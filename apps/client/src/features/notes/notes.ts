@@ -186,3 +186,16 @@ export function fromText(text: string) {
 
   return { content: JSON.stringify(textToDoc(clean)), content_text: clean };
 }
+
+/** A note body with a picture (a data URL) and, below it, the text that came with it. */
+export function fromImage(src: string, text: string) {
+  const below = fromText(text);
+
+  const { content } = textToDoc(below.content_text);
+
+  return {
+    content: JSON.stringify({ type: "doc", content: [{ type: "image", attrs: { src, alt: "" } }, ...content] }),
+    // The picture as the editor writes it (image.ts renderText).
+    content_text: `🖼\n${below.content_text}`,
+  };
+}

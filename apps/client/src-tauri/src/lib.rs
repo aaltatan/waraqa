@@ -134,6 +134,8 @@ pub fn run() {
             background::sync_begin,
             #[cfg(target_os = "android")]
             background::sync_end,
+            #[cfg(target_os = "android")]
+            share::read_shared_image,
         ])
         .setup(|app| {
             reminders::start(app.handle().clone());

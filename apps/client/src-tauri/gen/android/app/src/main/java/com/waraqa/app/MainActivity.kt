@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -96,7 +97,8 @@ class MainActivity : TauriActivity() {
    * the widget uses, so the note also opens when the tap starts the app.
    *
    * "Share → Waraqa" from another app arrives as ACTION_SEND, but the deep-link plugin only passes
-   * on VIEW links: turn it into com.waraqa.app://share?text=… (handled in share.rs).
+   * on VIEW links: turn it into com.waraqa.app://share?text=… (handled in share.rs). A picture goes as
+   * its address (image=content://…), which this activity may read for as long as it lives.
    */
   private fun asDeepLink(intent: Intent): Intent {
     // The key is spelled this way in the plugin (TauriNotificationManager.kt).
@@ -107,19 +109,33 @@ class MainActivity : TauriActivity() {
       return if (noteId.isEmpty()) intent else Intent(Intent.ACTION_VIEW, Uri.parse("com.waraqa.app://note").buildUpon().appendQueryParameter("id", noteId).build())
     }
 
-    if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) {
+    if (intent.action != Intent.ACTION_SEND) {
       return intent
     }
 
-    val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return intent
+    val link = Uri.Builder().scheme("com.waraqa.app").authority("share")
+
+    if (intent.type?.startsWith("image/") == true) {
+      val image = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return intent
+
+      link.appendQueryParameter("image", image.toString())
+
+      sharedText(intent)?.let { link.appendQueryParameter("text", it) }
+    } else if (intent.type?.startsWith("text/") == true) {
+      link.appendQueryParameter("text", sharedText(intent) ?: return intent)
+    } else {
+      return intent
+    }
+
+    return Intent(Intent.ACTION_VIEW, link.build())
+  }
+
+  private fun sharedText(intent: Intent): String? {
+    val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
 
     // Browsers share a page as its title (subject) and its link (text).
     val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
 
-    val body = if (subject.isNullOrBlank() || text.startsWith(subject)) text else "$subject\n$text"
-
-    val link = Uri.Builder().scheme("com.waraqa.app").authority("share").appendQueryParameter("text", body).build()
-
-    return Intent(Intent.ACTION_VIEW, link)
+    return if (subject.isNullOrBlank() || text.startsWith(subject)) text else "$subject\n$text"
   }
 }
