@@ -1,6 +1,6 @@
 # 0027 — Share a picture to Waraqa (Android)
 
-Status: **proposed** · 2026-12-31
+Status: **accepted** · 2026-12-31
 
 ## Context
 
@@ -80,8 +80,8 @@ those files would need cleaning up. The address is enough, because the picture i
 
 - The picture's file name isn't kept, so previews show `🖼` alone.
 - Android ends the permission if it closes the app before the picture is read: share it again.
-- **HEIC photos may not open**, because the app's built-in browser may not read them. They get the message
-  above. If the phone test shows this is common, converting them is a separate change.
+- HEIC photos opened on the test phone (Android 17). An older phone's built-in browser may not read them;
+  then they get the message above, and converting them would be a separate change.
 - As with any picture, versions up to 0.1.19 show the note blank (ADR 0022).
 
 ## Checks
@@ -95,7 +95,12 @@ those files would need cleaning up. The address is enough, because the picture i
 - On Windows: insert, paste and drop a picture still work.
 - Docs: `docs/user-guide.md`, `docs/guide/android.md`, and the Android share line in `CLAUDE.md` §4.2.
 
-Tested so far on an Android emulator (API 37, debug build): a share from Google Photos; a JPG, a PNG and
+Tested on an Android emulator (API 37, debug build): a share from Google Photos; a JPG, a PNG and
 an unreadable file; Waraqa closed, open, and open on a note with unsaved typing; a caption; a second
-share; a failed save; the back button; shared text. **Not yet tested:** a real phone, HEIC, WhatsApp, a
-browser, and inserting a picture on Windows.
+share; a failed save; the back button; shared text.
+
+Tested by the owner on a Galaxy S25 (Android 17, signed build, updated from 0.1.21), all working: notes
+and sync after the update; a photo from the gallery, WhatsApp and a browser; a HEIC photo; back from the
+picture window; back after sharing text.
+
+**Not tested:** inserting, pasting and dropping a picture on Windows after `ImageDialog` changed.
