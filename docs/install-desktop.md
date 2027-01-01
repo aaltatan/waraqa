@@ -83,8 +83,9 @@ export/import.)
 
 ## Uninstall
 
-**Settings → Apps → Installed apps → Waraqa → Uninstall.** Your notes folder in `%APPDATA%`
-stays behind on purpose. Delete it by hand if you want everything gone.
+**Settings → Apps → Installed apps → Waraqa → Uninstall.** Your notes folder,
+`%APPDATA%\com.waraqa.app`, stays behind unless you tick **Delete the application data** in the
+uninstaller. You can also delete it by hand later.
 
 ## Troubleshooting
 
