@@ -4,7 +4,7 @@ title: Privacy policy
 
 # Privacy policy
 
-*Last updated: 15 December 2026*
+*Last updated: 1 January 2027*
 
 Waraqa is a free, open-source notes app for Windows and Android. It has no server of its own, no
 accounts of its own, no ads, no analytics and no tracking. This page explains what happens to
@@ -43,7 +43,9 @@ including the Limited Use requirements.
   **Manage apps** → Waraqa → **Delete hidden app data**. To remove Waraqa's access, open
   [your Google Account's connections](https://myaccount.google.com/connections) and remove
   Waraqa.
-- Uninstalling the app deletes the notes stored on that device.
+- On Windows, uninstalling keeps your notes unless you tick **Delete the application data** in the
+  uninstaller. If you kept them, delete the folder `%APPDATA%\com.waraqa.app` to remove them.
+- On Android, uninstalling the app deletes the notes stored on that device.
 
 ## Contact
 
