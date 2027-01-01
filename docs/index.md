@@ -57,6 +57,7 @@ only stores scrambled text. [More about sync](guide/sync.md)
 ## Download and install
 
 Both files are on the [latest release](https://github.com/aaltatan/waraqa/releases/latest) page.
+On Windows you can also [install with Scoop](guide/getting-started.md#install-on-windows).
 Step-by-step instructions are in [Getting started](guide/getting-started.md).
 
 | Device | File | Needs |

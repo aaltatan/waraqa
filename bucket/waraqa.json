@@ -1,0 +1,45 @@
+{
+    "##": "Scoop skips the installer, so post_install registers the app id: without it Windows drops reminder notifications.",
+    "version": "0.1.25",
+    "description": "Sticky notes for the Windows desktop and Android, synced through your own Google Drive. Arabic and English.",
+    "homepage": "https://aaltatan.github.io/waraqa/",
+    "license": "MIT",
+    "suggest": {
+        "Microsoft Edge WebView2": "extras/webview2"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/aaltatan/waraqa/releases/download/v0.1.25/Waraqa_0.1.25_x64-setup.exe#/dl.7z",
+            "hash": "3e0d5914af4b1cbeab072529c7ca29d92d389993bc4dd440995fdf2bc0048ecb"
+        }
+    },
+    "pre_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Force -Recurse -ErrorAction SilentlyContinue",
+    "post_install": [
+        "$key = 'HKCU:\\Software\\Classes\\AppUserModelId\\com.waraqa.app'",
+        "New-Item $key -Force | Out-Null",
+        "Set-ItemProperty $key -Name DisplayName -Value 'Waraqa'"
+    ],
+    "shortcuts": [
+        [
+            "client.exe",
+            "Waraqa"
+        ]
+    ],
+    "post_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "    Remove-Item 'HKCU:\\Software\\Classes\\AppUserModelId\\com.waraqa.app' -Recurse -ErrorAction SilentlyContinue",
+        "    $run = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "    if ((Get-ItemProperty $run).Waraqa -like '*\\apps\\waraqa\\*') { Remove-ItemProperty $run -Name Waraqa }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/aaltatan/waraqa"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/aaltatan/waraqa/releases/download/v$version/Waraqa_$version_x64-setup.exe#/dl.7z"
+            }
+        }
+    }
+}

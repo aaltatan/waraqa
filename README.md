@@ -83,6 +83,15 @@ Or install with winget, which skips that warning (once the listing is approved):
 winget install aaltatan.Waraqa
 ```
 
+Or with [Scoop](https://scoop.sh), which gets every new version as soon as it's released:
+
+```powershell
+scoop bucket add waraqa https://github.com/aaltatan/waraqa
+scoop install waraqa/waraqa
+```
+
+To update it, quit Waraqa from the tray, then run `scoop update` and `scoop update waraqa`.
+
 Signing the installer is in progress: [code signing policy](docs/code-signing.md).
 
 **Android 7.0 or newer:** download `Waraqa_<version>.apk` on your phone and open it. Android asks

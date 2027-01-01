@@ -26,7 +26,18 @@ Install Waraqa, write your first note, and learn the parts of the window.
 Prefer the command line? Run `winget install aaltatan.Waraqa` in PowerShell. It skips the warning
 (once the winget listing is approved).
 
-To update later, download and run the newer installer; your notes stay.
+Or, if you use [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add waraqa https://github.com/aaltatan/waraqa
+scoop install waraqa/waraqa
+```
+
+Use one way only: if Waraqa is already installed with the setup file, uninstall it first (leave
+**Delete the application data** unticked, so your notes stay).
+
+To update later, download and run the newer installer. With Scoop, quit Waraqa from the tray icon,
+then run `scoop update` and `scoop update waraqa`. Your notes stay either way.
 
 ## Install on Android
 

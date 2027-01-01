@@ -46,6 +46,7 @@
 ```
 waraqa/
 ├── CLAUDE.md
+├── bucket/waraqa.json        # Scoop manifest, updated by .github/workflows/scoop.yml on each release
 ├── docs/                     # also the GitHub Pages site (_config.yml, index.md = home page)
 │   ├── guide/                # the site's menu: illustrated how-to pages for users (no dev content)
 │   ├── assets/screenshots/   # images used by guide/ and index.md

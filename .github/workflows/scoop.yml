@@ -1,0 +1,56 @@
+# When a release is published, points bucket/waraqa.json at its installer, so `scoop update`
+# finds it. Always uses the newest release, so it can also be run by hand from the Actions tab.
+name: scoop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: scoop
+
+jobs:
+  update:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update the manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          v=${tag#v}
+          file="Waraqa_${v}_x64-setup.exe"
+          hash=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name == \"$file\") | .digest")
+          hash=${hash#sha256:}
+
+          if [[ ! $hash =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::$tag has no $file with a checksum"
+            exit 1
+          fi
+
+          jq --indent 4 --arg v "$v" --arg hash "$hash" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file#/dl.7z" \
+            '.version = $v | .architecture."64bit" = {url: $url, hash: $hash}' \
+            bucket/waraqa.json > "$RUNNER_TEMP/waraqa.json"
+          cp "$RUNNER_TEMP/waraqa.json" bucket/waraqa.json
+
+      - name: Commit it to main
+        run: |
+          if git diff --quiet; then
+            echo "Already up to date"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(scoop): update to $(jq -r .version bucket/waraqa.json)"
+          git pull --rebase origin main
+          git push origin HEAD:main

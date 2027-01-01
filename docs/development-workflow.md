@@ -133,6 +133,19 @@ replace it with `--notes "..."` or paste that version's section on GitHub afterw
    (Actions tab), which opens the pull request that adds the new version to winget, so
    `winget upgrade` finds it. Microsoft reviews it, usually within a few days.
 
+6. Nothing to do for Scoop either: the **scoop** workflow puts the new version and its checksum in
+   `bucket/waraqa.json` and commits that to `main`. This repository is the "bucket" people add, so
+   people get it with their next `scoop update`, with no review and no token to set up.
+   Run `git pull` on `main` afterwards to get that commit.
+
+If the scoop workflow fails, open **Actions → scoop → Run workflow** to try again; it always uses
+the newest release. The installer must keep its name, `Waraqa_<version>_x64-setup.exe`. To do the
+step by hand instead, run this on `main`, then commit and push the file:
+
+```powershell
+& "$(scoop prefix scoop)\bin\checkver.ps1" waraqa -Dir "$PWD\bucket" -Update
+```
+
 The winget workflow needs a GitHub token saved once as a repository secret, because it opens the
 pull request in your name:
 
